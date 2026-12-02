@@ -367,11 +367,16 @@ class AuthRepository(
     }
 
     /**
-     * Reloads current Auth user from Firebase to check updated email verification status.
+     * Reloads current Auth user from Firebase and forces a fresh ID token so Firestore
+     * immediately sees updated claims (such as email_verified = true).
      */
     suspend fun reloadUser(): Boolean {
         return try {
-            auth.currentUser?.reload()?.await()
+            val user = auth.currentUser ?: return false
+            user.reload().await()
+            try {
+                user.getIdToken(true).await()
+            } catch (ignored: Exception) {}
             isEmailVerified()
         } catch (e: Exception) {
             false

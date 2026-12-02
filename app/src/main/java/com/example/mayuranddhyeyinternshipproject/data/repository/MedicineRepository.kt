@@ -1,12 +1,16 @@
 package com.example.mayuranddhyeyinternshipproject.data.repository
 
 import com.example.mayuranddhyeyinternshipproject.data.model.Medicine
+import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import java.util.Locale
 
 /**
  * Handles Firestore persistence for user's medicines under "users/{userId}/medicines".
@@ -17,6 +21,69 @@ class MedicineRepository(
 
     private fun getMedicinesCollection(userId: String) =
         firestore.collection("users").document(userId).collection("medicines")
+
+    /**
+     * Refreshes the Firebase Auth ID token and ensures the parent users/{userId} document exists
+     * so Firestore security rules (token.email_verified and rateLimitedUntil checks) succeed cleanly.
+     */
+    private suspend fun refreshSessionAndEnsureProfile(userId: String) {
+        val currentUser = FirebaseAuth.getInstance().currentUser
+        if (currentUser != null) {
+            try {
+                currentUser.reload().await()
+            } catch (ignored: Exception) {}
+            try {
+                currentUser.getIdToken(true).await()
+            } catch (ignored: Exception) {}
+
+            try {
+                val userDocRef = firestore.collection("users").document(userId)
+                val snapshot = userDocRef.get().await()
+                if (!snapshot.exists()) {
+                    val email = (currentUser.email ?: "").trim().lowercase(Locale.ROOT)
+                    val fallbackName = currentUser.displayName?.takeIf { it.isNotBlank() }
+                        ?: email.substringBefore("@").ifBlank { "MedMate User" }
+                    val profile = UserProfile(
+                        uid = userId,
+                        fullName = fallbackName,
+                        email = email,
+                        createdAt = System.currentTimeMillis(),
+                        updatedAt = System.currentTimeMillis()
+                    )
+                    userDocRef.set(profile).await()
+                }
+            } catch (ignored: Exception) {}
+        }
+    }
+
+    private suspend fun isUserActuallyRateLimited(userId: String): Boolean {
+        return try {
+            val doc = firestore.collection("users").document(userId).get().await()
+            val rateLimitedUntil = doc.getTimestamp("rateLimitedUntil") ?: return false
+            rateLimitedUntil.toDate().time > System.currentTimeMillis()
+        } catch (ignored: Exception) {
+            false
+        }
+    }
+
+    private suspend fun mapWriteError(userId: String, e: Exception): Exception {
+        val isPermissionDenied = (e as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ||
+            (e.localizedMessage?.lowercase(Locale.ROOT)?.contains("permission") == true)
+
+        if (isPermissionDenied) {
+            if (isUserActuallyRateLimited(userId)) {
+                return IllegalStateException("Too many actions today. Please try again later.")
+            }
+            val currentUser = FirebaseAuth.getInstance().currentUser
+            if (currentUser != null && !currentUser.isEmailVerified &&
+                currentUser.providerData.none { it.providerId == "google.com" }
+            ) {
+                return IllegalStateException("Please verify your email address first before saving medicines.")
+            }
+            return IllegalStateException("Permission denied by database rules. Please check your verification or publish latest Firestore rules.")
+        }
+        return e
+    }
 
     /**
      * Real-time stream of all medicines for a user.
@@ -58,23 +125,30 @@ class MedicineRepository(
      * Adds a new medicine with an auto-generated id.
      */
     suspend fun addMedicine(userId: String, medicine: Medicine): Result<String> {
+        val docRef = getMedicinesCollection(userId).document()
+        val newMedicine = medicine.copy(
+            id = docRef.id,
+            userId = userId,
+            createdAt = System.currentTimeMillis(),
+            updatedAt = System.currentTimeMillis()
+        )
         return try {
-            val docRef = getMedicinesCollection(userId).document()
-            val newMedicine = medicine.copy(
-                id = docRef.id,
-                userId = userId,
-                createdAt = System.currentTimeMillis(),
-                updatedAt = System.currentTimeMillis()
-            )
             docRef.set(newMedicine).await()
             Result.success(docRef.id)
-        } catch (e: Exception) {
-            val msg = e.localizedMessage?.lowercase(java.util.Locale.ROOT) ?: ""
-            if (msg.contains("permission") || msg.contains("rate")) {
-                Result.failure(IllegalStateException("Too many actions today. Please try again later."))
-            } else {
-                Result.failure(e)
+        } catch (firstError: Exception) {
+            val firstMsg = firstError.localizedMessage?.lowercase(Locale.ROOT) ?: ""
+            if (firstMsg.contains("permission") ||
+                (firstError as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
+            ) {
+                refreshSessionAndEnsureProfile(userId)
+                try {
+                    docRef.set(newMedicine).await()
+                    return Result.success(docRef.id)
+                } catch (retryError: Exception) {
+                    return Result.failure(mapWriteError(userId, retryError))
+                }
             }
+            Result.failure(mapWriteError(userId, firstError))
         }
     }
 
@@ -82,20 +156,27 @@ class MedicineRepository(
      * Updates an existing medicine.
      */
     suspend fun updateMedicine(userId: String, medicine: Medicine): Result<Unit> {
+        val updated = medicine.copy(
+            userId = userId,
+            updatedAt = System.currentTimeMillis()
+        )
         return try {
-            val updated = medicine.copy(
-                userId = userId,
-                updatedAt = System.currentTimeMillis()
-            )
             getMedicinesCollection(userId).document(medicine.id).set(updated).await()
             Result.success(Unit)
-        } catch (e: Exception) {
-            val msg = e.localizedMessage?.lowercase(java.util.Locale.ROOT) ?: ""
-            if (msg.contains("permission") || msg.contains("rate")) {
-                Result.failure(IllegalStateException("Too many actions today. Please try again later."))
-            } else {
-                Result.failure(e)
+        } catch (firstError: Exception) {
+            val firstMsg = firstError.localizedMessage?.lowercase(Locale.ROOT) ?: ""
+            if (firstMsg.contains("permission") ||
+                (firstError as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
+            ) {
+                refreshSessionAndEnsureProfile(userId)
+                try {
+                    getMedicinesCollection(userId).document(medicine.id).set(updated).await()
+                    return Result.success(Unit)
+                } catch (retryError: Exception) {
+                    return Result.failure(mapWriteError(userId, retryError))
+                }
             }
+            Result.failure(mapWriteError(userId, firstError))
         }
     }
 
@@ -106,13 +187,20 @@ class MedicineRepository(
         return try {
             getMedicinesCollection(userId).document(medicineId).delete().await()
             Result.success(Unit)
-        } catch (e: Exception) {
-            val msg = e.localizedMessage?.lowercase(java.util.Locale.ROOT) ?: ""
-            if (msg.contains("permission") || msg.contains("rate")) {
-                Result.failure(IllegalStateException("Too many actions today. Please try again later."))
-            } else {
-                Result.failure(e)
+        } catch (firstError: Exception) {
+            val firstMsg = firstError.localizedMessage?.lowercase(Locale.ROOT) ?: ""
+            if (firstMsg.contains("permission") ||
+                (firstError as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
+            ) {
+                refreshSessionAndEnsureProfile(userId)
+                try {
+                    getMedicinesCollection(userId).document(medicineId).delete().await()
+                    return Result.success(Unit)
+                } catch (retryError: Exception) {
+                    return Result.failure(mapWriteError(userId, retryError))
+                }
             }
+            Result.failure(mapWriteError(userId, firstError))
         }
     }
 }

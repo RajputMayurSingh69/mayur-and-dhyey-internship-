@@ -105,6 +105,11 @@ class MedicineViewModel(
         viewModelScope.launch {
             val scheduler = ReminderScheduler(context)
 
+            val existingCreatedAt = _uiState.value.currentMedicine
+                ?.takeIf { it.id == id }
+                ?.createdAt
+                ?: System.currentTimeMillis()
+
             val medicineToSave = Medicine(
                 id = id,
                 userId = uid,
@@ -116,7 +121,9 @@ class MedicineViewModel(
                 pharmacyName = pharmacyName.trim(),
                 pharmacyContact = pharmacyContact.trim(),
                 doctorName = doctorName.trim(),
-                doctorContact = doctorContact.trim()
+                doctorContact = doctorContact.trim(),
+                createdAt = existingCreatedAt,
+                updatedAt = System.currentTimeMillis()
             )
 
             val result = if (id.isBlank() || id == "new") {
@@ -136,14 +143,7 @@ class MedicineViewModel(
                     _uiState.update { it.copy(isSaving = false, saveSuccess = true, errorMessage = null) }
                 },
                 onFailure = { error ->
-                    val msg = if (error.message?.contains("Too many actions", ignoreCase = true) == true ||
-                        error.message?.contains("permission", ignoreCase = true) == true ||
-                        error.message?.contains("rate", ignoreCase = true) == true
-                    ) {
-                        "Too many actions today. Please try again later."
-                    } else {
-                        error.localizedMessage ?: "Failed to save medicine."
-                    }
+                    val msg = error.localizedMessage ?: "Failed to save medicine."
                     _uiState.update { it.copy(isSaving = false, errorMessage = msg) }
                 }
             )

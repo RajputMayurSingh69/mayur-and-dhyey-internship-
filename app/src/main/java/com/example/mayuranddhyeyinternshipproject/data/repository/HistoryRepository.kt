@@ -97,15 +97,27 @@ class HistoryRepository(
                 timestamp = System.currentTimeMillis()
             )
 
-            docRef.set(record).await()
-            Result.success(record)
-        } catch (e: Exception) {
-            val msg = e.localizedMessage?.lowercase(java.util.Locale.ROOT) ?: ""
-            if (msg.contains("permission") || msg.contains("rate")) {
-                Result.failure(IllegalStateException("Too many actions today. Please try again later."))
-            } else {
-                Result.failure(e)
+            try {
+                docRef.set(record).await()
+                Result.success(record)
+            } catch (firstError: Exception) {
+                val firstMsg = firstError.localizedMessage?.lowercase(Locale.ROOT) ?: ""
+                if (firstMsg.contains("permission")) {
+                    try {
+                        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.reload()?.await()
+                        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.getIdToken(true)?.await()
+                    } catch (ignored: Exception) {}
+                    try {
+                        docRef.set(record).await()
+                        return Result.success(record)
+                    } catch (retryError: Exception) {
+                        return Result.failure(retryError)
+                    }
+                }
+                Result.failure(firstError)
             }
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 }

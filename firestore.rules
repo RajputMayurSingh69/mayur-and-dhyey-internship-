@@ -7,11 +7,16 @@ service cloud.firestore {
     // Helper Functions
     // ===============================================================
 
-    // Check if the request is authenticated with a verified email
+    // Check if the request is authenticated as the owner via verified email, Google, or Phone auth
     function isVerifiedUser(userId) {
       return request.auth != null &&
              request.auth.uid == userId &&
-             request.auth.token.email_verified == true;
+             (('email_verified' in request.auth.token &&
+               request.auth.token.email_verified == true) ||
+              ('firebase' in request.auth.token &&
+               'sign_in_provider' in request.auth.token.firebase &&
+               (request.auth.token.firebase.sign_in_provider == 'google.com' ||
+                request.auth.token.firebase.sign_in_provider == 'phone')));
     }
 
     // Check if a field is a valid timestamp or numeric epoch milliseconds
@@ -19,12 +24,18 @@ service cloud.firestore {
       return val is timestamp || val is int || val is number;
     }
 
+    // Evaluate rate-limit status on an existing user document's data map
+    function isUserDataNotRateLimited(userData) {
+      return !('rateLimitedUntil' in userData) ||
+             userData.rateLimitedUntil == null ||
+             (userData.rateLimitedUntil is timestamp &&
+              request.time > userData.rateLimitedUntil);
+    }
+
     // Check if the user is currently write rate-limited (Phase 4 write spam prevention)
     function isNotRateLimited(userId) {
-      let userDoc = get(/databases/$(database)/documents/users/$(userId));
-      return !('rateLimitedUntil' in userDoc.data) ||
-             userDoc.data.rateLimitedUntil == null ||
-             request.time > userDoc.data.rateLimitedUntil;
+      return !exists(/databases/$(database)/documents/users/$(userId)) ||
+             isUserDataNotRateLimited(get(/databases/$(database)/documents/users/$(userId)).data);
     }
 
     // ===============================================================
