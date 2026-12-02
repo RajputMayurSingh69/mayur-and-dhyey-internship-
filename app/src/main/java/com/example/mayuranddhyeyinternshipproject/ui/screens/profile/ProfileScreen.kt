@@ -58,6 +58,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.BottomNavTab
@@ -127,7 +128,7 @@ fun ProfileScreen(
 
         TimePickerDialog(context, { _, h, m ->
             defaultTimes[slot.name] = String.format("%02d:%02d", h, m)
-        }, initH, initM, true).show()
+        }, initH, initM, android.text.format.DateFormat.is24HourFormat(context)).show()
     }
 
     Scaffold(
@@ -338,7 +339,14 @@ fun ProfileScreen(
                                 ) {
                                     Icon(Icons.Default.AccessTime, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(defaultTimes[slot.name] ?: slot.formatDefaultTime())
+                                    val savedTime = defaultTimes[slot.name]
+                                    Text(
+                                        if (!savedTime.isNullOrBlank()) {
+                                            ReminderScheduler.formatDisplayTime(context, savedTime)
+                                        } else {
+                                            slot.formatDefaultTime()
+                                        }
+                                    )
                                 }
                             }
                         }

@@ -6,20 +6,18 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.media.AudioAttributes
-import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.example.mayuranddhyeyinternshipproject.MainActivity
 import com.example.mayuranddhyeyinternshipproject.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Handles creation of Notification Channels and building reminder notifications
- * with audible ringtone, vibration, Heads-Up pop-up alert, and interactive action buttons.
+ * Handles creation of the Medicine Reminder Alarm Notification Channel and builds
+ * high-priority full-screen alarm notifications with English instructions and interactive actions.
+ * Audio playback (Medusa Phonk) is handled continuously by ReminderAlarmService until dismissed.
  */
 class NotificationHelper(private val context: Context) {
 
@@ -33,19 +31,11 @@ class NotificationHelper(private val context: Context) {
             val descriptionText = context.getString(R.string.notification_channel_desc)
             val importance = NotificationManager.IMPORTANCE_HIGH
 
-            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-
-            val audioAttributes = AudioAttributes.Builder()
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .build()
-
             val channel = NotificationChannel(CHANNEL_ID, name, importance).apply {
                 description = descriptionText
-                setSound(soundUri, audioAttributes)
-                enableVibration(true)
-                vibrationPattern = longArrayOf(0, 500, 250, 500, 250, 500)
+                // Sound is played continuously by ReminderAlarmService (MediaPlayer loop)
+                setSound(null, null)
+                enableVibration(false)
                 enableLights(true)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 setBypassDnd(true)
@@ -57,43 +47,33 @@ class NotificationHelper(private val context: Context) {
         }
     }
 
-    fun showReminderNotification(
-        notificationId: Int,
-        userId: String,
-        medicineId: String,
-        medicineName: String,
-        dosage: String,
-        slotName: String,
-        scheduledTime: String
-    ) {
-        val safeNotificationId = notificationId and 0x7FFFFFFF
-
-        // Main intent to open app
-        val contentIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(EXTRA_MEDICINE_ID, medicineId)
+    fun buildAlarmNotification(alarm: ActiveMedicineAlarm): Notification {
+        val safeNotificationId = alarm.notificationId and 0x7FFFFFFF
+        val displayTime = if (alarm.scheduledTime.contains(":")) {
+            ReminderScheduler.formatDisplayTime(context, alarm.scheduledTime)
+        } else {
+            alarm.scheduledTime.ifBlank { "Now" }
         }
-        val contentPendingIntent = PendingIntent.getActivity(
+
+        val alarmActivityIntent = Intent(context, ReminderAlarmActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+            ReminderAlarmService.putAlarmExtras(this, alarm)
+        }
+        val fullScreenPendingIntent = PendingIntent.getActivity(
             context,
             safeNotificationId,
-            contentIntent,
+            alarmActivityIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Request codes guaranteed never to overflow or collide
         val reqTaken = ((safeNotificationId.toLong() * 31 + 1) and 0x7FFFFFFF).toInt()
         val reqSnooze = ((safeNotificationId.toLong() * 31 + 2) and 0x7FFFFFFF).toInt()
 
-        // Action: Taken
         val takenIntent = Intent(context, NotificationActionReceiver::class.java).apply {
             action = ACTION_MARK_TAKEN
-            putExtra(EXTRA_NOTIFICATION_ID, safeNotificationId)
-            putExtra(EXTRA_USER_ID, userId)
-            putExtra(EXTRA_MEDICINE_ID, medicineId)
-            putExtra(EXTRA_MEDICINE_NAME, medicineName)
-            putExtra(EXTRA_DOSAGE, dosage)
-            putExtra(EXTRA_SLOT_NAME, slotName)
-            putExtra(EXTRA_SCHEDULED_TIME, scheduledTime)
+            ReminderAlarmService.putAlarmExtras(this, alarm)
         }
         val takenPendingIntent = PendingIntent.getBroadcast(
             context,
@@ -102,16 +82,9 @@ class NotificationHelper(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Action: Snooze (15 minutes)
         val snoozeIntent = Intent(context, NotificationActionReceiver::class.java).apply {
             action = ACTION_SNOOZE
-            putExtra(EXTRA_NOTIFICATION_ID, safeNotificationId)
-            putExtra(EXTRA_USER_ID, userId)
-            putExtra(EXTRA_MEDICINE_ID, medicineId)
-            putExtra(EXTRA_MEDICINE_NAME, medicineName)
-            putExtra(EXTRA_DOSAGE, dosage)
-            putExtra(EXTRA_SLOT_NAME, slotName)
-            putExtra(EXTRA_SCHEDULED_TIME, scheduledTime)
+            ReminderAlarmService.putAlarmExtras(this, alarm)
         }
         val snoozePendingIntent = PendingIntent.getBroadcast(
             context,
@@ -120,42 +93,71 @@ class NotificationHelper(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("💊 MedMate: Time for $medicineName")
-            .setContentText("Dose: $dosage ($slotName)")
+            .setContentTitle("Time to Take Your Medicine: ${alarm.medicineName}")
+            .setContentText("Dose: ${alarm.dosage} (${alarm.slotName} • $displayTime)")
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("Please take your $medicineName ($dosage) scheduled for $slotName at $scheduledTime.\nTaking medicines on time keeps you healthy!")
+                    .bigText("Please take your ${alarm.medicineName} (${alarm.dosage}) scheduled for ${alarm.slotName} at $displayTime.\nTap 'I Have Taken It' once you take your medicine.")
             )
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setSound(soundUri)
-            .setVibrate(longArrayOf(0, 500, 250, 500, 250, 500))
-            .setDefaults(NotificationCompat.DEFAULT_LIGHTS)
-            .setAutoCancel(true)
-            .setFullScreenIntent(contentPendingIntent, true) // Heads-Up pop-up banner on screen!
-            .setContentIntent(contentPendingIntent)
-            .addAction(android.R.drawable.ic_menu_agenda, context.getString(R.string.action_taken), takenPendingIntent)
-            .addAction(android.R.drawable.ic_popup_sync, context.getString(R.string.action_snooze), snoozePendingIntent)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setSilent(true)
+            .setFullScreenIntent(fullScreenPendingIntent, true)
+            .setContentIntent(fullScreenPendingIntent)
+            .addAction(android.R.drawable.ic_menu_agenda, "I Have Taken It", takenPendingIntent)
+            .addAction(android.R.drawable.ic_popup_sync, "Snooze 15m", snoozePendingIntent)
+            .build()
+    }
 
+    fun showReminderNotification(
+        notificationId: Int,
+        userId: String,
+        medicineId: String,
+        medicineName: String,
+        dosage: String,
+        slotName: String,
+        scheduledTime: String,
+        isOneShot: Boolean = false
+    ) {
+        val alarm = ActiveMedicineAlarm(
+            notificationId = notificationId and 0x7FFFFFFF,
+            userId = userId,
+            medicineId = medicineId,
+            medicineName = medicineName,
+            dosage = dosage,
+            slotName = slotName,
+            scheduledTime = scheduledTime,
+            isOneShot = isOneShot
+        )
         try {
-            NotificationManagerCompat.from(context).notify(safeNotificationId, builder.build())
-        } catch (e: SecurityException) {
-            // POST_NOTIFICATIONS permission not granted
-        } catch (e: Exception) {
-            // Safe fallback
-        }
+            NotificationManagerCompat.from(context).notify(alarm.notificationId, buildAlarmNotification(alarm))
+        } catch (ignored: SecurityException) {
+        } catch (ignored: Exception) {}
 
+        recordInAppNotification(medicineName, dosage, slotName, scheduledTime)
+    }
+
+    fun recordInAppNotification(
+        medicineName: String,
+        dosage: String,
+        slotName: String,
+        scheduledTime: String
+    ) {
         try {
+            val displayTime = if (scheduledTime.contains(":")) {
+                ReminderScheduler.formatDisplayTime(context, scheduledTime)
+            } else {
+                scheduledTime.ifBlank { "Now" }
+            }
             CoroutineScope(Dispatchers.IO).launch {
                 com.example.mayuranddhyeyinternshipproject.data.repository.NotificationRepository(context).addNotification(
                     title = "Time for $medicineName",
-                    message = "Please take your $medicineName ($dosage) scheduled for $slotName at $scheduledTime.",
+                    message = "Please take your $medicineName ($dosage) scheduled for $slotName at $displayTime.",
                     medicineName = medicineName,
                     dosage = dosage,
                     slotName = slotName,
@@ -166,7 +168,7 @@ class NotificationHelper(private val context: Context) {
     }
 
     companion object {
-        const val CHANNEL_ID = "medmate_alarms_v3"
+        const val CHANNEL_ID = "medmate_alarms_v4"
         const val ACTION_MARK_TAKEN = "com.example.mayuranddhyeyinternshipproject.ACTION_MARK_TAKEN"
         const val ACTION_SNOOZE = "com.example.mayuranddhyeyinternshipproject.ACTION_SNOOZE"
 
@@ -177,5 +179,6 @@ class NotificationHelper(private val context: Context) {
         const val EXTRA_DOSAGE = "extra_dosage"
         const val EXTRA_SLOT_NAME = "extra_slot_name"
         const val EXTRA_SCHEDULED_TIME = "extra_scheduled_time"
+        const val EXTRA_IS_ONE_SHOT = "extra_is_one_shot"
     }
 }

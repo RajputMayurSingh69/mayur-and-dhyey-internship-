@@ -128,7 +128,11 @@ class MedicineViewModel(
             result.fold(
                 onSuccess = { savedId ->
                     val fullMedicine = medicineToSave.copy(id = savedId)
-                    scheduler.scheduleMedicineReminders(fullMedicine)
+                    scheduler.scheduleMedicineReminders(
+                        medicine = fullMedicine,
+                        allowImmediateIfCurrentMinute = true,
+                        clearFiredFlags = true
+                    )
                     _uiState.update { it.copy(isSaving = false, saveSuccess = true, errorMessage = null) }
                 },
                 onFailure = { error ->

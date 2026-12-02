@@ -315,8 +315,17 @@ class HomeViewModel(
 
     fun rescheduleAllAlarms(context: Context) {
         val scheduler = ReminderScheduler(context)
+        val takenDoseIdsToday = _uiState.value.slotMedicines.values
+            .flatten()
+            .filter { it.isTaken }
+            .map { it.id }
+            .toSet()
         _uiState.value.medicines.forEach { medicine ->
-            scheduler.scheduleMedicineReminders(medicine)
+            scheduler.scheduleMedicineReminders(
+                medicine = medicine,
+                takenDoseIdsToday = takenDoseIdsToday,
+                allowImmediateIfCurrentMinute = false
+            )
         }
     }
 }

@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mayuranddhyeyinternshipproject.data.model.MedicineForm
 import com.example.mayuranddhyeyinternshipproject.data.model.PharmacyInfo
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MintAccent
@@ -156,7 +157,7 @@ fun MedicineDetailsScreen(
             },
             initHour,
             initMin,
-            true
+            android.text.format.DateFormat.is24HourFormat(context)
         ).show()
     }
 
@@ -347,7 +348,11 @@ fun MedicineDetailsScreen(
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Text(
-                                            text = if (isEnabled) currentSlotTime ?: "" else "Disabled",
+                                            text = if (isEnabled && !currentSlotTime.isNullOrBlank()) {
+                                                ReminderScheduler.formatDisplayTime(context, currentSlotTime)
+                                            } else {
+                                                "Disabled"
+                                            },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = if (isEnabled) TealPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                                         )

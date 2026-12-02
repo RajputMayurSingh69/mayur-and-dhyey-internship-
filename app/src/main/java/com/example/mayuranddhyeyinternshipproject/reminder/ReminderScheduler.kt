@@ -5,13 +5,16 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.text.format.DateFormat
+import com.example.mayuranddhyeyinternshipproject.MainActivity
 import com.example.mayuranddhyeyinternshipproject.data.model.Medicine
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import java.util.Calendar
 
 /**
  * Manages scheduling and cancelling exact alarms using Android AlarmManager.
- * Uses AlarmClockInfo for 100% exact delivery, Doze mode bypass, and status bar alarm indication.
+ * Syncs with the phone's exact local clock and timezone, using setAlarmClock for
+ * reliable Doze bypass and exact delivery.
  */
 class ReminderScheduler(private val context: Context) {
 
@@ -20,21 +23,44 @@ class ReminderScheduler(private val context: Context) {
     /**
      * Schedules daily reminders for all active slots of a medicine.
      */
-    fun scheduleMedicineReminders(medicine: Medicine) {
+    fun scheduleMedicineReminders(
+        medicine: Medicine,
+        takenDoseIdsToday: Set<String> = emptySet(),
+        allowImmediateIfCurrentMinute: Boolean = false,
+        clearFiredFlags: Boolean = false
+    ) {
         medicine.reminderTimes.forEach { (slotName, timeStr) ->
             if (timeStr.isNotBlank()) {
                 val slot = TimeSlot.fromString(slotName)
-                scheduleExactSlotAlarm(medicine, slot, timeStr)
+                if (clearFiredFlags) {
+                    AlarmStateManager.clearFiredToday(context, medicine.id, slot.name)
+                }
+                val doseId = "${medicine.id}_${slot.name}"
+                val isAlreadyTakenToday = takenDoseIdsToday.contains(doseId)
+                val wasFiredToday = AlarmStateManager.wasFiredToday(context, medicine.id, slot.name)
+                scheduleExactSlotAlarm(
+                    medicine = medicine,
+                    slot = slot,
+                    timeStr = timeStr,
+                    forceTomorrow = isAlreadyTakenToday || wasFiredToday,
+                    allowImmediateIfCurrentMinute = allowImmediateIfCurrentMinute
+                )
             }
         }
     }
 
     /**
-     * Schedules an exact alarm for a specific medicine slot using setAlarmClock for maximum precision.
+     * Schedules an exact alarm for a specific medicine slot according to the phone's local time.
      */
-    fun scheduleExactSlotAlarm(medicine: Medicine, slot: TimeSlot, timeStr: String) {
+    fun scheduleExactSlotAlarm(
+        medicine: Medicine,
+        slot: TimeSlot,
+        timeStr: String,
+        forceTomorrow: Boolean = false,
+        allowImmediateIfCurrentMinute: Boolean = false
+    ) {
         if (alarmManager == null) return
-        val parts = timeStr.split(":")
+        val parts = timeStr.trim().split(":")
         if (parts.size != 2) return
         val hour = parts[0].toIntOrNull() ?: slot.defaultHour
         val minute = parts[1].toIntOrNull() ?: slot.defaultMinute
@@ -45,13 +71,23 @@ class ReminderScheduler(private val context: Context) {
             set(Calendar.MINUTE, minute)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
+        }
 
-            // If time has already passed today by more than 1 minute, schedule for tomorrow
-            if (timeInMillis < (now.timeInMillis - 60_000)) {
-                add(Calendar.DAY_OF_YEAR, 1)
-            } else if (timeInMillis <= now.timeInMillis) {
-                // If it's the current minute or just seconds ago, trigger 5 seconds from now
-                timeInMillis = now.timeInMillis + 5_000
+        if (forceTomorrow) {
+            // Ensure it lands strictly on tomorrow (even if somehow still <= now)
+            if (targetCal.timeInMillis <= now.timeInMillis) {
+                targetCal.add(Calendar.DAY_OF_YEAR, 1)
+            } else {
+                // Already scheduled for today's time, push to tomorrow since today is done/fired
+                targetCal.add(Calendar.DAY_OF_YEAR, 1)
+            }
+        } else if (targetCal.timeInMillis <= now.timeInMillis) {
+            val passedMillis = now.timeInMillis - targetCal.timeInMillis
+            if (allowImmediateIfCurrentMinute && passedMillis <= 59_999L) {
+                // User just saved a reminder for the current minute on their phone clock
+                targetCal.timeInMillis = now.timeInMillis + 2_000L
+            } else {
+                targetCal.add(Calendar.DAY_OF_YEAR, 1)
             }
         }
 
@@ -64,6 +100,7 @@ class ReminderScheduler(private val context: Context) {
             putExtra(NotificationHelper.EXTRA_DOSAGE, medicine.dosage)
             putExtra(NotificationHelper.EXTRA_SLOT_NAME, slot.name)
             putExtra(NotificationHelper.EXTRA_SCHEDULED_TIME, timeStr)
+            putExtra(NotificationHelper.EXTRA_IS_ONE_SHOT, false)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
@@ -77,20 +114,24 @@ class ReminderScheduler(private val context: Context) {
     }
 
     /**
-     * Schedules an immediate test alarm to ring in `seconds` seconds with sound and notification.
+     * Schedules an immediate test alarm to ring in `seconds` seconds with Medusa phonk & pop-up.
      */
     fun scheduleTestAlarm(medicineName: String = "Paracetamol", dosage: String = "500 mg", seconds: Int = 5) {
         if (alarmManager == null) return
-        val triggerAtMillis = System.currentTimeMillis() + (seconds * 1000)
+        val triggerAtMillis = System.currentTimeMillis() + (seconds * 1000L)
+
+        val now = Calendar.getInstance()
+        val timeNowStr = String.format("%02d:%02d", now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE))
 
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = ACTION_REMINDER
-            putExtra(NotificationHelper.EXTRA_USER_ID, "test_user")
+            putExtra(NotificationHelper.EXTRA_USER_ID, "")
             putExtra(NotificationHelper.EXTRA_MEDICINE_ID, "test_${System.currentTimeMillis()}")
             putExtra(NotificationHelper.EXTRA_MEDICINE_NAME, medicineName)
             putExtra(NotificationHelper.EXTRA_DOSAGE, dosage)
-            putExtra(NotificationHelper.EXTRA_SLOT_NAME, "Test Alarm")
-            putExtra(NotificationHelper.EXTRA_SCHEDULED_TIME, "Just Now")
+            putExtra(NotificationHelper.EXTRA_SLOT_NAME, "Reminder Test")
+            putExtra(NotificationHelper.EXTRA_SCHEDULED_TIME, timeNowStr)
+            putExtra(NotificationHelper.EXTRA_IS_ONE_SHOT, true)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
@@ -116,7 +157,7 @@ class ReminderScheduler(private val context: Context) {
         snoozeMinutes: Int = 15
     ) {
         if (alarmManager == null) return
-        val triggerAtMillis = System.currentTimeMillis() + (snoozeMinutes * 60 * 1000)
+        val triggerAtMillis = System.currentTimeMillis() + (snoozeMinutes * 60 * 1000L)
         val slot = TimeSlot.fromString(slotName)
         val requestCode = generateSnoozeRequestCode(medicineId, slot)
 
@@ -128,6 +169,7 @@ class ReminderScheduler(private val context: Context) {
             putExtra(NotificationHelper.EXTRA_DOSAGE, dosage)
             putExtra(NotificationHelper.EXTRA_SLOT_NAME, slotName)
             putExtra(NotificationHelper.EXTRA_SCHEDULED_TIME, scheduledTime)
+            putExtra(NotificationHelper.EXTRA_IS_ONE_SHOT, true)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
@@ -140,26 +182,34 @@ class ReminderScheduler(private val context: Context) {
         scheduleExactWithFallback(triggerAtMillis, pendingIntent)
     }
 
-    private fun scheduleExactWithFallback(triggerAtMillis: Long, pendingIntent: PendingIntent) {
+    private fun scheduleExactWithFallback(triggerAtMillis: Long, broadcastPendingIntent: PendingIntent) {
         val am = alarmManager ?: return
         try {
-            // Primary: setAlarmClock guarantees exact wakeup, sound, and status bar alarm display
-            val clockInfo = AlarmManager.AlarmClockInfo(triggerAtMillis, pendingIntent)
-            am.setAlarmClock(clockInfo, pendingIntent)
+            // AlarmClockInfo requires an Activity PendingIntent for showIntent on strict OEMs
+            val showIntent = PendingIntent.getActivity(
+                context,
+                0,
+                Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val clockInfo = AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent)
+            am.setAlarmClock(clockInfo, broadcastPendingIntent)
         } catch (e: Exception) {
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     if (am.canScheduleExactAlarms()) {
-                        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, broadcastPendingIntent)
                     } else {
-                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, broadcastPendingIntent)
                     }
                 } else {
-                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, broadcastPendingIntent)
                 }
             } catch (fallbackEx: Exception) {
                 try {
-                    am.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                    am.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, broadcastPendingIntent)
                 } catch (ignored: Exception) {}
             }
         }
@@ -172,7 +222,9 @@ class ReminderScheduler(private val context: Context) {
         if (alarmManager == null) return
         TimeSlot.entries.forEach { slot ->
             val requestCode = generateRequestCode(medicineId, slot)
-            val intent = Intent(context, AlarmReceiver::class.java)
+            val intent = Intent(context, AlarmReceiver::class.java).apply {
+                action = ACTION_REMINDER
+            }
             val pendingIntent = PendingIntent.getBroadcast(
                 context,
                 requestCode,
@@ -183,6 +235,7 @@ class ReminderScheduler(private val context: Context) {
                 alarmManager.cancel(it)
                 it.cancel()
             }
+            AlarmStateManager.clearFiredToday(context, medicineId, slot.name)
         }
     }
 
@@ -196,5 +249,26 @@ class ReminderScheduler(private val context: Context) {
 
     companion object {
         const val ACTION_REMINDER = "com.example.mayuranddhyeyinternshipproject.ACTION_REMINDER"
+
+        /**
+         * Formats stored "HH:mm" time according to the phone's 12-hour or 24-hour clock setting.
+         */
+        fun formatDisplayTime(context: Context, time24: String): String {
+            val parts = time24.trim().split(":")
+            if (parts.size != 2) return time24
+            val hour = parts[0].toIntOrNull() ?: return time24
+            val minute = parts[1].toIntOrNull() ?: return time24
+
+            if (DateFormat.is24HourFormat(context)) {
+                return String.format("%02d:%02d", hour, minute)
+            }
+            val amPm = if (hour >= 12) "PM" else "AM"
+            val hour12 = when {
+                hour == 0 -> 12
+                hour > 12 -> hour - 12
+                else -> hour
+            }
+            return String.format("%d:%02d %s", hour12, minute, amPm)
+        }
     }
 }

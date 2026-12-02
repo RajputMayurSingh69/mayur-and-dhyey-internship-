@@ -1,0 +1,349 @@
+package com.example.mayuranddhyeyinternshipproject.reminder
+
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.filled.Snooze
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateTheme
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MintAccent
+import com.example.mayuranddhyeyinternshipproject.ui.theme.TealPrimary
+
+/**
+ * Full-screen Medicine Reminder Alarm pop-up displayed over the lock screen or any app.
+ * Plays Medusa phonk continuously via ReminderAlarmService until the user confirms
+ * "I Have Taken My Medicine" or taps "Snooze (15 min)".
+ */
+class ReminderAlarmActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
+        @Suppress("DEPRECATION")
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+        )
+
+        val securityPreferences = SecurityPreferences(this)
+        val initialAlarm = extractAlarmFromIntent(intent) ?: AlarmStateManager.activeAlarm.value
+
+        setContent {
+            val activeAlarmState by AlarmStateManager.activeAlarm.collectAsState()
+            val currentAlarm = activeAlarmState ?: initialAlarm
+
+            MedMateTheme(darkTheme = securityPreferences.isDarkMode) {
+                // Prevent accidental back press from dismissing without tapping a button
+                BackHandler(enabled = true) { }
+
+                if (currentAlarm == null) {
+                    finish()
+                } else {
+                    MedicineAlarmPopupContent(
+                        alarm = currentAlarm,
+                        onMarkTaken = {
+                            AlarmActionHandler.confirmMedicineTaken(this@ReminderAlarmActivity, currentAlarm)
+                            Toast.makeText(
+                                this@ReminderAlarmActivity,
+                                "Great! ${currentAlarm.medicineName} marked as taken.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            finish()
+                        },
+                        onSnooze = {
+                            AlarmActionHandler.snoozeMedicineAlarm(this@ReminderAlarmActivity, currentAlarm, 15)
+                            Toast.makeText(
+                                this@ReminderAlarmActivity,
+                                "Reminder snoozed for 15 minutes.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            finish()
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractAlarmFromIntent(intent)?.let {
+            AlarmStateManager.setActiveAlarm(it)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AlarmStateManager.isAlarmActivityVisible = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        AlarmStateManager.isAlarmActivityVisible = false
+    }
+
+    private fun extractAlarmFromIntent(intent: Intent?): ActiveMedicineAlarm? {
+        if (intent == null) return null
+        val medicineId = intent.getStringExtra(NotificationHelper.EXTRA_MEDICINE_ID) ?: return null
+        return ActiveMedicineAlarm(
+            notificationId = intent.getIntExtra(NotificationHelper.EXTRA_NOTIFICATION_ID, 7701),
+            userId = intent.getStringExtra(NotificationHelper.EXTRA_USER_ID) ?: "",
+            medicineId = medicineId,
+            medicineName = intent.getStringExtra(NotificationHelper.EXTRA_MEDICINE_NAME) ?: "Medicine",
+            dosage = intent.getStringExtra(NotificationHelper.EXTRA_DOSAGE) ?: "1 dose",
+            slotName = intent.getStringExtra(NotificationHelper.EXTRA_SLOT_NAME) ?: "Daily",
+            scheduledTime = intent.getStringExtra(NotificationHelper.EXTRA_SCHEDULED_TIME) ?: "",
+            isOneShot = intent.getBooleanExtra(NotificationHelper.EXTRA_IS_ONE_SHOT, false)
+        )
+    }
+}
+
+@Composable
+fun MedicineAlarmPopupContent(
+    alarm: ActiveMedicineAlarm,
+    onMarkTaken: () -> Unit,
+    onSnooze: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val displayTime = if (alarm.scheduledTime.contains(":")) {
+        ReminderScheduler.formatDisplayTime(context, alarm.scheduledTime)
+    } else {
+        alarm.scheduledTime.ifBlank { "Now" }
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "alarm_pulse")
+    val pulseScale by infiniteTransition.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.72f))
+            .padding(20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Top Alarm Badge
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MintAccent.copy(alpha = 0.25f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Alarm,
+                            contentDescription = null,
+                            tint = TealPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "MEDICINE REMINDER",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            ),
+                            color = TealPrimary
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                // Pulsing Medication Icon
+                Box(
+                    modifier = Modifier
+                        .size(96.dp)
+                        .scale(pulseScale)
+                        .background(TealPrimary.copy(alpha = 0.14f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(70.dp)
+                            .background(TealPrimary, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Medication,
+                            contentDescription = "Medicine Reminder",
+                            tint = Color.White,
+                            modifier = Modifier.size(38.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                Text(
+                    text = "Time to Take Your Medicine!",
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Medicine Details Card
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = alarm.medicineName,
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = TealPrimary,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "${alarm.dosage} • ${alarm.slotName} • $displayTime",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Text(
+                    text = "Please take your ${alarm.medicineName} (${alarm.dosage}) now. Tap the button below once you have taken your medicine.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 20.sp
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Primary Confirm Button
+                Button(
+                    onClick = onMarkTaken,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = TealPrimary)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "I Have Taken My Medicine",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Secondary Snooze Button
+                OutlinedButton(
+                    onClick = onSnooze,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Snooze,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Snooze (15 min)",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+    }
+}

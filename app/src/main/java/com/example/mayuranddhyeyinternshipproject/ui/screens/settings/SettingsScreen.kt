@@ -1,5 +1,6 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.settings
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.LightMode
@@ -51,8 +53,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MintAccent
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
@@ -70,6 +74,7 @@ fun SettingsScreen(
     onLogout: () -> Unit
 ) {
     var showLogoutDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     if (showLogoutDialog) {
         AlertDialog(
@@ -245,6 +250,39 @@ fun SettingsScreen(
                             }
                         }
                     }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // Reminders & Sound Test Card
+                Text(
+                    text = "Reminders & Sound",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    SettingsRow(
+                        icon = Icons.Default.Alarm,
+                        title = "Test Medicine Alarm (5s)",
+                        subtitle = "Plays Medusa phonk continuously & opens reminder pop-up in 5s",
+                        onClick = {
+                            ReminderScheduler(context).scheduleTestAlarm(
+                                medicineName = "Paracetamol",
+                                dosage = "500 mg",
+                                seconds = 5
+                            )
+                            Toast.makeText(
+                                context,
+                                "Test medicine reminder scheduled for 5 seconds from now.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))

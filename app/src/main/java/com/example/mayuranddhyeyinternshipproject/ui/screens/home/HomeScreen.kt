@@ -1,7 +1,11 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.home
 
 import android.Manifest
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -9,6 +13,10 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -84,6 +92,9 @@ import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.R
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.reminder.AlarmActionHandler
+import com.example.mayuranddhyeyinternshipproject.reminder.AlarmStateManager
+import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.DoseFeedbackDialog
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmptyStateView
 import com.example.mayuranddhyeyinternshipproject.ui.components.ExitConfirmationDialog
@@ -129,7 +140,43 @@ fun HomeScreen(
     }
 
     var showExitDialog by remember { mutableStateOf(false) }
-    var showPermissionRationale by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    fun hasNotificationPerm(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        } else true
+    }
+
+    fun hasExactAlarmPerm(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+            am?.canScheduleExactAlarms() == true
+        } else true
+    }
+
+    fun hasFullScreenPerm(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            nm?.canUseFullScreenIntent() == true
+        } else true
+    }
+
+    var needsNotificationPerm by remember { mutableStateOf(!hasNotificationPerm()) }
+    var needsExactAlarmPerm by remember { mutableStateOf(!hasExactAlarmPerm()) }
+    var needsFullScreenPerm by remember { mutableStateOf(!hasFullScreenPerm()) }
+
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                needsNotificationPerm = !hasNotificationPerm()
+                needsExactAlarmPerm = !hasExactAlarmPerm()
+                needsFullScreenPerm = !hasFullScreenPerm()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Intercept back button for exit confirmation
     BackHandler {
@@ -140,20 +187,18 @@ fun HomeScreen(
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = { isGranted ->
-            if (!isGranted) {
-                // If denied, we still allow app usage smoothly
-            }
+            needsNotificationPerm = !isGranted
         }
     )
 
     LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPerm()) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
-    // Automatically schedule alarms whenever medicines list is loaded or updated
-    LaunchedEffect(uiState.medicines) {
+    // Automatically schedule alarms whenever medicines list or today's taken records update
+    LaunchedEffect(uiState.medicines, uiState.todayRecords) {
         if (uiState.medicines.isNotEmpty()) {
             homeViewModel.rescheduleAllAlarms(context)
         }
@@ -205,6 +250,72 @@ fun HomeScreen(
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
+            // 0. Alarm & Pop-up Permissions Banner if missing
+            if (needsNotificationPerm || needsExactAlarmPerm || needsFullScreenPerm) {
+                item {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = StatusWarningBg)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Warning,
+                                    contentDescription = null,
+                                    tint = StatusWarning,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Enable Alarm & Pop-up Permissions",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = StatusWarning
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Allow exact alarms and full-screen alerts so your medicine reminder rings on time with a pop-up.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF4A2C00)
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Button(
+                                onClick = {
+                                    when {
+                                        needsNotificationPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                        needsExactAlarmPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+                                            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                                data = Uri.parse("package:${context.packageName}")
+                                            }
+                                            context.startActivity(intent)
+                                        }
+                                        needsFullScreenPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> {
+                                            val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                                                data = Uri.parse("package:${context.packageName}")
+                                            }
+                                            context.startActivity(intent)
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = StatusWarning),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "Grant Permission",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // 1. Today's Summary Progress Card
             item {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -258,6 +369,10 @@ fun HomeScreen(
                                 slot = slot,
                                 items = medsInSlot,
                                 onMarkAsTaken = { item ->
+                                    val active = AlarmStateManager.activeAlarm.value
+                                    if (active != null && active.medicineId == item.medicine.id && active.slotName.equals(item.slot.name, ignoreCase = true)) {
+                                        AlarmActionHandler.stopAlarmServiceAndClear(context, active.notificationId)
+                                    }
                                     homeViewModel.markAsTaken(item)
                                 }
                             )
@@ -493,8 +608,10 @@ fun SlotMedicineRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
+                val context = LocalContext.current
+                val displayTime = ReminderScheduler.formatDisplayTime(context, item.scheduledTime)
                 Text(
-                    text = "${item.medicine.dosage} • ${item.scheduledTime}",
+                    text = "${item.medicine.dosage} • $displayTime",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

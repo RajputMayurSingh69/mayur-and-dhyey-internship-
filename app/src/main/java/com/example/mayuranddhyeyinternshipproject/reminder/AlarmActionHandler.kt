@@ -1,0 +1,105 @@
+package com.example.mayuranddhyeyinternshipproject.reminder
+
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationManagerCompat
+import com.example.mayuranddhyeyinternshipproject.data.model.Medicine
+import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.data.repository.HistoryRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/**
+ * Shared handler for confirming a dose taken or snoozing an active medicine alarm.
+ * Stops the continuous Medusa phonk service and updates Firestore/alarm state cleanly.
+ */
+object AlarmActionHandler {
+
+    private val actionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    fun stopAlarmServiceAndClear(context: Context, notificationId: Int) {
+        AlarmStateManager.clearActiveAlarm()
+        try {
+            NotificationManagerCompat.from(context).cancel(notificationId and 0x7FFFFFFF)
+        } catch (ignored: Exception) {}
+
+        try {
+            val stopIntent = Intent(context, ReminderAlarmService::class.java).apply {
+                action = ReminderAlarmService.ACTION_STOP_ALARM
+            }
+            context.startService(stopIntent)
+        } catch (ignored: Exception) {}
+    }
+
+    fun confirmMedicineTaken(context: Context, alarm: ActiveMedicineAlarm, onFinished: (() -> Unit)? = null) {
+        stopAlarmServiceAndClear(context, alarm.notificationId)
+
+        if (!alarm.isOneShot && alarm.medicineId.isNotBlank() && !alarm.medicineId.startsWith("test_")) {
+            AlarmStateManager.markFiredToday(context, alarm.medicineId, alarm.slotName)
+        }
+
+        val appContext = context.applicationContext
+        actionScope.launch {
+            try {
+                if (FirebaseApp.getApps(appContext).isEmpty()) {
+                    FirebaseApp.initializeApp(appContext)
+                }
+                val resolvedUid = alarm.userId.ifBlank {
+                    SecurityPreferences(appContext).cachedUserId
+                        ?: FirebaseAuth.getInstance().currentUser?.uid
+                        ?: ""
+                }
+
+                if (resolvedUid.isNotBlank() &&
+                    alarm.medicineId.isNotBlank() &&
+                    !alarm.medicineId.startsWith("test_")
+                ) {
+                    val slot = TimeSlot.fromString(alarm.slotName)
+                    val medicine = Medicine(
+                        id = alarm.medicineId,
+                        userId = resolvedUid,
+                        name = alarm.medicineName,
+                        dosage = alarm.dosage
+                    )
+                    HistoryRepository().recordDoseTaken(
+                        userId = resolvedUid,
+                        medicine = medicine,
+                        slot = slot,
+                        scheduledTime = alarm.scheduledTime
+                    )
+                }
+            } catch (ignored: Exception) {
+            } finally {
+                onFinished?.invoke()
+            }
+        }
+    }
+
+    fun snoozeMedicineAlarm(context: Context, alarm: ActiveMedicineAlarm, snoozeMinutes: Int = 15) {
+        stopAlarmServiceAndClear(context, alarm.notificationId)
+        val appContext = context.applicationContext
+        val resolvedUid = alarm.userId.ifBlank {
+            try {
+                SecurityPreferences(appContext).cachedUserId
+                    ?: FirebaseAuth.getInstance().currentUser?.uid
+                    ?: ""
+            } catch (e: Exception) {
+                ""
+            }
+        }
+        ReminderScheduler(appContext).scheduleSnoozeAlarm(
+            userId = resolvedUid,
+            medicineId = alarm.medicineId,
+            medicineName = alarm.medicineName,
+            dosage = alarm.dosage,
+            slotName = alarm.slotName,
+            scheduledTime = alarm.scheduledTime,
+            snoozeMinutes = snoozeMinutes
+        )
+    }
+}

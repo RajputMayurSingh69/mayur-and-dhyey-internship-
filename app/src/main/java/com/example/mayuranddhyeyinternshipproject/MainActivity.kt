@@ -2,19 +2,26 @@ package com.example.mayuranddhyeyinternshipproject
 
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.view.WindowCompat
 import androidx.navigation.compose.rememberNavController
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
 import com.example.mayuranddhyeyinternshipproject.navigation.MedMateNavGraph
+import com.example.mayuranddhyeyinternshipproject.reminder.AlarmActionHandler
+import com.example.mayuranddhyeyinternshipproject.reminder.AlarmStateManager
+import com.example.mayuranddhyeyinternshipproject.reminder.MedicineAlarmPopupContent
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateTheme
 
 /**
@@ -40,6 +47,7 @@ class MainActivity : ComponentActivity() {
             var isDarkMode by remember {
                 mutableStateOf(securityPreferences.isDarkMode)
             }
+            val activeAlarm by AlarmStateManager.activeAlarm.collectAsState()
 
             MedMateTheme(darkTheme = isDarkMode) {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -56,6 +64,39 @@ class MainActivity : ComponentActivity() {
                             finish()
                         }
                     )
+
+                    // In-app English Medicine Reminder Pop-up whenever an alarm triggers while app is open
+                    val currentAlarm = activeAlarm
+                    if (currentAlarm != null && !AlarmStateManager.isAlarmActivityVisible) {
+                        Dialog(
+                            onDismissRequest = { /* Keep open until user taps Taken or Snooze */ },
+                            properties = DialogProperties(
+                                dismissOnBackPress = false,
+                                dismissOnClickOutside = false,
+                                usePlatformDefaultWidth = false
+                            )
+                        ) {
+                            MedicineAlarmPopupContent(
+                                alarm = currentAlarm,
+                                onMarkTaken = {
+                                    AlarmActionHandler.confirmMedicineTaken(this@MainActivity, currentAlarm)
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "Great! ${currentAlarm.medicineName} marked as taken.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                onSnooze = {
+                                    AlarmActionHandler.snoozeMedicineAlarm(this@MainActivity, currentAlarm, 15)
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "Reminder snoozed for 15 minutes.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
