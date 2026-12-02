@@ -88,7 +88,10 @@ fun SplashScreen(
                 if (onboardingDone) {
                     onNavigateToHome()
                 } else {
-                    onNavigateToOnboardingQuiz()
+                    // User has not completed the 10-question onboarding yet:
+                    // show Login / Sign-Up screen first so they log in before seeing the 10 questions.
+                    authRepository.signOut(context)
+                    onNavigateToLogin()
                 }
             } else {
                 onNavigateToVerifyEmail()
