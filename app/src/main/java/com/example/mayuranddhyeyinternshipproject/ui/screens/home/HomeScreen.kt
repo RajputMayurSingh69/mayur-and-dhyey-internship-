@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -91,6 +92,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.R
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
+import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionKeys
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.reminder.AlarmActionHandler
 import com.example.mayuranddhyeyinternshipproject.reminder.AlarmStateManager
@@ -116,6 +118,7 @@ fun HomeScreen(
     onNavigateToSettings: () -> Unit,
     onNavigateToHistory: () -> Unit,
     onNavigateToMedicineList: () -> Unit,
+    onNavigateToWellness: () -> Unit = {},
     onNavigateToProfile: () -> Unit,
     onNavigateToNotifications: () -> Unit = {},
     onAddMedicine: () -> Unit,
@@ -197,9 +200,9 @@ fun HomeScreen(
         }
     }
 
-    // Automatically schedule alarms whenever medicines list or today's taken records update
-    LaunchedEffect(uiState.medicines, uiState.todayRecords) {
-        if (uiState.medicines.isNotEmpty()) {
+    // Automatically schedule alarms whenever medicines list, today's taken records, or profile update
+    LaunchedEffect(uiState.medicines, uiState.todayRecords, uiState.userProfile) {
+        if (uiState.medicines.isNotEmpty() || uiState.userProfile != null) {
             homeViewModel.rescheduleAllAlarms(context)
         }
     }
@@ -238,6 +241,7 @@ fun HomeScreen(
                 onNavigateToHome = {},
                 onNavigateToHistory = onNavigateToHistory,
                 onNavigateToMedicines = onNavigateToMedicineList,
+                onNavigateToWellness = onNavigateToWellness,
                 onNavigateToProfile = onNavigateToProfile
             )
         },
@@ -326,6 +330,70 @@ fun HomeScreen(
                 )
             }
 
+            // 1B. Personalized Wellness & Care Focus Card (from 10-question onboarding)
+            uiState.userProfile?.let { profile ->
+                item {
+                    val activeCareCount = listOf(
+                        profile.healthOnboarding[HealthQuestionKeys.BLOOD_PRESSURE] != "bp_normal",
+                        profile.healthOnboarding[HealthQuestionKeys.DIABETES] != "diab_none",
+                        profile.healthOnboarding[HealthQuestionKeys.CANCER] !in listOf(null, "", "cancer_none", "cancer_private"),
+                        profile.healthOnboarding[HealthQuestionKeys.ADDICTION] !in listOf(null, "", "addict_none"),
+                        profile.healthOnboarding[HealthQuestionKeys.SLEEP] !in listOf(null, "", "sleep_healthy")
+                    ).count { it }
+                    val medLabel = profile.meditationTime.takeIf { it.isNotBlank() }?.let {
+                        "Meditation at ${ReminderScheduler.formatDisplayTime(context, it)}"
+                    }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MintAccent.copy(alpha = 0.16f))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Icon(
+                                    imageVector = Icons.Default.Favorite,
+                                    contentDescription = null,
+                                    tint = TealPrimary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = "Personalized Care Plan",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    val summarySub = buildString {
+                                        if (medLabel != null) append(medLabel)
+                                        if (activeCareCount > 0) {
+                                            if (isNotEmpty()) append(" • ")
+                                            append("$activeCareCount health tracker(s) active")
+                                        }
+                                        if (isEmpty()) append("View daily schedule, breathing & logs")
+                                    }
+                                    Text(
+                                        text = summarySub,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            TextButton(onClick = onNavigateToWellness) {
+                                Text("Open Care", color = TealPrimary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
             // 2. Reminder Slots Section
             item {
                 Row(
@@ -365,8 +433,10 @@ fun HomeScreen(
                     val medsInSlot = uiState.slotMedicines[slot] ?: emptyList()
                     if (medsInSlot.isNotEmpty()) {
                         item {
+                            val defaultSlotTime = uiState.userProfile?.defaultTimes?.get(slot.name)
                             SlotCard(
                                 slot = slot,
+                                preferredTime24 = defaultSlotTime,
                                 items = medsInSlot,
                                 onMarkAsTaken = { item ->
                                     val active = AlarmStateManager.activeAlarm.value
@@ -515,9 +585,16 @@ fun TodaySummaryCard(
 @Composable
 fun SlotCard(
     slot: TimeSlot,
+    preferredTime24: String? = null,
     items: List<ScheduledSlotMedicine>,
     onMarkAsTaken: (ScheduledSlotMedicine) -> Unit
 ) {
+    val context = LocalContext.current
+    val slotTitleWithTime = if (!preferredTime24.isNullOrBlank()) {
+        "${slot.title} (${ReminderScheduler.formatDisplayTime(context, preferredTime24)})"
+    } else {
+        slot.title
+    }
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -547,7 +624,7 @@ fun SlotCard(
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = slot.title,
+                        text = slotTitleWithTime,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -741,7 +818,7 @@ fun RecentActivityItem(record: com.example.mayuranddhyeyinternshipproject.data.m
 }
 
 enum class BottomNavTab {
-    HOME, HISTORY, MEDICINES, PROFILE
+    HOME, HISTORY, MEDICINES, WELLNESS, PROFILE
 }
 
 @Composable
@@ -750,6 +827,7 @@ fun MedMateBottomNavigation(
     onNavigateToHome: () -> Unit,
     onNavigateToHistory: () -> Unit,
     onNavigateToMedicines: () -> Unit,
+    onNavigateToWellness: () -> Unit = {},
     onNavigateToProfile: () -> Unit
 ) {
     NavigationBar(
@@ -760,28 +838,35 @@ fun MedMateBottomNavigation(
             selected = selectedTab == BottomNavTab.HOME,
             onClick = onNavigateToHome,
             icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
-            label = { Text("Home") },
+            label = { Text("Home", maxLines = 1, softWrap = false) },
             colors = NavigationBarItemDefaults.colors(indicatorColor = MintAccent.copy(alpha = 0.3f))
         )
         NavigationBarItem(
             selected = selectedTab == BottomNavTab.HISTORY,
             onClick = onNavigateToHistory,
             icon = { Icon(Icons.Default.History, contentDescription = "History") },
-            label = { Text("History") },
+            label = { Text("History", maxLines = 1, softWrap = false) },
             colors = NavigationBarItemDefaults.colors(indicatorColor = MintAccent.copy(alpha = 0.3f))
         )
         NavigationBarItem(
             selected = selectedTab == BottomNavTab.MEDICINES,
             onClick = onNavigateToMedicines,
             icon = { Icon(Icons.Default.Medication, contentDescription = "Medicines") },
-            label = { Text("Meds") },
+            label = { Text("Meds", maxLines = 1, softWrap = false) },
+            colors = NavigationBarItemDefaults.colors(indicatorColor = MintAccent.copy(alpha = 0.3f))
+        )
+        NavigationBarItem(
+            selected = selectedTab == BottomNavTab.WELLNESS,
+            onClick = onNavigateToWellness,
+            icon = { Icon(Icons.Default.Favorite, contentDescription = "Care Plan") },
+            label = { Text("Care", maxLines = 1, softWrap = false) },
             colors = NavigationBarItemDefaults.colors(indicatorColor = MintAccent.copy(alpha = 0.3f))
         )
         NavigationBarItem(
             selected = selectedTab == BottomNavTab.PROFILE,
             onClick = onNavigateToProfile,
             icon = { Icon(Icons.Default.Person, contentDescription = "Profile") },
-            label = { Text("Profile") },
+            label = { Text("Profile", maxLines = 1, softWrap = false) },
             colors = NavigationBarItemDefaults.colors(indicatorColor = MintAccent.copy(alpha = 0.3f))
         )
     }

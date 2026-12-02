@@ -68,6 +68,7 @@ fun MedicineListScreen(
     onEditMedicine: (String) -> Unit,
     onNavigateToHome: () -> Unit,
     onNavigateToHistory: () -> Unit,
+    onNavigateToWellness: () -> Unit = {},
     onNavigateToProfile: () -> Unit,
     onNavigateToNotifications: () -> Unit = {}
 ) {
@@ -132,6 +133,7 @@ fun MedicineListScreen(
                 onNavigateToHome = onNavigateToHome,
                 onNavigateToHistory = onNavigateToHistory,
                 onNavigateToMedicines = {},
+                onNavigateToWellness = onNavigateToWellness,
                 onNavigateToProfile = onNavigateToProfile
             )
         },

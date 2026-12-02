@@ -47,12 +47,17 @@ class BootReceiver : BroadcastReceiver() {
 
                     if (!userId.isNullOrBlank()) {
                         val medicineRepo = MedicineRepository()
+                        val userRepo = com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository()
                         val scheduler = ReminderScheduler(context)
                         val medicines = medicineRepo.getMedicinesStream(userId).firstOrNull() ?: emptyList()
 
                         // Rescheduling is idempotent: creates/updates alarms with same request code and FLAG_UPDATE_CURRENT
                         medicines.forEach { medicine ->
                             scheduler.scheduleMedicineReminders(medicine)
+                        }
+                        val profile = userRepo.getUserProfile(userId)
+                        if (profile != null) {
+                            scheduler.scheduleAllWellnessReminders(profile)
                         }
                     }
                 } catch (e: Exception) {

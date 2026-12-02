@@ -1,6 +1,8 @@
 package com.example.mayuranddhyeyinternshipproject
 
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
+import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionKeys
+import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionnaireCatalog
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import org.junit.Assert.assertEquals
@@ -120,5 +122,38 @@ class ValidationAndLogicUnitTest {
         val minHash = Int.MIN_VALUE
         val safeMasked = minHash and 0x7FFFFFFF
         assertTrue("Masked value must be non-negative", safeMasked >= 0)
+    }
+
+    @Test
+    fun testHealthOnboardingCatalogCompleteness() {
+        val questions = HealthQuestionnaireCatalog.questions
+        assertEquals(10, questions.size)
+
+        val expectedKeys = listOf(
+            HealthQuestionKeys.MORNING_TIME,
+            HealthQuestionKeys.AFTERNOON_TIME,
+            HealthQuestionKeys.EVENING_TIME,
+            HealthQuestionKeys.NIGHT_TIME,
+            HealthQuestionKeys.BLOOD_PRESSURE,
+            HealthQuestionKeys.DIABETES,
+            HealthQuestionKeys.MEDITATION,
+            HealthQuestionKeys.CANCER,
+            HealthQuestionKeys.ADDICTION,
+            HealthQuestionKeys.SLEEP
+        )
+        assertEquals(expectedKeys, questions.map { it.key })
+        questions.forEach { q ->
+            assertTrue("Question ${q.key} must have at least 4 options", q.options.size >= 4)
+        }
+    }
+
+    @Test
+    fun testSleepWindDownComputation() {
+        // Healthy sleep requires no wind-down reminder
+        assertEquals("", HealthQuestionnaireCatalog.computeSleepWindDownTime("22:00", "sleep_healthy"))
+        // Insomnia sets wind-down 30 minutes before night time
+        assertEquals("21:30", HealthQuestionnaireCatalog.computeSleepWindDownTime("22:00", "sleep_insomnia"))
+        // Midnight wrap-around: 30 minutes before 00:15 is 23:45
+        assertEquals("23:45", HealthQuestionnaireCatalog.computeSleepWindDownTime("00:15", "sleep_irregular"))
     }
 }

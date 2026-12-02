@@ -115,9 +115,10 @@ fun MedicineDetailsScreen(
         medicineViewModel.loadMedicine(medicineId)
     }
 
-    // Populate fields when medicine is loaded
-    LaunchedEffect(uiState.currentMedicine) {
-        uiState.currentMedicine?.let { med ->
+    // Populate fields when medicine is loaded, or apply user's personalized Q&A default times for new meds
+    LaunchedEffect(uiState.currentMedicine, uiState.userDefaultTimes) {
+        val med = uiState.currentMedicine
+        if (med != null) {
             name = med.name
             dosage = med.dosage
             selectedForm = MedicineForm.fromString(med.form)
@@ -129,6 +130,18 @@ fun MedicineDetailsScreen(
 
             TimeSlot.entries.forEach { slot ->
                 slotTimes[slot.name] = med.reminderTimes[slot.name] ?: ""
+            }
+        } else if (isNew) {
+            // Keep Morning & Night enabled by default using user's Q&A times
+            uiState.userDefaultTimes[TimeSlot.MORNING.name]?.takeIf { it.isNotBlank() }?.let {
+                if (!slotTimes[TimeSlot.MORNING.name].isNullOrBlank()) {
+                    slotTimes[TimeSlot.MORNING.name] = it
+                }
+            }
+            uiState.userDefaultTimes[TimeSlot.NIGHT.name]?.takeIf { it.isNotBlank() }?.let {
+                if (!slotTimes[TimeSlot.NIGHT.name].isNullOrBlank()) {
+                    slotTimes[TimeSlot.NIGHT.name] = it
+                }
             }
         }
     }
@@ -334,7 +347,8 @@ fun MedicineDetailsScreen(
                                         checked = isEnabled,
                                         onCheckedChange = { checked ->
                                             if (checked) {
-                                                slotTimes[slot.name] = String.format("%02d:%02d", slot.defaultHour, slot.defaultMinute)
+                                                slotTimes[slot.name] = uiState.userDefaultTimes[slot.name]?.takeIf { it.isNotBlank() }
+                                                    ?: String.format("%02d:%02d", slot.defaultHour, slot.defaultMinute)
                                             } else {
                                                 slotTimes[slot.name] = ""
                                             }

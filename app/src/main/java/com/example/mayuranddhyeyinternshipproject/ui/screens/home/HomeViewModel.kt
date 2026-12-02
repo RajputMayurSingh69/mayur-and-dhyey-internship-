@@ -327,5 +327,8 @@ class HomeViewModel(
                 allowImmediateIfCurrentMinute = false
             )
         }
+        _uiState.value.userProfile?.let { profile ->
+            scheduler.scheduleAllWellnessReminders(profile)
+        }
     }
 }

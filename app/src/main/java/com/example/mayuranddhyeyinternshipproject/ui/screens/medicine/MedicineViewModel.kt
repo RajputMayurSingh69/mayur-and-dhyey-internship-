@@ -9,6 +9,7 @@ import com.example.mayuranddhyeyinternshipproject.data.model.PharmacyInfo
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.MedicineRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,12 @@ data class MedicineUiState(
     val isLoading: Boolean = false,
     val medicines: List<Medicine> = emptyList(),
     val currentMedicine: Medicine? = null,
+    val userDefaultTimes: Map<String, String> = mapOf(
+        TimeSlot.MORNING.name to "08:00",
+        TimeSlot.AFTERNOON.name to "13:00",
+        TimeSlot.EVENING.name to "18:00",
+        TimeSlot.NIGHT.name to "21:00"
+    ),
     val isSaving: Boolean = false,
     val saveSuccess: Boolean = false,
     val errorMessage: String? = null,
@@ -34,7 +41,8 @@ data class MedicineUiState(
 
 class MedicineViewModel(
     private val authRepository: AuthRepository = AuthRepository(),
-    private val medicineRepository: MedicineRepository = MedicineRepository()
+    private val medicineRepository: MedicineRepository = MedicineRepository(),
+    private val userRepository: UserRepository = UserRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MedicineUiState())
@@ -44,6 +52,18 @@ class MedicineViewModel(
 
     init {
         loadMedicines()
+        loadUserDefaultTimes()
+    }
+
+    private fun loadUserDefaultTimes() {
+        val uid = currentUserId
+        if (uid.isEmpty()) return
+        viewModelScope.launch {
+            val profile = userRepository.getUserProfile(uid)
+            if (profile != null && profile.defaultTimes.isNotEmpty()) {
+                _uiState.update { it.copy(userDefaultTimes = profile.defaultTimes) }
+            }
+        }
     }
 
     fun loadMedicines() {

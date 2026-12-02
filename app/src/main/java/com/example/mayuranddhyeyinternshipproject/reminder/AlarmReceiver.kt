@@ -41,27 +41,40 @@ class AlarmReceiver : BroadcastReceiver() {
         val slotName = intent.getStringExtra(NotificationHelper.EXTRA_SLOT_NAME) ?: "Daily"
         val scheduledTime = intent.getStringExtra(NotificationHelper.EXTRA_SCHEDULED_TIME) ?: ""
         val isOneShot = intent.getBooleanExtra(NotificationHelper.EXTRA_IS_ONE_SHOT, false)
+        val isWellnessReminder = intent.getBooleanExtra(NotificationHelper.EXTRA_IS_WELLNESS_REMINDER, false)
 
         val notificationId = ((medicineId.hashCode().toLong() * 31 + slotName.hashCode()) and 0x7FFFFFFF).toInt()
             .let { if (it == 0) 7701 else it }
 
-        // Mark fired today and reschedule next day's alarm automatically for daily slots
+        // Mark fired today and reschedule next day's alarm automatically for recurring slots
         if (!isOneShot && !medicineId.startsWith("test_") && scheduledTime.contains(":")) {
             AlarmStateManager.markFiredToday(context, medicineId, slotName)
-            val slot = TimeSlot.fromString(slotName)
-            val medicine = Medicine(
-                id = medicineId,
-                userId = userId,
-                name = medicineName,
-                dosage = dosage,
-                reminderTimes = mapOf(slot.name to scheduledTime)
-            )
-            ReminderScheduler(context).scheduleExactSlotAlarm(
-                medicine = medicine,
-                slot = slot,
-                timeStr = scheduledTime,
-                forceTomorrow = true
-            )
+            if (isWellnessReminder) {
+                ReminderScheduler(context).scheduleWellnessReminder(
+                    userId = userId,
+                    wellnessId = medicineId,
+                    title = medicineName,
+                    subtitle = dosage,
+                    slotName = slotName,
+                    timeStr = scheduledTime,
+                    forceTomorrow = true
+                )
+            } else {
+                val slot = TimeSlot.fromString(slotName)
+                val medicine = Medicine(
+                    id = medicineId,
+                    userId = userId,
+                    name = medicineName,
+                    dosage = dosage,
+                    reminderTimes = mapOf(slot.name to scheduledTime)
+                )
+                ReminderScheduler(context).scheduleExactSlotAlarm(
+                    medicine = medicine,
+                    slot = slot,
+                    timeStr = scheduledTime,
+                    forceTomorrow = true
+                )
+            }
         }
 
         // Save to in-app Notifications tab
@@ -80,7 +93,8 @@ class AlarmReceiver : BroadcastReceiver() {
             dosage = dosage,
             slotName = slotName,
             scheduledTime = scheduledTime,
-            isOneShot = isOneShot
+            isOneShot = isOneShot,
+            isWellnessReminder = isWellnessReminder
         )
 
         // Start foreground alarm service (plays Medusa phonk continuously & opens English pop-up)

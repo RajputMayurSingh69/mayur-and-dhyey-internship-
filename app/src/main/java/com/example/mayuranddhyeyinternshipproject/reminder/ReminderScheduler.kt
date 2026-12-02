@@ -9,6 +9,7 @@ import android.text.format.DateFormat
 import com.example.mayuranddhyeyinternshipproject.MainActivity
 import com.example.mayuranddhyeyinternshipproject.data.model.Medicine
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
 import java.util.Calendar
 
 /**
@@ -111,6 +112,109 @@ class ReminderScheduler(private val context: Context) {
         )
 
         scheduleExactWithFallback(targetCal.timeInMillis, pendingIntent)
+    }
+
+    /**
+     * Schedules all personalized Wellness reminders (Meditation & Sleep Wind-Down)
+     * derived from the user's 10-question onboarding profile.
+     */
+    fun scheduleAllWellnessReminders(profile: UserProfile, clearFiredFlags: Boolean = false) {
+        if (profile.meditationTime.isNotBlank()) {
+            if (clearFiredFlags) {
+                AlarmStateManager.clearFiredToday(context, "wellness_meditation", "Meditation")
+            }
+            scheduleWellnessReminder(
+                userId = profile.uid,
+                wellnessId = "wellness_meditation",
+                title = "Daily Meditation Time",
+                subtitle = "Take 5–10 minutes for calm breathing & mindfulness.",
+                slotName = "Meditation",
+                timeStr = profile.meditationTime,
+                forceTomorrow = AlarmStateManager.wasFiredToday(context, "wellness_meditation", "Meditation")
+            )
+        } else {
+            cancelWellnessReminder("wellness_meditation")
+        }
+
+        if (profile.sleepReminderTime.isNotBlank()) {
+            if (clearFiredFlags) {
+                AlarmStateManager.clearFiredToday(context, "wellness_sleep", "Bedtime Wind-Down")
+            }
+            scheduleWellnessReminder(
+                userId = profile.uid,
+                wellnessId = "wellness_sleep",
+                title = "Bedtime Wind-Down",
+                subtitle = "Dim screens and prepare for restful sleep.",
+                slotName = "Sleep Care",
+                timeStr = profile.sleepReminderTime,
+                forceTomorrow = AlarmStateManager.wasFiredToday(context, "wellness_sleep", "Sleep Care")
+            )
+        } else {
+            cancelWellnessReminder("wellness_sleep")
+        }
+    }
+
+    fun scheduleWellnessReminder(
+        userId: String,
+        wellnessId: String,
+        title: String,
+        subtitle: String,
+        slotName: String,
+        timeStr: String,
+        forceTomorrow: Boolean = false
+    ) {
+        if (alarmManager == null) return
+        val parts = timeStr.trim().split(":")
+        if (parts.size != 2) return
+        val hour = parts[0].toIntOrNull() ?: return
+        val minute = parts[1].toIntOrNull() ?: return
+
+        val now = Calendar.getInstance()
+        val targetCal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        if (forceTomorrow || targetCal.timeInMillis <= now.timeInMillis) {
+            targetCal.add(Calendar.DAY_OF_YEAR, 1)
+        }
+
+        val requestCode = 2000000 + ((wellnessId.hashCode() and 0x7FFFFFFF) % 500000)
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = ACTION_REMINDER
+            putExtra(NotificationHelper.EXTRA_USER_ID, userId)
+            putExtra(NotificationHelper.EXTRA_MEDICINE_ID, wellnessId)
+            putExtra(NotificationHelper.EXTRA_MEDICINE_NAME, title)
+            putExtra(NotificationHelper.EXTRA_DOSAGE, subtitle)
+            putExtra(NotificationHelper.EXTRA_SLOT_NAME, slotName)
+            putExtra(NotificationHelper.EXTRA_SCHEDULED_TIME, timeStr)
+            putExtra(NotificationHelper.EXTRA_IS_ONE_SHOT, false)
+            putExtra(NotificationHelper.EXTRA_IS_WELLNESS_REMINDER, true)
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        scheduleExactWithFallback(targetCal.timeInMillis, pendingIntent)
+    }
+
+    fun cancelWellnessReminder(wellnessId: String) {
+        if (alarmManager == null) return
+        val requestCode = 2000000 + ((wellnessId.hashCode() and 0x7FFFFFFF) % 500000)
+        val intent = Intent(context, AlarmReceiver::class.java).apply { action = ACTION_REMINDER }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        pendingIntent?.let {
+            alarmManager.cancel(it)
+            it.cancel()
+        }
     }
 
     /**

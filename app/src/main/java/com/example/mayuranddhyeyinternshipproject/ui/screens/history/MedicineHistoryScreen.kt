@@ -65,6 +65,7 @@ fun MedicineHistoryScreen(
     onNavigateBack: () -> Unit,
     onNavigateToHome: () -> Unit,
     onNavigateToMedicines: () -> Unit,
+    onNavigateToWellness: () -> Unit = {},
     onNavigateToProfile: () -> Unit,
     onNavigateToNotifications: () -> Unit = {}
 ) {
@@ -91,6 +92,7 @@ fun MedicineHistoryScreen(
                 onNavigateToHome = onNavigateToHome,
                 onNavigateToHistory = {},
                 onNavigateToMedicines = onNavigateToMedicines,
+                onNavigateToWellness = onNavigateToWellness,
                 onNavigateToProfile = onNavigateToProfile
             )
         },

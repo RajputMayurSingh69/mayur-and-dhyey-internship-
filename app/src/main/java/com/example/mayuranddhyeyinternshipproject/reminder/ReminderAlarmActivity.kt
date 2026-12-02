@@ -149,7 +149,8 @@ class ReminderAlarmActivity : ComponentActivity() {
             dosage = intent.getStringExtra(NotificationHelper.EXTRA_DOSAGE) ?: "1 dose",
             slotName = intent.getStringExtra(NotificationHelper.EXTRA_SLOT_NAME) ?: "Daily",
             scheduledTime = intent.getStringExtra(NotificationHelper.EXTRA_SCHEDULED_TIME) ?: "",
-            isOneShot = intent.getBooleanExtra(NotificationHelper.EXTRA_IS_ONE_SHOT, false)
+            isOneShot = intent.getBooleanExtra(NotificationHelper.EXTRA_IS_ONE_SHOT, false),
+            isWellnessReminder = intent.getBooleanExtra(NotificationHelper.EXTRA_IS_WELLNESS_REMINDER, false)
         )
     }
 }
@@ -215,7 +216,7 @@ fun MedicineAlarmPopupContent(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "MEDICINE REMINDER",
+                            text = if (alarm.isWellnessReminder) "WELLNESS REMINDER" else "MEDICINE REMINDER",
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.sp
@@ -253,7 +254,7 @@ fun MedicineAlarmPopupContent(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 Text(
-                    text = "Time to Take Your Medicine!",
+                    text = if (alarm.isWellnessReminder) alarm.medicineName else "Time to Take Your Medicine!",
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center
@@ -272,14 +273,18 @@ fun MedicineAlarmPopupContent(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = alarm.medicineName,
+                            text = if (alarm.isWellnessReminder) alarm.slotName else alarm.medicineName,
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                             color = TealPrimary,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "${alarm.dosage} • ${alarm.slotName} • $displayTime",
+                            text = if (alarm.isWellnessReminder) {
+                                "${alarm.dosage} • $displayTime"
+                            } else {
+                                "${alarm.dosage} • ${alarm.slotName} • $displayTime"
+                            },
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -290,7 +295,11 @@ fun MedicineAlarmPopupContent(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = "Please take your ${alarm.medicineName} (${alarm.dosage}) now. Tap the button below once you have taken your medicine.",
+                    text = if (alarm.isWellnessReminder) {
+                        "Your daily wellness routine is scheduled now. Tap Done once completed."
+                    } else {
+                        "Please take your ${alarm.medicineName} (${alarm.dosage}) now. Tap the button below once you have taken your medicine."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -315,7 +324,7 @@ fun MedicineAlarmPopupContent(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "I Have Taken My Medicine",
+                        text = if (alarm.isWellnessReminder) "Mark Routine Done" else "I Have Taken My Medicine",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 }

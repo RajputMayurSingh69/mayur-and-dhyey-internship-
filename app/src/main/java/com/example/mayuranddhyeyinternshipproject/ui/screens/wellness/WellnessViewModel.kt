@@ -1,0 +1,170 @@
+package com.example.mayuranddhyeyinternshipproject.ui.screens.wellness
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionKeys
+import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
+import com.example.mayuranddhyeyinternshipproject.data.model.WellnessLog
+import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
+import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.WellnessRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.concurrent.TimeUnit
+
+data class WellnessUiState(
+    val isLoading: Boolean = true,
+    val profile: UserProfile? = null,
+    val logs: List<WellnessLog> = emptyList(),
+    val recoveryDaysClean: Long = 0L,
+    val feedbackMessage: String? = null
+) {
+    val bpStatus: String get() = profile?.healthOnboarding?.get(HealthQuestionKeys.BLOOD_PRESSURE) ?: "bp_normal"
+    val diabetesStatus: String get() = profile?.healthOnboarding?.get(HealthQuestionKeys.DIABETES) ?: "diab_none"
+    val cancerStatus: String get() = profile?.healthOnboarding?.get(HealthQuestionKeys.CANCER) ?: "cancer_none"
+    val addictionStatus: String get() = profile?.healthOnboarding?.get(HealthQuestionKeys.ADDICTION) ?: "addict_none"
+    val sleepStatus: String get() = profile?.healthOnboarding?.get(HealthQuestionKeys.SLEEP) ?: "sleep_healthy"
+
+    val hasBpConcern: Boolean get() = bpStatus != "bp_normal"
+    val hasDiabetesConcern: Boolean get() = diabetesStatus != "diab_none"
+    val hasCancerSupport: Boolean get() = cancerStatus != "cancer_none" && cancerStatus != "cancer_private"
+    val hasAddictionSupport: Boolean get() = addictionStatus != "addict_none"
+    val hasSleepConcern: Boolean get() = sleepStatus != "sleep_healthy"
+}
+
+class WellnessViewModel(
+    private val authRepository: AuthRepository = AuthRepository(),
+    private val userRepository: UserRepository = UserRepository(),
+    private val wellnessRepository: WellnessRepository = WellnessRepository()
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(WellnessUiState())
+    val uiState: StateFlow<WellnessUiState> = _uiState.asStateFlow()
+
+    val currentUserId: String get() = authRepository.getCurrentUserId() ?: ""
+
+    fun loadWellness(context: Context) {
+        val uid = currentUserId
+        if (uid.isBlank()) {
+            _uiState.update { it.copy(isLoading = false) }
+            return
+        }
+
+        val prefs = SecurityPreferences(context)
+        val startEpoch = prefs.getRecoveryCleanStartDate(uid)
+        val daysClean = if (startEpoch > 0L) {
+            TimeUnit.MILLISECONDS.toDays((System.currentTimeMillis() - startEpoch).coerceAtLeast(0L))
+        } else 0L
+
+        viewModelScope.launch {
+            combine(
+                userRepository.getUserProfileStream(uid),
+                wellnessRepository.getWellnessLogsStream(uid)
+            ) { profile, logs ->
+                Pair(profile, logs)
+            }.collect { (profile, logs) ->
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        profile = profile,
+                        logs = logs,
+                        recoveryDaysClean = daysClean
+                    )
+                }
+            }
+        }
+    }
+
+    fun logBloodPressure(systolicStr: String, diastolicStr: String) {
+        val sys = systolicStr.toIntOrNull()
+        val dia = diastolicStr.toIntOrNull()
+        if (sys == null || dia == null || sys !in 50..260 || dia !in 30..160) {
+            _uiState.update { it.copy(feedbackMessage = "Enter valid Systolic (50–260) and Diastolic (30–160) values.") }
+            return
+        }
+        val category = when {
+            sys > 180 || dia > 120 -> "Hypertensive Crisis — Seek medical care"
+            sys >= 140 || dia >= 90 -> "High BP (Stage 2)"
+            sys in 130..139 || dia in 80..89 -> "High BP (Stage 1)"
+            sys in 120..129 && dia < 80 -> "Elevated BP"
+            sys < 90 || dia < 60 -> "Low BP (Hypotension)"
+            else -> "Normal BP"
+        }
+        saveLog("BP", "Blood Pressure Check", "$sys/$dia mmHg", category)
+    }
+
+    fun logBloodSugar(glucoseStr: String, mealTiming: String) {
+        val glucose = glucoseStr.toIntOrNull()
+        if (glucose == null || glucose !in 20..600) {
+            _uiState.update { it.copy(feedbackMessage = "Enter a valid blood sugar value (20–600 mg/dL).") }
+            return
+        }
+        val statusNote = when {
+            glucose < 70 -> "$mealTiming — Low (Hypoglycemia alert)"
+            mealTiming == "Fasting" && glucose >= 126 -> "$mealTiming — High range"
+            mealTiming == "Fasting" && glucose in 100..125 -> "$mealTiming — Borderline"
+            mealTiming == "Post-Meal" && glucose >= 200 -> "$mealTiming — High range"
+            else -> "$mealTiming — Tracked"
+        }
+        saveLog("SUGAR", "Blood Glucose ($mealTiming)", "$glucose mg/dL", statusNote)
+    }
+
+    fun logMeditationSession(minutes: Int) {
+        saveLog("MEDITATION", "Mindfulness & Breathing", "$minutes min completed", "Calm breathing session finished")
+    }
+
+    fun logHydrationGlass() {
+        saveLog("ONCOLOGY", "Hydration Check-in", "+1 Glass Water", "Staying hydrated supports recovery & medication tolerance")
+    }
+
+    fun logOncologyNote(note: String) {
+        if (note.isBlank()) return
+        saveLog("ONCOLOGY", "Care & Symptom Note", "Logged", note.trim())
+    }
+
+    fun logCravingBeaten() {
+        saveLog("RECOVERY", "Craving Overcome", "Stayed Clean", "Completed mindful pause instead of habit trigger")
+    }
+
+    fun resetRecoveryStreak(context: Context) {
+        val uid = currentUserId
+        if (uid.isBlank()) return
+        SecurityPreferences(context).setRecoveryCleanStartDate(uid, System.currentTimeMillis())
+        _uiState.update { it.copy(recoveryDaysClean = 0L, feedbackMessage = "Recovery streak reset to Day 0. Every fresh start counts!") }
+    }
+
+    fun logSleepQuality(hoursStr: String, quality: String) {
+        val hrs = hoursStr.toFloatOrNull()
+        if (hrs == null || hrs <= 0f || hrs > 24f) {
+            _uiState.update { it.copy(feedbackMessage = "Enter valid sleep hours (e.g. 7.5).") }
+            return
+        }
+        saveLog("SLEEP", "Sleep Log", "$hoursStr hrs ($quality)", "Sleep pattern recorded")
+    }
+
+    private fun saveLog(category: String, title: String, value: String, notes: String) {
+        val uid = currentUserId
+        if (uid.isBlank()) return
+        viewModelScope.launch {
+            val result = wellnessRepository.addWellnessLog(uid, category, title, value, notes)
+            result.fold(
+                onSuccess = {
+                    _uiState.update { it.copy(feedbackMessage = "$title saved ($value).") }
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(feedbackMessage = err.localizedMessage ?: "Failed to save log.") }
+                }
+            )
+        }
+    }
+
+    fun clearFeedback() {
+        _uiState.update { it.copy(feedbackMessage = null) }
+    }
+}

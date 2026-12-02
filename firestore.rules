@@ -47,7 +47,8 @@ service cloud.firestore {
       let requiredFields = ['fullName', 'email'];
       let allowedFields = [
         'fullName', 'email', 'phone', 'fullPhone', 'dob',
-        'defaultTimes', 'pharmacy', 'prescriber',
+        'defaultTimes', 'onboardingCompleted', 'meditationTime',
+        'sleepReminderTime', 'healthOnboarding', 'pharmacy', 'prescriber',
         'pharmacyName', 'pharmacyContact', 'pharmacyAddress',
         'doctorName', 'doctorContact', 'rateLimitedUntil',
         'createdAt', 'updatedAt', 'id', 'uid'
@@ -76,6 +77,10 @@ service cloud.firestore {
              (!('rateLimitedUntil' in data) || data.rateLimitedUntil == null || isValidTimeField(data.rateLimitedUntil)) &&
              // optional maps
              (!('defaultTimes' in data) || (data.defaultTimes is map && data.defaultTimes.keys().size() <= 20)) &&
+             (!('onboardingCompleted' in data) || data.onboardingCompleted is bool) &&
+             (!('meditationTime' in data) || (data.meditationTime is string && data.meditationTime.size() <= 10)) &&
+             (!('sleepReminderTime' in data) || (data.sleepReminderTime is string && data.sleepReminderTime.size() <= 10)) &&
+             (!('healthOnboarding' in data) || (data.healthOnboarding is map && data.healthOnboarding.keys().size() <= 25)) &&
              (!('pharmacy' in data) || (data.pharmacy is map && data.pharmacy.keys().size() <= 20)) &&
              (!('prescriber' in data) || (data.prescriber is map && data.prescriber.keys().size() <= 20)) &&
              // optional flat contact fields
@@ -211,6 +216,41 @@ service cloud.firestore {
              (!('uid' in resource.data) || request.resource.data.uid == resource.data.uid);
     }
 
+    // Validate wellness log document schema and constraints
+    function isValidWellnessLog(data, logId, userId) {
+      let requiredFields = ['id', 'category', 'title', 'value'];
+      let allowedFields = [
+        'id', 'userId', 'category', 'title', 'value',
+        'notes', 'date', 'timestamp'
+      ];
+
+      return data.keys().hasAll(requiredFields) &&
+             data.keys().hasOnly(allowedFields) &&
+             // id validation (max 100 chars)
+             data.id is string &&
+             data.id.size() >= 1 &&
+             data.id.size() <= 100 &&
+             // category validation (max 100 chars)
+             data.category is string &&
+             data.category.size() >= 1 &&
+             data.category.size() <= 100 &&
+             // title validation (max 100 chars)
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 100 &&
+             // value validation (max 100 chars)
+             data.value is string &&
+             data.value.size() <= 100 &&
+             // optional notes validation (max 500 chars)
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             // optional date validation (max 20 chars)
+             (!('date' in data) || (data.date is string && data.date.size() <= 20)) &&
+             // optional timestamp validation
+             (!('timestamp' in data) || isValidTimeField(data.timestamp)) &&
+             // ownership scoping
+             (!('userId' in data) || data.userId == userId);
+    }
+
     // ===============================================================
     // Rules Definition (Deny by Default)
     // ===============================================================
@@ -254,6 +294,14 @@ service cloud.firestore {
         allow read: if request.auth != null;
         allow create: if isVerifiedUser(userId) && isNotRateLimited(userId) && isValidHistory(request.resource.data, historyId, userId);
         allow update: if isVerifiedUser(userId) && isNotRateLimited(userId) && isHistoryUpdateValid(historyId, userId);
+        allow delete: if isVerifiedUser(userId) && isNotRateLimited(userId);
+      }
+
+      // Wellness logs subcollection (strict owner-only reads; verified, rate-limited creates/deletes)
+      match /wellness_logs/{logId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow create: if isVerifiedUser(userId) && isNotRateLimited(userId) && isValidWellnessLog(request.resource.data, logId, userId);
+        allow update: if false;
         allow delete: if isVerifiedUser(userId) && isNotRateLimited(userId);
       }
 

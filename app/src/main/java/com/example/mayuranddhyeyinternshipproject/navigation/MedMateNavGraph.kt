@@ -1,10 +1,12 @@
 package com.example.mayuranddhyeyinternshipproject.navigation
 
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -12,6 +14,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
+import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
 import com.example.mayuranddhyeyinternshipproject.ui.screens.auth.AuthTab
 import com.example.mayuranddhyeyinternshipproject.ui.screens.auth.AuthViewModel
 import com.example.mayuranddhyeyinternshipproject.ui.screens.auth.LoginScreen
@@ -23,12 +27,17 @@ import com.example.mayuranddhyeyinternshipproject.ui.screens.medicine.MedicineDe
 import com.example.mayuranddhyeyinternshipproject.ui.screens.medicine.MedicineListScreen
 import com.example.mayuranddhyeyinternshipproject.ui.screens.medicine.MedicineViewModel
 import com.example.mayuranddhyeyinternshipproject.ui.screens.notification.NotificationScreen
+import com.example.mayuranddhyeyinternshipproject.ui.screens.onboarding.OnboardingQuizScreen
+import com.example.mayuranddhyeyinternshipproject.ui.screens.onboarding.OnboardingQuizViewModel
 import com.example.mayuranddhyeyinternshipproject.ui.screens.profile.ProfileScreen
 import com.example.mayuranddhyeyinternshipproject.ui.screens.profile.ProfileViewModel
 import com.example.mayuranddhyeyinternshipproject.ui.screens.settings.PrivacyPolicyScreen
 import com.example.mayuranddhyeyinternshipproject.ui.screens.settings.SettingsScreen
 import com.example.mayuranddhyeyinternshipproject.ui.screens.settings.TermsScreen
 import com.example.mayuranddhyeyinternshipproject.ui.screens.splash.SplashScreen
+import com.example.mayuranddhyeyinternshipproject.ui.screens.wellness.WellnessScreen
+import com.example.mayuranddhyeyinternshipproject.ui.screens.wellness.WellnessViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun MedMateNavGraph(
@@ -39,9 +48,48 @@ fun MedMateNavGraph(
     onToggleScreenPrivacy: (Boolean) -> Unit = {},
     onExitApp: () -> Unit
 ) {
-    val authRepository = AuthRepository()
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val authRepository = remember { AuthRepository() }
+    val userRepository = remember { UserRepository() }
+    val securityPreferences = remember { SecurityPreferences(context) }
+
     val isUserLoggedIn = authRepository.isUserLoggedIn()
     val isEmailVerified = authRepository.isEmailVerified()
+
+    fun navigateAfterAuth(popRoute: String) {
+        val uid = authRepository.getCurrentUserId()
+        if (uid.isNullOrBlank()) {
+            navController.navigate(Screen.Login.route) {
+                popUpTo(popRoute) { inclusive = true }
+            }
+            return
+        }
+        if (securityPreferences.isOnboardingCompleted(uid)) {
+            navController.navigate(Screen.Home.route) {
+                popUpTo(popRoute) { inclusive = true }
+            }
+            return
+        }
+        coroutineScope.launch {
+            val profile = try {
+                userRepository.getUserProfile(uid)
+            } catch (e: Exception) {
+                null
+            }
+            val done = profile?.onboardingCompleted == true
+            if (done) {
+                securityPreferences.setOnboardingCompleted(uid, true)
+                navController.navigate(Screen.Home.route) {
+                    popUpTo(popRoute) { inclusive = true }
+                }
+            } else {
+                navController.navigate(Screen.OnboardingQuiz.createRoute(retake = false)) {
+                    popUpTo(popRoute) { inclusive = true }
+                }
+            }
+        }
+    }
 
     NavHost(
         navController = navController,
@@ -58,6 +106,11 @@ fun MedMateNavGraph(
                 isEmailVerified = isEmailVerified,
                 onNavigateToHome = {
                     navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Splash.route) { inclusive = true }
+                    }
+                },
+                onNavigateToOnboardingQuiz = {
+                    navController.navigate(Screen.OnboardingQuiz.createRoute(retake = false)) {
                         popUpTo(Screen.Splash.route) { inclusive = true }
                     }
                 },
@@ -86,14 +139,12 @@ fun MedMateNavGraph(
                     }
                 },
                 onNavigateToHome = {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Login.route) { inclusive = true }
-                    }
+                    navigateAfterAuth(Screen.Login.route)
                 }
             )
         }
 
-        // Sign Up Screen (opens unified auth screen with Create Account tab selected)
+        // Sign Up Screen
         composable(Screen.SignUp.route) {
             val authViewModel: AuthViewModel = viewModel()
             LoginScreen(
@@ -105,29 +156,51 @@ fun MedMateNavGraph(
                     }
                 },
                 onNavigateToHome = {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.SignUp.route) { inclusive = true }
-                    }
+                    navigateAfterAuth(Screen.SignUp.route)
                 }
             )
         }
 
-        // Verify Email Screen (Phase 2B)
+        // Verify Email Screen
         composable(Screen.VerifyEmail.route) {
             val authViewModel: AuthViewModel = viewModel()
             com.example.mayuranddhyeyinternshipproject.ui.screens.auth.VerifyEmailScreen(
                 authViewModel = authViewModel,
                 onVerified = {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.VerifyEmail.route) { inclusive = true }
-                    }
+                    navigateAfterAuth(Screen.VerifyEmail.route)
                 },
                 onSignOut = {
-                    authRepository.signOut()
+                    authRepository.signOut(context)
                     navController.navigate(Screen.Login.route) {
                         popUpTo(0) { inclusive = true }
                     }
                 }
+            )
+        }
+
+        // 10-Question Personalized Health Q&A
+        composable(
+            route = Screen.OnboardingQuiz.route,
+            arguments = listOf(navArgument("retake") {
+                type = NavType.BoolType
+                defaultValue = false
+            })
+        ) { backStackEntry ->
+            val isRetake = backStackEntry.arguments?.getBoolean("retake") ?: false
+            val onboardingViewModel: OnboardingQuizViewModel = viewModel()
+            OnboardingQuizScreen(
+                viewModel = onboardingViewModel,
+                isRetake = isRetake,
+                onCompleted = {
+                    if (isRetake) {
+                        navController.popBackStack()
+                    } else {
+                        navController.navigate(Screen.Home.route) {
+                            popUpTo(Screen.OnboardingQuiz.route) { inclusive = true }
+                        }
+                    }
+                },
+                onNavigateBack = if (isRetake) { { navController.popBackStack() } } else null
             )
         }
 
@@ -139,6 +212,7 @@ fun MedMateNavGraph(
                 onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
                 onNavigateToHistory = { navController.navigate(Screen.History.route) },
                 onNavigateToMedicineList = { navController.navigate(Screen.MedicineList.route) },
+                onNavigateToWellness = { navController.navigate(Screen.Wellness.route) },
                 onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
                 onNavigateToNotifications = { navController.navigate(Screen.Notification.route) },
                 onAddMedicine = {
@@ -156,6 +230,7 @@ fun MedMateNavGraph(
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToHome = { navController.navigate(Screen.Home.route) },
                 onNavigateToMedicines = { navController.navigate(Screen.MedicineList.route) },
+                onNavigateToWellness = { navController.navigate(Screen.Wellness.route) },
                 onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
                 onNavigateToNotifications = { navController.navigate(Screen.Notification.route) }
             )
@@ -175,6 +250,7 @@ fun MedMateNavGraph(
                 },
                 onNavigateToHome = { navController.navigate(Screen.Home.route) },
                 onNavigateToHistory = { navController.navigate(Screen.History.route) },
+                onNavigateToWellness = { navController.navigate(Screen.Wellness.route) },
                 onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
                 onNavigateToNotifications = { navController.navigate(Screen.Notification.route) }
             )
@@ -194,6 +270,22 @@ fun MedMateNavGraph(
             )
         }
 
+        // Wellness & Care Plan Screen
+        composable(Screen.Wellness.route) {
+            val wellnessViewModel: WellnessViewModel = viewModel()
+            WellnessScreen(
+                wellnessViewModel = wellnessViewModel,
+                onRetakeQuestionnaire = {
+                    navController.navigate(Screen.OnboardingQuiz.createRoute(retake = true))
+                },
+                onNavigateToHome = { navController.navigate(Screen.Home.route) },
+                onNavigateToHistory = { navController.navigate(Screen.History.route) },
+                onNavigateToMedicines = { navController.navigate(Screen.MedicineList.route) },
+                onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
+                onNavigateToNotifications = { navController.navigate(Screen.Notification.route) }
+            )
+        }
+
         // Profile Screen
         composable(Screen.Profile.route) {
             val profileViewModel: ProfileViewModel = viewModel()
@@ -201,15 +293,18 @@ fun MedMateNavGraph(
                 profileViewModel = profileViewModel,
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
+                onRetakeQuestionnaire = {
+                    navController.navigate(Screen.OnboardingQuiz.createRoute(retake = true))
+                },
                 onNavigateToHome = { navController.navigate(Screen.Home.route) },
                 onNavigateToHistory = { navController.navigate(Screen.History.route) },
-                onNavigateToMedicines = { navController.navigate(Screen.MedicineList.route) }
+                onNavigateToMedicines = { navController.navigate(Screen.MedicineList.route) },
+                onNavigateToWellness = { navController.navigate(Screen.Wellness.route) }
             )
         }
 
         // Settings Screen
         composable(Screen.Settings.route) {
-            val authViewModel: AuthViewModel = viewModel()
             SettingsScreen(
                 isDarkMode = isDarkMode,
                 onToggleDarkMode = onToggleDarkMode,
@@ -217,7 +312,7 @@ fun MedMateNavGraph(
                 onNavigateToPrivacy = { navController.navigate(Screen.PrivacyPolicy.route) },
                 onNavigateBack = { navController.popBackStack() },
                 onLogout = {
-                    authRepository.signOut()
+                    authRepository.signOut(context)
                     navController.navigate(Screen.Login.route) {
                         popUpTo(0) { inclusive = true }
                     }

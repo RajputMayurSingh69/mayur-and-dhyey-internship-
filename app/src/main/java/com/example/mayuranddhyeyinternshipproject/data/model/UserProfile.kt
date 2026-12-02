@@ -6,7 +6,8 @@ import com.google.firebase.firestore.IgnoreExtraProperties
 
 /**
  * User Profile data class stored in Cloud Firestore under "users/{userId}".
- * Health data notice: Contains user personal data; protected under Firestore security rules.
+ * Health data notice: Contains user personal data and onboarding health responses;
+ * protected under strict Firestore security rules.
  */
 @Keep
 @IgnoreExtraProperties
@@ -23,6 +24,10 @@ data class UserProfile(
         TimeSlot.EVENING.name to "18:00",
         TimeSlot.NIGHT.name to "21:00"
     ),
+    val onboardingCompleted: Boolean = false,
+    val meditationTime: String = "", // Format: "HH:mm" or empty if skipped
+    val sleepReminderTime: String = "", // Format: "HH:mm" or empty
+    val healthOnboarding: Map<String, String> = emptyMap(),
     val pharmacyName: String = "",
     val pharmacyContact: String = "",
     val pharmacyAddress: String = "",

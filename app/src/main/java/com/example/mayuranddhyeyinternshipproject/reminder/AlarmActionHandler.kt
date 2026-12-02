@@ -59,19 +59,34 @@ object AlarmActionHandler {
                     alarm.medicineId.isNotBlank() &&
                     !alarm.medicineId.startsWith("test_")
                 ) {
-                    val slot = TimeSlot.fromString(alarm.slotName)
-                    val medicine = Medicine(
-                        id = alarm.medicineId,
-                        userId = resolvedUid,
-                        name = alarm.medicineName,
-                        dosage = alarm.dosage
-                    )
-                    HistoryRepository().recordDoseTaken(
-                        userId = resolvedUid,
-                        medicine = medicine,
-                        slot = slot,
-                        scheduledTime = alarm.scheduledTime
-                    )
+                    if (alarm.isWellnessReminder) {
+                        val category = if (alarm.medicineId.contains("meditation", ignoreCase = true)) {
+                            "MEDITATION"
+                        } else {
+                            "SLEEP"
+                        }
+                        com.example.mayuranddhyeyinternshipproject.data.repository.WellnessRepository().addWellnessLog(
+                            userId = resolvedUid,
+                            category = category,
+                            title = alarm.medicineName,
+                            value = "Completed",
+                            notes = "Scheduled routine completed at ${alarm.scheduledTime}"
+                        )
+                    } else {
+                        val slot = TimeSlot.fromString(alarm.slotName)
+                        val medicine = Medicine(
+                            id = alarm.medicineId,
+                            userId = resolvedUid,
+                            name = alarm.medicineName,
+                            dosage = alarm.dosage
+                        )
+                        HistoryRepository().recordDoseTaken(
+                            userId = resolvedUid,
+                            medicine = medicine,
+                            slot = slot,
+                            scheduledTime = alarm.scheduledTime
+                        )
+                    }
                 }
             } catch (ignored: Exception) {
             } finally {

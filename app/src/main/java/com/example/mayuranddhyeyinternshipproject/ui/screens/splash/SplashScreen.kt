@@ -55,21 +55,41 @@ fun SplashScreen(
     isUserLoggedIn: Boolean,
     isEmailVerified: Boolean = false,
     onNavigateToHome: () -> Unit,
+    onNavigateToOnboardingQuiz: () -> Unit = {},
     onNavigateToVerifyEmail: () -> Unit = {},
     onNavigateToLogin: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val authRepository = androidx.compose.runtime.remember { com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository() }
+    val userRepository = androidx.compose.runtime.remember { com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository() }
+    val securityPreferences = androidx.compose.runtime.remember { com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences(context) }
 
     LaunchedEffect(Unit) {
-        if (authRepository.isUserLoggedIn()) {
+        var onboardingDone = false
+        val uid = authRepository.getCurrentUserId()
+        if (authRepository.isUserLoggedIn() && !uid.isNullOrBlank()) {
             try {
                 authRepository.reloadUser()
             } catch (ignored: Exception) {}
+            onboardingDone = securityPreferences.isOnboardingCompleted(uid)
+            if (!onboardingDone) {
+                try {
+                    val profile = userRepository.getUserProfile(uid)
+                    if (profile?.onboardingCompleted == true) {
+                        onboardingDone = true
+                        securityPreferences.setOnboardingCompleted(uid, true)
+                    }
+                } catch (ignored: Exception) {}
+            }
         }
         delay(2200)
         if (authRepository.isUserLoggedIn()) {
             if (authRepository.isEmailVerified()) {
-                onNavigateToHome()
+                if (onboardingDone) {
+                    onNavigateToHome()
+                } else {
+                    onNavigateToOnboardingQuiz()
+                }
             } else {
                 onNavigateToVerifyEmail()
             }

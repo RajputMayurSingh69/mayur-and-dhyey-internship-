@@ -44,6 +44,26 @@ class SecurityPreferences(context: Context) {
         get() = prefs.getString(KEY_CACHED_USER_NAME, null)
         set(value) = prefs.edit().putString(KEY_CACHED_USER_NAME, value).apply()
 
+    fun isOnboardingCompleted(uid: String): Boolean {
+        if (uid.isBlank()) return false
+        return prefs.getBoolean("${KEY_ONBOARDING_DONE_PREFIX}$uid", false)
+    }
+
+    fun setOnboardingCompleted(uid: String, completed: Boolean) {
+        if (uid.isBlank()) return
+        prefs.edit().putBoolean("${KEY_ONBOARDING_DONE_PREFIX}$uid", completed).apply()
+    }
+
+    fun getRecoveryCleanStartDate(uid: String): Long {
+        if (uid.isBlank()) return 0L
+        return prefs.getLong("${KEY_RECOVERY_START_PREFIX}$uid", 0L)
+    }
+
+    fun setRecoveryCleanStartDate(uid: String, epochMillis: Long) {
+        if (uid.isBlank()) return
+        prefs.edit().putLong("${KEY_RECOVERY_START_PREFIX}$uid", epochMillis).apply()
+    }
+
     fun clear() {
         prefs.edit().clear().apply()
     }
@@ -53,5 +73,7 @@ class SecurityPreferences(context: Context) {
         private const val KEY_SCREEN_PRIVACY = "pref_screen_privacy"
         private const val KEY_CACHED_USER_ID = "pref_cached_user_id"
         private const val KEY_CACHED_USER_NAME = "pref_cached_user_name"
+        private const val KEY_ONBOARDING_DONE_PREFIX = "pref_onboarding_done_"
+        private const val KEY_RECOVERY_START_PREFIX = "pref_recovery_start_"
     }
 }

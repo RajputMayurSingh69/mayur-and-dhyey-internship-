@@ -93,14 +93,28 @@ class NotificationHelper(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val titleText = if (alarm.isWellnessReminder) {
+            "MedMate Wellness: ${alarm.medicineName}"
+        } else {
+            "Time to Take Your Medicine: ${alarm.medicineName}"
+        }
+        val bodyText = if (alarm.isWellnessReminder) {
+            "${alarm.dosage} ($displayTime)"
+        } else {
+            "Dose: ${alarm.dosage} (${alarm.slotName} • $displayTime)"
+        }
+        val bigBodyText = if (alarm.isWellnessReminder) {
+            "${alarm.dosage} (${alarm.slotName} • $displayTime)."
+        } else {
+            "Please take your ${alarm.medicineName} (${alarm.dosage}) scheduled for ${alarm.slotName} at $displayTime.\nTap 'I Have Taken It' once you take your medicine."
+        }
+        val actionLabel = if (alarm.isWellnessReminder) "Done" else "I Have Taken It"
+
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Time to Take Your Medicine: ${alarm.medicineName}")
-            .setContentText("Dose: ${alarm.dosage} (${alarm.slotName} • $displayTime)")
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .bigText("Please take your ${alarm.medicineName} (${alarm.dosage}) scheduled for ${alarm.slotName} at $displayTime.\nTap 'I Have Taken It' once you take your medicine.")
-            )
+            .setContentTitle(titleText)
+            .setContentText(bodyText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bigBodyText))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -109,7 +123,7 @@ class NotificationHelper(private val context: Context) {
             .setSilent(true)
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .setContentIntent(fullScreenPendingIntent)
-            .addAction(android.R.drawable.ic_menu_agenda, "I Have Taken It", takenPendingIntent)
+            .addAction(android.R.drawable.ic_menu_agenda, actionLabel, takenPendingIntent)
             .addAction(android.R.drawable.ic_popup_sync, "Snooze 15m", snoozePendingIntent)
             .build()
     }
@@ -180,5 +194,6 @@ class NotificationHelper(private val context: Context) {
         const val EXTRA_SLOT_NAME = "extra_slot_name"
         const val EXTRA_SCHEDULED_TIME = "extra_scheduled_time"
         const val EXTRA_IS_ONE_SHOT = "extra_is_one_shot"
+        const val EXTRA_IS_WELLNESS_REMINDER = "extra_is_wellness_reminder"
     }
 }

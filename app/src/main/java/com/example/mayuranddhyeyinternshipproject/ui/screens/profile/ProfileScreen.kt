@@ -75,9 +75,11 @@ fun ProfileScreen(
     profileViewModel: ProfileViewModel,
     onNavigateBack: () -> Unit,
     onNavigateToSettings: () -> Unit = {},
+    onRetakeQuestionnaire: () -> Unit = {},
     onNavigateToHome: () -> Unit,
     onNavigateToHistory: () -> Unit,
-    onNavigateToMedicines: () -> Unit
+    onNavigateToMedicines: () -> Unit,
+    onNavigateToWellness: () -> Unit = {}
 ) {
     val uiState by profileViewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -148,6 +150,7 @@ fun ProfileScreen(
                 onNavigateToHome = onNavigateToHome,
                 onNavigateToHistory = onNavigateToHistory,
                 onNavigateToMedicines = onNavigateToMedicines,
+                onNavigateToWellness = onNavigateToWellness,
                 onNavigateToProfile = {}
             )
         },
@@ -349,6 +352,37 @@ fun ProfileScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // 3. Health Q&A Assessment Card
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "10-Question Health & Care Profile",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Update your answers for schedule times, BP, diabetes, meditation, cancer support, habit recovery, or sleep.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = onRetakeQuestionnaire,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Update 10-Question Care Plan", fontWeight = FontWeight.Bold, color = TealPrimary)
                         }
                     }
                 }

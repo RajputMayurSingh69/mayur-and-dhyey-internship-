@@ -48,6 +48,7 @@ class ReminderAlarmService : Service() {
         val slotName = intent?.getStringExtra(NotificationHelper.EXTRA_SLOT_NAME) ?: "Daily"
         val scheduledTime = intent?.getStringExtra(NotificationHelper.EXTRA_SCHEDULED_TIME) ?: ""
         val isOneShot = intent?.getBooleanExtra(NotificationHelper.EXTRA_IS_ONE_SHOT, false) ?: false
+        val isWellnessReminder = intent?.getBooleanExtra(NotificationHelper.EXTRA_IS_WELLNESS_REMINDER, false) ?: false
 
         val alarm = ActiveMedicineAlarm(
             notificationId = safeNotifId,
@@ -57,7 +58,8 @@ class ReminderAlarmService : Service() {
             dosage = dosage,
             slotName = slotName,
             scheduledTime = scheduledTime,
-            isOneShot = isOneShot
+            isOneShot = isOneShot,
+            isWellnessReminder = isWellnessReminder
         )
 
         AlarmStateManager.setActiveAlarm(alarm)
@@ -76,7 +78,11 @@ class ReminderAlarmService : Service() {
         }
 
         acquireWakeLock()
-        startMedusaPhonkLoop()
+        if (isWellnessReminder) {
+            playGentleNotificationTone()
+        } else {
+            startMedusaPhonkLoop()
+        }
         startAlarmVibration()
         launchAlarmPopupActivity(alarm)
 
@@ -94,6 +100,27 @@ class ReminderAlarmService : Service() {
                 setReferenceCounted(false)
                 acquire(10 * 60 * 1000L) // Max 10 minutes safety timeout
             }
+        } catch (ignored: Exception) {}
+    }
+
+    private fun playGentleNotificationTone() {
+        stopMediaPlayerOnly()
+        try {
+            val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+                ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+            val player = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                setDataSource(this@ReminderAlarmService, uri)
+                isLooping = false
+                prepare()
+                start()
+            }
+            mediaPlayer = player
         } catch (ignored: Exception) {}
     }
 
@@ -209,6 +236,7 @@ class ReminderAlarmService : Service() {
             intent.putExtra(NotificationHelper.EXTRA_SLOT_NAME, alarm.slotName)
             intent.putExtra(NotificationHelper.EXTRA_SCHEDULED_TIME, alarm.scheduledTime)
             intent.putExtra(NotificationHelper.EXTRA_IS_ONE_SHOT, alarm.isOneShot)
+            intent.putExtra(NotificationHelper.EXTRA_IS_WELLNESS_REMINDER, alarm.isWellnessReminder)
         }
     }
 }

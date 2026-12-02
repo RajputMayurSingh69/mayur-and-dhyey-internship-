@@ -17,6 +17,7 @@ data class ActiveMedicineAlarm(
     val slotName: String,
     val scheduledTime: String,
     val isOneShot: Boolean = false,
+    val isWellnessReminder: Boolean = false,
     val triggeredAtMillis: Long = System.currentTimeMillis()
 )
 
