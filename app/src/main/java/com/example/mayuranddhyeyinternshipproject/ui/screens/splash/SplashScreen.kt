@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -33,6 +35,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -40,15 +43,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.R
-import com.example.mayuranddhyeyinternshipproject.ui.theme.MintAccent
-import com.example.mayuranddhyeyinternshipproject.ui.theme.TealPrimary
-import com.example.mayuranddhyeyinternshipproject.ui.theme.TealSecondary
+import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
+import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
+import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import kotlinx.coroutines.delay
 
 /**
  * Splash screen shown on app launch.
  * Shows MedMate logo animation, motivational quote, and a vector illustration of person taking medicine at a table.
- * After ~2.5 seconds, automatically navigates to Home if signed in, else Login.
+ * After ~2.2 seconds, automatically navigates based on Auth and onboarding completion state.
  */
 @Composable
 fun SplashScreen(
@@ -59,10 +66,11 @@ fun SplashScreen(
     onNavigateToVerifyEmail: () -> Unit = {},
     onNavigateToLogin: () -> Unit
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val authRepository = androidx.compose.runtime.remember { com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository() }
-    val userRepository = androidx.compose.runtime.remember { com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository() }
-    val securityPreferences = androidx.compose.runtime.remember { com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences(context) }
+    val context = LocalContext.current
+    val palette = MedMateColors.current
+    val authRepository = remember { AuthRepository() }
+    val userRepository = remember { UserRepository() }
+    val securityPreferences = remember { SecurityPreferences(context) }
 
     LaunchedEffect(Unit) {
         var onboardingDone = false
@@ -70,7 +78,7 @@ fun SplashScreen(
         if (authRepository.isUserLoggedIn() && !uid.isNullOrBlank()) {
             try {
                 authRepository.reloadUser()
-            } catch (ignored: Exception) {}
+            } catch (_: Exception) {}
             onboardingDone = securityPreferences.isOnboardingCompleted(uid)
             if (!onboardingDone) {
                 try {
@@ -79,7 +87,7 @@ fun SplashScreen(
                         onboardingDone = true
                         securityPreferences.setOnboardingCompleted(uid, true)
                     }
-                } catch (ignored: Exception) {}
+                } catch (_: Exception) {}
             }
         }
         delay(2200)
@@ -88,8 +96,6 @@ fun SplashScreen(
                 if (onboardingDone) {
                     onNavigateToHome()
                 } else {
-                    // User has not completed the 10-question onboarding yet:
-                    // show Login / Sign-Up screen first so they log in before seeing the 10 questions.
                     authRepository.signOut(context)
                     onNavigateToLogin()
                 }
@@ -112,97 +118,109 @@ fun SplashScreen(
         label = "scale_anim"
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth()
+    EmeraldScreenBackground {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
         ) {
-            // MedMate Animated Logo
-            Box(
-                modifier = Modifier
-                    .size(110.dp)
-                    .scale(scale)
-                    .background(
-                        color = TealPrimary.copy(alpha = 0.12f),
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth()
             ) {
+                // MedMate Animated Logo with Emerald Bioluminescent Glow
                 Box(
                     modifier = Modifier
-                        .size(80.dp)
+                        .size(114.dp)
+                        .scale(scale)
+                        .bioluminescentGlow(
+                            glowColor = palette.buttonGlow,
+                            cornerRadius = 57.dp,
+                            blurRadius = 22.dp
+                        )
                         .background(
-                            color = TealPrimary,
+                            color = palette.accentSoft,
                             shape = CircleShape
-                        ),
+                        )
+                        .border(1.dp, palette.cardBorder, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Medication,
-                        contentDescription = "MedMate Logo",
-                        tint = Color.White,
-                        modifier = Modifier.size(46.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(82.dp)
+                            .background(
+                                brush = palette.primaryButtonBrush,
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Medication,
+                            contentDescription = "MedMate Logo",
+                            tint = palette.primaryButtonText,
+                            modifier = Modifier.size(44.dp)
+                        )
+                    }
                 }
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.sp
+                    ),
+                    color = palette.accent
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = stringResource(R.string.app_tagline),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(36.dp))
+
+                // Vector illustration of person taking medicine at a table
+                PersonTakingMedicineIllustration(
+                    accentColor = palette.accent2,
+                    modifier = Modifier.size(width = 240.dp, height = 150.dp)
+                )
+
+                Spacer(modifier = Modifier.height(36.dp))
+
+                // Motivational quote
+                Text(
+                    text = "“${stringResource(R.string.quote_splash)}”",
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontStyle = FontStyle.Italic,
+                        fontWeight = FontWeight.Medium,
+                        lineHeight = 24.sp
+                    ),
+                    color = palette.textPrimary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
             }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = TealPrimary,
-                    letterSpacing = 1.sp
-                )
-            )
-
-            Text(
-                text = stringResource(R.string.app_tagline),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            )
-
-            Spacer(modifier = Modifier.height(36.dp))
-
-            // Vector illustration placeholder: Person taking medicine at a table
-            PersonTakingMedicineIllustration(
-                modifier = Modifier
-                    .size(width = 240.dp, height = 150.dp)
-            )
-
-            Spacer(modifier = Modifier.height(36.dp))
-
-            // Motivational quote
-            Text(
-                text = "“${stringResource(R.string.quote_splash)}”",
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontStyle = FontStyle.Italic,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.primary,
-                    lineHeight = 22.sp
-                ),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
         }
     }
 }
 
 /**
  * Clean vector illustration of a person at a table with a glass of water and medicine pill.
- * Designed using Compose Canvas so it renders crisply with zero asset loading issues.
  */
 @Composable
-fun PersonTakingMedicineIllustration(modifier: Modifier = Modifier) {
+fun PersonTakingMedicineIllustration(
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
     Canvas(modifier = modifier) {
         val width = size.width
         val height = size.height
@@ -233,7 +251,7 @@ fun PersonTakingMedicineIllustration(modifier: Modifier = Modifier) {
         val personCenterX = width * 0.42f
         val headCenterY = height * 0.28f
         drawCircle(
-            color = Color(0xFFFFCC80), // Warm skin tone
+            color = Color(0xFFFFCC80),
             radius = 24.dp.toPx(),
             center = Offset(personCenterX, headCenterY)
         )
@@ -250,7 +268,7 @@ fun PersonTakingMedicineIllustration(modifier: Modifier = Modifier) {
 
         // Person Body / Torso
         drawRoundRect(
-            color = TealSecondary,
+            color = accentColor,
             topLeft = Offset(personCenterX - 28.dp.toPx(), headCenterY + 20.dp.toPx()),
             size = Size(56.dp.toPx(), tableY - (headCenterY + 16.dp.toPx())),
             cornerRadius = CornerRadius(16.dp.toPx(), 16.dp.toPx())
@@ -265,7 +283,6 @@ fun PersonTakingMedicineIllustration(modifier: Modifier = Modifier) {
             size = Size(20.dp.toPx(), 30.dp.toPx()),
             cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
         )
-        // Water inside
         drawRoundRect(
             color = Color(0xFF42A5F5).copy(alpha = 0.7f),
             topLeft = Offset(glassX + 2.dp.toPx(), glassY + 10.dp.toPx()),
@@ -276,14 +293,12 @@ fun PersonTakingMedicineIllustration(modifier: Modifier = Modifier) {
         // Medicine Pill / Capsule on the table
         val pillX = width * 0.52f
         val pillY = tableY - 10.dp.toPx()
-        // Half 1
         drawRoundRect(
             color = Color(0xFFE53935),
             topLeft = Offset(pillX, pillY),
             size = Size(10.dp.toPx(), 8.dp.toPx()),
             cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
         )
-        // Half 2
         drawRoundRect(
             color = Color(0xFFFFFFFF),
             topLeft = Offset(pillX + 8.dp.toPx(), pillY),

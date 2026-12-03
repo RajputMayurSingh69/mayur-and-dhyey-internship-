@@ -14,10 +14,13 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,10 +36,7 @@ import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Snooze
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -55,9 +55,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
+import com.example.mayuranddhyeyinternshipproject.ui.components.EyeComfortWarmFilterOverlay
+import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateTheme
-import com.example.mayuranddhyeyinternshipproject.ui.theme.MintAccent
-import com.example.mayuranddhyeyinternshipproject.ui.theme.TealPrimary
+import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 
 /**
  * Full-screen Medicine Reminder Alarm pop-up displayed over the lock screen or any app.
@@ -94,27 +99,30 @@ class ReminderAlarmActivity : ComponentActivity() {
                 if (currentAlarm == null) {
                     finish()
                 } else {
-                    MedicineAlarmPopupContent(
-                        alarm = currentAlarm,
-                        onMarkTaken = {
-                            AlarmActionHandler.confirmMedicineTaken(this@ReminderAlarmActivity, currentAlarm)
-                            Toast.makeText(
-                                this@ReminderAlarmActivity,
-                                "Great! ${currentAlarm.medicineName} marked as taken.",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            finish()
-                        },
-                        onSnooze = {
-                            AlarmActionHandler.snoozeMedicineAlarm(this@ReminderAlarmActivity, currentAlarm, 15)
-                            Toast.makeText(
-                                this@ReminderAlarmActivity,
-                                "Reminder snoozed for 15 minutes.",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            finish()
-                        }
-                    )
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        MedicineAlarmPopupContent(
+                            alarm = currentAlarm,
+                            onMarkTaken = {
+                                AlarmActionHandler.confirmMedicineTaken(this@ReminderAlarmActivity, currentAlarm)
+                                Toast.makeText(
+                                    this@ReminderAlarmActivity,
+                                    "Great! ${currentAlarm.medicineName} marked as taken.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                finish()
+                            },
+                            onSnooze = {
+                                AlarmActionHandler.snoozeMedicineAlarm(this@ReminderAlarmActivity, currentAlarm, 15)
+                                Toast.makeText(
+                                    this@ReminderAlarmActivity,
+                                    "Reminder snoozed for 15 minutes.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                finish()
+                            }
+                        )
+                        EyeComfortWarmFilterOverlay(enabled = securityPreferences.isEyeComfortWarmFilterEnabled)
+                    }
                 }
             }
         }
@@ -163,6 +171,7 @@ fun MedicineAlarmPopupContent(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val palette = MedMateColors.current
     val displayTime = if (alarm.scheduledTime.contains(":")) {
         ReminderScheduler.formatDisplayTime(context, alarm.scheduledTime)
     } else {
@@ -187,66 +196,52 @@ fun MedicineAlarmPopupContent(
             .padding(20.dp),
         contentAlignment = Alignment.Center
     ) {
-        Card(
+        EmeraldCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
+            elevated = true,
+            cornerRadius = 26.dp,
+            contentPadding = PaddingValues(24.dp)
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // Top Alarm Badge
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MintAccent.copy(alpha = 0.25f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Alarm,
-                            contentDescription = null,
-                            tint = TealPrimary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (alarm.isWellnessReminder) "WELLNESS REMINDER" else "MEDICINE REMINDER",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp
-                            ),
-                            color = TealPrimary
-                        )
-                    }
-                }
+                EmeraldStatusBadge(
+                    text = if (alarm.isWellnessReminder) "WELLNESS REMINDER" else "MEDICINE REMINDER",
+                    leadingIcon = Icons.Default.Alarm,
+                    containerColor = palette.accentSoft,
+                    contentColor = palette.accent,
+                    borderColor = palette.cardBorder
+                )
 
                 Spacer(modifier = Modifier.height(22.dp))
 
-                // Pulsing Medication Icon
+                // Pulsing Medication Icon with Bioluminescent Glow
                 Box(
                     modifier = Modifier
-                        .size(96.dp)
+                        .size(98.dp)
                         .scale(pulseScale)
-                        .background(TealPrimary.copy(alpha = 0.14f), CircleShape),
+                        .bioluminescentGlow(
+                            glowColor = palette.buttonGlow,
+                            cornerRadius = 49.dp,
+                            blurRadius = 20.dp
+                        )
+                        .background(palette.accentSoft, CircleShape)
+                        .border(1.dp, palette.cardBorder, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
                             .size(70.dp)
-                            .background(TealPrimary, CircleShape),
+                            .background(palette.primaryButtonBrush, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Medication,
                             contentDescription = "Medicine Reminder",
-                            tint = Color.White,
-                            modifier = Modifier.size(38.dp)
+                            tint = palette.primaryButtonText,
+                            modifier = Modifier.size(36.dp)
                         )
                     }
                 }
@@ -255,8 +250,11 @@ fun MedicineAlarmPopupContent(
 
                 Text(
                     text = if (alarm.isWellnessReminder) alarm.medicineName else "Time to Take Your Medicine!",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = palette.textPrimary,
                     textAlign = TextAlign.Center
                 )
 
@@ -266,7 +264,8 @@ fun MedicineAlarmPopupContent(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    color = palette.inputBackground,
+                    border = BorderStroke(1.dp, palette.cardBorder)
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -274,8 +273,11 @@ fun MedicineAlarmPopupContent(
                     ) {
                         Text(
                             text = if (alarm.isWellnessReminder) alarm.slotName else alarm.medicineName,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = TealPrimary,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.ExtraBold
+                            ),
+                            color = palette.accent,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(6.dp))
@@ -286,7 +288,7 @@ fun MedicineAlarmPopupContent(
                                 "${alarm.dosage} • ${alarm.slotName} • $displayTime"
                             },
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = palette.textSecondary,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -301,33 +303,22 @@ fun MedicineAlarmPopupContent(
                         "Please take your ${alarm.medicineName} (${alarm.dosage}) now. Tap the button below once you have taken your medicine."
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = palette.textSecondary,
                     textAlign = TextAlign.Center,
-                    lineHeight = 20.sp
+                    lineHeight = 22.sp
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
 
                 // Primary Confirm Button
-                Button(
+                EmeraldPrimaryButton(
+                    text = if (alarm.isWellnessReminder) "Mark Routine Done" else "I Have Taken My Medicine",
+                    leadingIcon = Icons.Default.CheckCircle,
                     onClick = onMarkTaken,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = TealPrimary)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (alarm.isWellnessReminder) "Mark Routine Done" else "I Have Taken My Medicine",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 54.dp,
+                    cornerRadius = 16.dp
+                )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -337,19 +328,24 @@ fun MedicineAlarmPopupContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, palette.cardBorder),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = palette.inputBackground,
+                        contentColor = palette.textPrimary
+                    )
                 ) {
                     Icon(
                         imageVector = Icons.Default.Snooze,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = palette.textSecondary
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Snooze (15 min)",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = palette.textPrimary
                     )
                 }
             }

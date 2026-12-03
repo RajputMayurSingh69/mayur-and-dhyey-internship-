@@ -1,25 +1,24 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.auth
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MarkEmailUnread
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -34,24 +33,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
-import com.example.mayuranddhyeyinternshipproject.ui.theme.MintAccent
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
-import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusErrorBg
-import com.example.mayuranddhyeyinternshipproject.ui.theme.TealPrimary
 import kotlinx.coroutines.delay
 
 /**
  * Screen presented to users whose email address has not yet been verified.
- * Complies with requirement 2B:
- * - "Resend email" button with 60-second cooldown timer
- * - "I have verified" button checking user.reload()
- * - "Sign out" button
- * Prevents reaching Home until isEmailVerified is true.
  */
 @Composable
 fun VerifyEmailScreen(
@@ -61,6 +59,7 @@ fun VerifyEmailScreen(
 ) {
     val uiState by authViewModel.uiState.collectAsState()
     var resendCooldown by remember { mutableIntStateOf(0) }
+    val palette = MedMateColors.current
 
     LaunchedEffect(resendCooldown) {
         if (resendCooldown > 0) {
@@ -75,31 +74,29 @@ fun VerifyEmailScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
+    EmeraldScreenBackground {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Email Verification Icon
-            Box(
-                modifier = Modifier
-                    .size(90.dp)
-                    .background(MintAccent.copy(alpha = 0.25f), CircleShape),
-                contentAlignment = Alignment.Center
+            EmeraldIconBox(
+                size = 90.dp,
+                cornerRadius = 26.dp,
+                containerColor = palette.accentSoft,
+                borderColor = palette.cardBorder,
+                glowColor = palette.buttonGlow.copy(alpha = 0.45f)
             ) {
                 Icon(
                     imageVector = Icons.Default.MarkEmailUnread,
                     contentDescription = null,
-                    tint = TealPrimary,
-                    modifier = Modifier.size(52.dp)
+                    tint = palette.accent,
+                    modifier = Modifier.size(48.dp)
                 )
             }
 
@@ -108,9 +105,10 @@ fun VerifyEmailScreen(
             Text(
                 text = "Verify Your Email",
                 style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold
                 ),
+                color = palette.textPrimary,
                 textAlign = TextAlign.Center
             )
 
@@ -118,10 +116,8 @@ fun VerifyEmailScreen(
 
             Text(
                 text = "A verification link has been sent to your email address. Please click the link in your email inbox or spam folder, then tap below.",
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 22.sp
-                ),
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                color = palette.textSecondary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
@@ -131,17 +127,20 @@ fun VerifyEmailScreen(
             // Error banner
             AnimatedVisibility(visible = uiState.errorMessage != null) {
                 uiState.errorMessage?.let { error ->
-                    Card(
+                    val errorText = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
+                    EmeraldCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 16.dp),
-                        colors = CardDefaults.cardColors(containerColor = StatusErrorBg),
-                        shape = RoundedCornerShape(12.dp)
+                        containerColor = StatusError.copy(alpha = if (palette.isDark) 0.18f else 0.10f),
+                        borderColor = errorText.copy(alpha = 0.35f),
+                        showGlow = false,
+                        cornerRadius = 16.dp,
+                        contentPadding = PaddingValues(14.dp)
                     ) {
                         Text(
                             text = error,
-                            style = MaterialTheme.typography.bodyMedium.copy(color = StatusError),
-                            modifier = Modifier.padding(12.dp)
+                            style = MaterialTheme.typography.bodyMedium.copy(color = errorText)
                         )
                     }
                 }
@@ -150,41 +149,36 @@ fun VerifyEmailScreen(
             // Info banner
             AnimatedVisibility(visible = uiState.infoMessage != null) {
                 uiState.infoMessage?.let { info ->
-                    Card(
+                    EmeraldCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MintAccent.copy(alpha = 0.25f)),
-                        shape = RoundedCornerShape(12.dp)
+                        containerColor = palette.accentSoft,
+                        borderColor = palette.cardBorder,
+                        showGlow = false,
+                        cornerRadius = 16.dp,
+                        contentPadding = PaddingValues(14.dp)
                     ) {
                         Text(
                             text = info,
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                color = TealPrimary,
+                                color = palette.accent,
                                 fontWeight = FontWeight.SemiBold
-                            ),
-                            modifier = Modifier.padding(12.dp)
+                            )
                         )
                     }
                 }
             }
 
             // "I have verified" button
-            Button(
+            EmeraldPrimaryButton(
+                text = "I have verified",
                 onClick = {
                     authViewModel.checkEmailVerification(onSuccess = onVerified)
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth(),
                 enabled = !uiState.isLoading
-            ) {
-                Text(
-                    text = "I have verified",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                )
-            }
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -197,7 +191,12 @@ fun VerifyEmailScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, palette.cardBorder),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = palette.card,
+                    contentColor = palette.textPrimary
+                ),
                 enabled = resendCooldown == 0 && !uiState.isLoading
             ) {
                 Text(
@@ -218,7 +217,7 @@ fun VerifyEmailScreen(
                 Text(
                     text = "Sign out",
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = palette.textSecondary,
                         fontWeight = FontWeight.Medium
                     )
                 )

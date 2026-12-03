@@ -13,17 +13,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,10 +40,7 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,6 +50,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +66,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -80,11 +81,14 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.R
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
-import com.example.mayuranddhyeyinternshipproject.ui.theme.MintAccent
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
-import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusErrorBg
-import com.example.mayuranddhyeyinternshipproject.ui.theme.TealPrimary
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
@@ -261,6 +265,22 @@ fun LoginScreen(
         }
     }
 
+    val palette = MedMateColors.current
+    val errorText = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = palette.inputBackground,
+        unfocusedContainerColor = palette.inputBackground,
+        focusedBorderColor = palette.accent,
+        unfocusedBorderColor = palette.cardBorder,
+        focusedTextColor = palette.textPrimary,
+        unfocusedTextColor = palette.textPrimary,
+        focusedLabelColor = palette.accent,
+        unfocusedLabelColor = palette.textSecondary,
+        focusedPlaceholderColor = palette.textMuted,
+        unfocusedPlaceholderColor = palette.textMuted,
+        cursorColor = palette.accent
+    )
+
     // DatePicker Dialog for DOB
     if (showDatePicker) {
         DatePickerDialog(
@@ -274,12 +294,12 @@ fun LoginScreen(
                     }
                     showDatePicker = false
                 }) {
-                    Text("OK", color = TealPrimary)
+                    Text("OK", color = palette.accent, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel")
+                    Text("Cancel", color = palette.textSecondary)
                 }
             }
         ) {
@@ -295,14 +315,19 @@ fun LoginScreen(
                 authViewModel.clearForgotPasswordMessage()
             },
             title = {
-                Text("Reset Password", fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Reset Password",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary
+                )
             },
             text = {
                 Column {
                     Text(
                         text = "Enter your registered email address to receive a password reset link.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = palette.textSecondary
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     OutlinedTextField(
@@ -312,7 +337,8 @@ fun LoginScreen(
                         placeholder = { Text("example@gmail.com") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -320,8 +346,9 @@ fun LoginScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = msg,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = TealPrimary,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = 13.sp,
+                                color = palette.accent,
                                 fontWeight = FontWeight.SemiBold
                             )
                         )
@@ -329,17 +356,17 @@ fun LoginScreen(
                 }
             },
             confirmButton = {
-                Button(
+                EmeraldPrimaryButton(
+                    text = "Send Reset Link",
                     onClick = {
                         if (forgotEmail.isNotBlank()) {
                             authViewModel.sendPasswordResetEmail(forgotEmail)
                         }
                     },
                     enabled = forgotEmail.isNotBlank() && !uiState.isForgotPasswordLoading,
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text("Send Reset Link")
-                }
+                    height = 44.dp,
+                    cornerRadius = 12.dp
+                )
             },
             dismissButton = {
                 TextButton(
@@ -348,9 +375,12 @@ fun LoginScreen(
                         authViewModel.clearForgotPasswordMessage()
                     }
                 ) {
-                    Text("Close")
+                    Text("Close", color = palette.textSecondary)
                 }
-            }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = palette.elevatedCard,
+            tonalElevation = 0.dp
         )
     }
 
@@ -362,14 +392,19 @@ fun LoginScreen(
                 enteredOtpCode = ""
             },
             title = {
-                Text("Verify Phone Number", fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Verify Phone Number",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary
+                )
             },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = "Enter the 6-digit verification code sent to your phone number.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = palette.textSecondary
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     OutlinedTextField(
@@ -383,7 +418,8 @@ fun LoginScreen(
                         placeholder = { Text("123456") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -395,87 +431,91 @@ fun LoginScreen(
                     ) {
                         Text(
                             text = if (otpResendCooldown > 0) "Resend code in ${otpResendCooldown}s" else "Didn't receive code?",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                            color = palette.textSecondary
                         )
                         if (otpResendCooldown == 0 && activity != null) {
                             TextButton(onClick = {
                                 otpResendCooldown = 60
                                 authViewModel.resendPhoneOtp(activity)
                             }) {
-                                Text("Resend", fontWeight = FontWeight.Bold, color = TealPrimary)
+                                Text("Resend", fontWeight = FontWeight.Bold, color = palette.accent)
                             }
                         }
                     }
                 }
             },
             confirmButton = {
-                Button(
+                EmeraldPrimaryButton(
+                    text = "Verify & Complete",
                     onClick = {
                         authViewModel.submitPhoneOtp(enteredOtpCode)
                     },
                     enabled = enteredOtpCode.length == 6 && !uiState.isLoading,
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text("Verify & Complete")
-                }
+                    height = 44.dp,
+                    cornerRadius = 12.dp
+                )
             },
             dismissButton = {
                 TextButton(onClick = {
                     authViewModel.cancelPhoneOtp()
                     enteredOtpCode = ""
                 }) {
-                    Text("Cancel")
+                    Text("Cancel", color = palette.textSecondary)
                 }
-            }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = palette.elevatedCard,
+            tonalElevation = 0.dp
         )
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
+    EmeraldScreenBackground {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .imePadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             // MedMate Logo Header
-            Box(
-                modifier = Modifier
-                    .size(68.dp)
-                    .background(MintAccent.copy(alpha = 0.25f), CircleShape),
-                contentAlignment = Alignment.Center
+            EmeraldIconBox(
+                size = 72.dp,
+                cornerRadius = 22.dp,
+                containerColor = palette.accentSoft,
+                borderColor = palette.cardBorder,
+                glowColor = palette.buttonGlow.copy(alpha = 0.45f)
             ) {
                 Icon(
                     imageVector = Icons.Default.Medication,
                     contentDescription = null,
-                    tint = TealPrimary,
+                    tint = palette.accent,
                     modifier = Modifier.size(38.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Text(
                 text = "MedMate",
                 style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.ExtraBold
+                ),
+                color = palette.textPrimary
             )
+
+            Spacer(modifier = Modifier.height(4.dp))
 
             Text(
                 text = "Your daily medicine & wellness companion",
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary
             )
 
             Spacer(modifier = Modifier.height(22.dp))
@@ -483,8 +523,9 @@ fun LoginScreen(
             // Tab-like Segmented Bar: [ Sign In ] [ Create Account ]
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                shape = RoundedCornerShape(16.dp),
+                color = palette.card,
+                border = BorderStroke(1.dp, palette.cardBorder)
             ) {
                 Row(
                     modifier = Modifier
@@ -493,53 +534,67 @@ fun LoginScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     // Sign In Tab
-                    Surface(
+                    val signInSelected = selectedTab == AuthTab.SIGN_IN
+                    Box(
                         modifier = Modifier
                             .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .then(
+                                if (signInSelected) {
+                                    Modifier.background(palette.primaryButtonBrush)
+                                } else {
+                                    Modifier.background(Color.Transparent)
+                                }
+                            )
                             .clickable {
                                 selectedTab = AuthTab.SIGN_IN
                                 authViewModel.clearError()
                                 authViewModel.clearInfo()
-                            },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (selectedTab == AuthTab.SIGN_IN) TealPrimary else Color.Transparent
+                            }
+                            .padding(vertical = 11.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier.padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Sign In",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (selectedTab == AuthTab.SIGN_IN) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = "Sign In",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = if (signInSelected) palette.primaryButtonText else palette.textSecondary
+                        )
                     }
 
                     Spacer(modifier = Modifier.width(4.dp))
 
                     // Create Account Tab
-                    Surface(
+                    val createSelected = selectedTab == AuthTab.CREATE_ACCOUNT
+                    Box(
                         modifier = Modifier
                             .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .then(
+                                if (createSelected) {
+                                    Modifier.background(palette.primaryButtonBrush)
+                                } else {
+                                    Modifier.background(Color.Transparent)
+                                }
+                            )
                             .clickable {
                                 selectedTab = AuthTab.CREATE_ACCOUNT
                                 authViewModel.clearError()
                                 authViewModel.clearInfo()
-                            },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (selectedTab == AuthTab.CREATE_ACCOUNT) TealPrimary else Color.Transparent
+                            }
+                            .padding(vertical = 11.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier.padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Create Account",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (selectedTab == AuthTab.CREATE_ACCOUNT) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = "Create Account",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = if (createSelected) palette.primaryButtonText else palette.textSecondary
+                        )
                     }
                 }
             }
@@ -553,43 +608,47 @@ fun LoginScreen(
                 exit = fadeOut()
             ) {
                 uiState.errorMessage?.let { error ->
-                    Card(
+                    EmeraldCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 16.dp),
-                        colors = CardDefaults.cardColors(containerColor = StatusErrorBg),
-                        shape = RoundedCornerShape(12.dp)
+                        containerColor = StatusError.copy(alpha = if (palette.isDark) 0.18f else 0.10f),
+                        borderColor = errorText.copy(alpha = 0.35f),
+                        showGlow = false,
+                        cornerRadius = 16.dp,
+                        contentPadding = PaddingValues(14.dp)
                     ) {
                         Text(
                             text = error,
-                            style = MaterialTheme.typography.bodyMedium.copy(color = StatusError),
-                            modifier = Modifier.padding(12.dp)
+                            style = MaterialTheme.typography.bodyMedium.copy(color = errorText)
                         )
                     }
                 }
             }
 
-            // Info / Guidance Banner (Mint/Teal)
+            // Info / Guidance Banner
             AnimatedVisibility(
                 visible = uiState.infoMessage != null,
                 enter = fadeIn(),
                 exit = fadeOut()
             ) {
                 uiState.infoMessage?.let { info ->
-                    Card(
+                    EmeraldCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MintAccent.copy(alpha = 0.25f)),
-                        shape = RoundedCornerShape(12.dp)
+                        containerColor = palette.accentSoft,
+                        borderColor = palette.cardBorder,
+                        showGlow = false,
+                        cornerRadius = 16.dp,
+                        contentPadding = PaddingValues(14.dp)
                     ) {
                         Text(
                             text = info,
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                color = TealPrimary,
+                                color = palette.accent,
                                 fontWeight = FontWeight.SemiBold
-                            ),
-                            modifier = Modifier.padding(12.dp)
+                            )
                         )
                     }
                 }
@@ -608,12 +667,13 @@ fun LoginScreen(
                     label = { Text(stringResource(R.string.email_hint)) },
                     placeholder = { Text("example@gmail.com") },
                     leadingIcon = {
-                        Icon(Icons.Default.Email, contentDescription = null, tint = TealPrimary)
+                        Icon(Icons.Default.Email, contentDescription = null, tint = palette.accent)
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -628,13 +688,14 @@ fun LoginScreen(
                     },
                     label = { Text("Password") },
                     leadingIcon = {
-                        Icon(Icons.Default.Lock, contentDescription = null, tint = TealPrimary)
+                        Icon(Icons.Default.Lock, contentDescription = null, tint = palette.accent)
                     },
                     trailingIcon = {
                         IconButton(onClick = { signInPasswordVisible = !signInPasswordVisible }) {
                             Icon(
                                 imageVector = if (signInPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                contentDescription = if (signInPasswordVisible) "Hide password" else "Show password"
+                                contentDescription = if (signInPasswordVisible) "Hide password" else "Show password",
+                                tint = palette.textSecondary
                             )
                         }
                     },
@@ -650,6 +711,7 @@ fun LoginScreen(
                         }
                     ),
                     shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -664,8 +726,9 @@ fun LoginScreen(
                     }) {
                         Text(
                             text = "Forgot password?",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = TealPrimary,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = 13.sp,
+                                color = palette.accent,
                                 fontWeight = FontWeight.SemiBold
                             )
                         )
@@ -674,22 +737,15 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Button(
+                EmeraldPrimaryButton(
+                    text = stringResource(R.string.sign_in),
                     onClick = {
                         focusManager.clearFocus()
                         authViewModel.signIn(signInEmail, signInPassword)
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     enabled = signInEmail.isNotBlank() && signInPassword.isNotBlank() && !uiState.isLoading
-                ) {
-                    Text(
-                        text = stringResource(R.string.sign_in),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
+                )
             } else {
                 // ==================== CREATE ACCOUNT FORM ====================
                 // Full Name
@@ -703,13 +759,14 @@ fun LoginScreen(
                     },
                     label = { Text(stringResource(R.string.full_name_hint)) },
                     placeholder = { Text("e.g. John Doe") },
-                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = TealPrimary) },
+                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = palette.accent) },
                     isError = nameError != null,
-                    supportingText = nameError?.let { { Text(it, color = StatusError) } },
+                    supportingText = nameError?.let { { Text(it, color = errorText) } },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -722,15 +779,16 @@ fun LoginScreen(
                     readOnly = true,
                     label = { Text(stringResource(R.string.dob_hint)) },
                     placeholder = { Text("YYYY-MM-DD") },
-                    leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = TealPrimary) },
+                    leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = palette.accent) },
                     trailingIcon = {
                         IconButton(onClick = { showDatePicker = true }) {
-                            Icon(Icons.Default.CalendarMonth, contentDescription = "Pick Date", tint = TealPrimary)
+                            Icon(Icons.Default.CalendarMonth, contentDescription = "Pick Date", tint = palette.accent)
                         }
                     },
                     isError = dobError != null,
-                    supportingText = dobError?.let { { Text(it, color = StatusError) } },
+                    supportingText = dobError?.let { { Text(it, color = errorText) } },
                     shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showDatePicker = true }
@@ -751,13 +809,14 @@ fun LoginScreen(
                     },
                     label = { Text(stringResource(R.string.phone_hint)) },
                     placeholder = { Text("10 digit mobile number") },
-                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = TealPrimary) },
+                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = palette.accent) },
                     isError = phoneError != null,
-                    supportingText = phoneError?.let { { Text(it, color = StatusError) } },
+                    supportingText = phoneError?.let { { Text(it, color = errorText) } },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -774,13 +833,14 @@ fun LoginScreen(
                     },
                     label = { Text(stringResource(R.string.email_hint)) },
                     placeholder = { Text("username@gmail.com") },
-                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = TealPrimary) },
+                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = palette.accent) },
                     isError = emailError != null,
-                    supportingText = emailError?.let { { Text(it, color = StatusError) } },
+                    supportingText = emailError?.let { { Text(it, color = errorText) } },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -796,12 +856,13 @@ fun LoginScreen(
                         authViewModel.clearInfo()
                     },
                     label = { Text(stringResource(R.string.password_hint)) },
-                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = TealPrimary) },
+                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = palette.accent) },
                     trailingIcon = {
                         IconButton(onClick = { signUpPasswordVisible = !signUpPasswordVisible }) {
                             Icon(
                                 imageVector = if (signUpPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                contentDescription = if (signUpPasswordVisible) "Hide password" else "Show password"
+                                contentDescription = if (signUpPasswordVisible) "Hide password" else "Show password",
+                                tint = palette.textSecondary
                             )
                         }
                     },
@@ -810,20 +871,22 @@ fun LoginScreen(
                     supportingText = {
                         Text(
                             text = passwordError ?: "Exactly 8 characters with letters & numbers",
-                            color = if (passwordError != null) StatusError else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (passwordError != null) errorText else palette.textSecondary
                         )
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // Phase 2A: Button starts Phone OTP verification
-                Button(
+                EmeraldPrimaryButton(
+                    text = "Verify Phone & Create Account",
                     onClick = {
                         focusManager.clearFocus()
                         var valid = true
@@ -860,17 +923,9 @@ fun LoginScreen(
                             )
                         }
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     enabled = !uiState.isLoading
-                ) {
-                    Text(
-                        text = "Verify Phone & Create Account",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
+                )
             }
 
             // Google Sign-In is only available on the Sign In tab
@@ -881,13 +936,16 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+                    HorizontalDivider(modifier = Modifier.weight(1f), color = palette.cardBorder)
                     Text(
                         text = "  OR  ",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = palette.textMuted
                     )
-                    HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+                    HorizontalDivider(modifier = Modifier.weight(1f), color = palette.cardBorder)
                 }
                 Spacer(modifier = Modifier.height(18.dp))
 
@@ -897,11 +955,11 @@ fun LoginScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = palette.card
                     ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    border = BorderStroke(1.dp, palette.cardBorder)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_google_logo),
@@ -912,8 +970,9 @@ fun LoginScreen(
                     Text(
                         text = "Continue with Google",
                         style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = PlusJakartaSansFamily,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = palette.textPrimary
                         )
                     )
                 }

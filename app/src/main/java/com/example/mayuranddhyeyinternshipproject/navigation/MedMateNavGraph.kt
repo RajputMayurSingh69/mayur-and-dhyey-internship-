@@ -44,6 +44,8 @@ fun MedMateNavGraph(
     navController: NavHostController,
     isDarkMode: Boolean,
     onToggleDarkMode: (Boolean) -> Unit,
+    isEyeComfortEnabled: Boolean = false,
+    onToggleEyeComfort: (Boolean) -> Unit = {},
     isScreenPrivacy: Boolean = false,
     onToggleScreenPrivacy: (Boolean) -> Unit = {},
     onExitApp: () -> Unit
@@ -308,8 +310,11 @@ fun MedMateNavGraph(
             SettingsScreen(
                 isDarkMode = isDarkMode,
                 onToggleDarkMode = onToggleDarkMode,
+                isEyeComfortEnabled = isEyeComfortEnabled,
+                onToggleEyeComfort = onToggleEyeComfort,
                 onNavigateToTerms = { navController.navigate(Screen.Terms.route) },
                 onNavigateToPrivacy = { navController.navigate(Screen.PrivacyPolicy.route) },
+                onNavigateToNotifications = { navController.navigate(Screen.Notification.route) },
                 onNavigateBack = { navController.popBackStack() },
                 onLogout = {
                     authRepository.signOut(context)

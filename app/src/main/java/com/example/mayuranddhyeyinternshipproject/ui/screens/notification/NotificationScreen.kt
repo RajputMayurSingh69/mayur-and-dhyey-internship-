@@ -1,10 +1,9 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.notification
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,25 +14,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -44,17 +37,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.model.MedMateNotification
 import com.example.mayuranddhyeyinternshipproject.data.repository.NotificationRepository
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmptyStateView
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
-import com.example.mayuranddhyeyinternshipproject.ui.theme.MintAccent
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
-import com.example.mayuranddhyeyinternshipproject.ui.theme.TealPrimary
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -67,14 +65,28 @@ fun NotificationScreen(
     val coroutineScope = rememberCoroutineScope()
     val repository = remember { NotificationRepository(context) }
     val notifications by NotificationRepository.notificationsFlow.collectAsState()
+    val palette = MedMateColors.current
 
     var showClearConfirmDialog by remember { mutableStateOf(false) }
 
     if (showClearConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showClearConfirmDialog = false },
-            title = { Text("Clear All Notifications", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to clear all medicine reminders and alerts?") },
+            title = {
+                Text(
+                    text = "Clear All Notifications",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to clear all medicine reminders and alerts?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = {
@@ -84,105 +96,116 @@ fun NotificationScreen(
                         showClearConfirmDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Clear All")
+                    Text("Clear All", color = Color.White)
                 }
             },
             dismissButton = {
                 OutlinedButton(
                     onClick = { showClearConfirmDialog = false },
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, palette.cardBorder)
                 ) {
-                    Text("Cancel")
+                    Text("Cancel", color = palette.textPrimary)
                 }
             },
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(22.dp),
+            containerColor = palette.elevatedCard,
+            tonalElevation = 0.dp
         )
     }
 
-    Scaffold(
-        topBar = {
-            MedMateTopAppBar(
-                title = "Notifications & Reminders",
-                subtitle = "Recent medicine alarms and intake alerts",
-                canNavigateBack = true,
-                onNavigateBack = onNavigateBack,
-                showNotificationIcon = false
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 20.dp)
-        ) {
-            Spacer(modifier = Modifier.height(8.dp))
+    EmeraldScreenBackground {
+        Scaffold(
+            topBar = {
+                MedMateTopAppBar(
+                    title = "Notifications & Reminders",
+                    subtitle = "Recent medicine alarms and intake alerts",
+                    canNavigateBack = true,
+                    onNavigateBack = onNavigateBack,
+                    showNotificationIcon = false
+                )
+            },
+            containerColor = Color.Transparent
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = 20.dp)
+            ) {
+                Spacer(modifier = Modifier.height(6.dp))
 
-            // Header Row with Clear Button if not empty
-            if (notifications.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${notifications.size} Notification${if (notifications.size > 1) "s" else ""}",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    )
-
-                    OutlinedButton(
-                        onClick = { showClearConfirmDialog = true },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusError)
+                // Header Row with Clear Button if not empty
+                if (notifications.isNotEmpty()) {
+                    val errorTint = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = "Clear All",
-                            modifier = Modifier.size(16.dp),
-                            tint = StatusError
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Clear All",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = StatusError
+                            text = "${notifications.size} Notification${if (notifications.size > 1) "s" else ""}",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.textPrimary
                         )
+
+                        OutlinedButton(
+                            onClick = { showClearConfirmDialog = true },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, errorTint.copy(alpha = 0.45f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = errorTint,
+                                containerColor = errorTint.copy(alpha = 0.08f)
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DeleteOutline,
+                                contentDescription = "Clear All",
+                                modifier = Modifier.size(16.dp),
+                                tint = errorTint
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Clear All",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = errorTint
+                            )
+                        }
                     }
                 }
-            }
 
-            if (notifications.isEmpty()) {
-                EmptyStateView(
-                    icon = Icons.Default.NotificationsNone,
-                    title = "No New Notifications",
-                    description = "You're all caught up! Medicine reminders will appear here when scheduled times arrive."
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(notifications, key = { it.id }) { item ->
-                        NotificationItemCard(
-                            notification = item,
-                            onDelete = {
-                                coroutineScope.launch {
-                                    repository.deleteNotification(item.id)
+                if (notifications.isEmpty()) {
+                    EmptyStateView(
+                        icon = Icons.Default.NotificationsNone,
+                        title = "No New Notifications",
+                        description = "You're all caught up! Medicine reminders will appear here when scheduled times arrive."
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(notifications, key = { it.id }) { item ->
+                            NotificationItemCard(
+                                notification = item,
+                                onDelete = {
+                                    coroutineScope.launch {
+                                        repository.deleteNotification(item.id)
+                                    }
                                 }
-                            }
-                        )
-                    }
-
-                    item {
-                        Spacer(modifier = Modifier.height(24.dp))
+                            )
+                        }
                     }
                 }
             }
@@ -195,42 +218,38 @@ fun NotificationItemCard(
     notification: MedMateNotification,
     onDelete: () -> Unit
 ) {
+    val palette = MedMateColors.current
     val formattedTime = remember(notification.timestamp) {
         val sdf = SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault())
         sdf.format(Date(notification.timestamp))
     }
 
-    Card(
+    EmeraldCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        cornerRadius = 22.dp,
+        contentPadding = PaddingValues(16.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .background(MintAccent.copy(alpha = 0.25f), CircleShape),
-                contentAlignment = Alignment.Center
+            EmeraldIconBox(
+                size = 42.dp,
+                cornerRadius = 14.dp,
+                containerColor = palette.accentSoft,
+                borderColor = palette.cardBorder
             ) {
                 Icon(
                     imageVector = Icons.Default.Alarm,
                     contentDescription = null,
-                    tint = TealPrimary,
-                    modifier = Modifier.size(22.dp)
+                    tint = palette.accent,
+                    modifier = Modifier.size(21.dp)
                 )
             }
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -238,18 +257,22 @@ fun NotificationItemCard(
                 ) {
                     Text(
                         text = notification.title,
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = palette.textPrimary,
+                        modifier = Modifier.weight(1f)
                     )
 
                     IconButton(
                         onClick = onDelete,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(28.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.DeleteOutline,
                             contentDescription = "Delete",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            tint = palette.textMuted,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -260,15 +283,15 @@ fun NotificationItemCard(
                 Text(
                     text = notification.message,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = palette.textSecondary
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
                     text = formattedTime,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                    color = palette.textMuted
                 )
             }
         }

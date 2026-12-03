@@ -32,6 +32,10 @@ class SecurityPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_DARK_MODE, false)
         set(value) = prefs.edit().putBoolean(KEY_DARK_MODE, value).apply()
 
+    var isEyeComfortWarmFilterEnabled: Boolean
+        get() = prefs.getBoolean(KEY_EYE_COMFORT_FILTER, false)
+        set(value) = prefs.edit().putBoolean(KEY_EYE_COMFORT_FILTER, value).apply()
+
     var isScreenPrivacyEnabled: Boolean
         get() = prefs.getBoolean(KEY_SCREEN_PRIVACY, false)
         set(value) = prefs.edit().putBoolean(KEY_SCREEN_PRIVACY, value).apply()
@@ -70,6 +74,7 @@ class SecurityPreferences(context: Context) {
 
     companion object {
         private const val KEY_DARK_MODE = "pref_dark_mode"
+        private const val KEY_EYE_COMFORT_FILTER = "pref_eye_comfort_filter"
         private const val KEY_SCREEN_PRIVACY = "pref_screen_privacy"
         private const val KEY_CACHED_USER_ID = "pref_cached_user_id"
         private const val KEY_CACHED_USER_NAME = "pref_cached_user_name"

@@ -1,46 +1,40 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.settings
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -51,36 +45,72 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
-import com.example.mayuranddhyeyinternshipproject.ui.theme.MintAccent
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
-import com.example.mayuranddhyeyinternshipproject.ui.theme.TealPrimary
 
 @Composable
 fun SettingsScreen(
     isDarkMode: Boolean,
     onToggleDarkMode: (Boolean) -> Unit,
+    isEyeComfortEnabled: Boolean = false,
+    onToggleEyeComfort: (Boolean) -> Unit = {},
     isScreenPrivacy: Boolean = false,
     onToggleScreenPrivacy: (Boolean) -> Unit = {},
     onNavigateToTerms: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
+    onNavigateToNotifications: () -> Unit = {},
     onNavigateBack: () -> Unit,
     onLogout: () -> Unit
 ) {
     var showLogoutDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val palette = MedMateColors.current
+    val displayName = remember {
+        SecurityPreferences(context).cachedUserName?.takeIf { it.isNotBlank() } ?: "MedMate User"
+    }
+    val initials = remember(displayName) {
+        displayName
+            .trim()
+            .split(Regex("\\s+"))
+            .filter { it.isNotBlank() }
+            .take(2)
+            .joinToString("") { it.first().uppercaseChar().toString() }
+            .ifBlank { "MM" }
+    }
 
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
-            title = { Text("Sign Out", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to sign out from MedMate?") },
+            title = {
+                Text(
+                    text = "Sign Out",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to sign out from MedMate?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = {
@@ -88,218 +118,194 @@ fun SettingsScreen(
                         onLogout()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Sign Out")
+                    Text("Sign Out", color = Color.White)
                 }
             },
             dismissButton = {
                 OutlinedButton(
                     onClick = { showLogoutDialog = false },
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, palette.cardBorder)
                 ) {
-                    Text("Cancel")
+                    Text("Cancel", color = palette.textPrimary)
                 }
             },
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(22.dp),
+            containerColor = palette.elevatedCard,
+            tonalElevation = 0.dp
         )
     }
 
-    Scaffold(
-        topBar = {
-            MedMateTopAppBar(
-                title = "Settings",
-                subtitle = "Appearance, policies & account",
-                canNavigateBack = true,
-                onNavigateBack = onNavigateBack
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // 1. Appearance / Theme Card
-                Text(
-                    text = "Appearance",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+    EmeraldScreenBackground {
+        Scaffold(
+            topBar = {
+                MedMateTopAppBar(
+                    title = "Settings",
+                    subtitle = "Appearance, policies & account",
+                    canNavigateBack = true,
+                    onNavigateBack = onNavigateBack,
+                    showNotificationIcon = true,
+                    onNotificationClick = onNavigateToNotifications
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        // Light Mode Option
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onToggleDarkMode(false) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (!isDarkMode) TealPrimary.copy(alpha = 0.1f) else Color.Transparent
+            },
+            containerColor = Color.Transparent
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Profile & Active Theme Header Card
+                    EmeraldCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        elevated = true,
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                    .size(50.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(palette.primaryButtonBrush),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .background(
-                                                if (!isDarkMode) TealPrimary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
-                                                CircleShape
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.LightMode,
-                                            contentDescription = null,
-                                            tint = if (!isDarkMode) TealPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column {
-                                        Text(
-                                            text = "Light Mode",
-                                            style = MaterialTheme.typography.bodyLarge.copy(
-                                                fontWeight = if (!isDarkMode) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-                                RadioButton(
-                                    selected = !isDarkMode,
-                                    onClick = { onToggleDarkMode(false) },
-                                    colors = RadioButtonDefaults.colors(selectedColor = TealPrimary)
+                                Text(
+                                    text = initials,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    color = palette.primaryButtonText
                                 )
                             }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // Dark Mode Option
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onToggleDarkMode(true) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isDarkMode) TealPrimary.copy(alpha = 0.1f) else Color.Transparent
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .background(
-                                                if (isDarkMode) TealPrimary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
-                                                CircleShape
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.DarkMode,
-                                            contentDescription = null,
-                                            tint = if (isDarkMode) TealPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column {
-                                        Text(
-                                            text = "Dark Mode",
-                                            style = MaterialTheme.typography.bodyLarge.copy(
-                                                fontWeight = if (isDarkMode) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-                                RadioButton(
-                                    selected = isDarkMode,
-                                    onClick = { onToggleDarkMode(true) },
-                                    colors = RadioButtonDefaults.colors(selectedColor = TealPrimary)
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = displayName,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Emerald Bioluminescent • ${if (isDarkMode) "Dark Mode" else "Light Mode"}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                                    color = palette.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(22.dp))
 
-                // Reminders & Sound Test Card
-                Text(
-                    text = "Reminders & Sound",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    SettingsRow(
-                        icon = Icons.Default.Alarm,
-                        title = "Test Medicine Alarm (5s)",
-                        subtitle = "Plays Medusa phonk continuously & opens reminder pop-up in 5s",
-                        onClick = {
-                            ReminderScheduler(context).scheduleTestAlarm(
-                                medicineName = "Paracetamol",
-                                dosage = "500 mg",
-                                seconds = 5
-                            )
-                            Toast.makeText(
-                                context,
-                                "Test medicine reminder scheduled for 5 seconds from now.",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
+                    // 1. Display & Eye Care Section
+                    EmeraldCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Text(
+                            text = "DISPLAY & EYE CARE",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.8.sp
+                            ),
+                            color = palette.textMuted,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        SettingsSwitchRow(
+                            title = "Dark Mode",
+                            subtitle = "Switch current style Dark / Light",
+                            checked = isDarkMode,
+                            onCheckedChange = onToggleDarkMode
+                        )
+
+                        HorizontalDivider(
+                            color = palette.cardBorder,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+
+                        SettingsSwitchRow(
+                            title = "Eye-Comfort Warm Filter",
+                            subtitle = "Soft amber tint reduces blue glare",
+                            checked = isEyeComfortEnabled,
+                            onCheckedChange = { enabled ->
+                                onToggleEyeComfort(enabled)
+                                Toast.makeText(
+                                    context,
+                                    if (enabled) "Eye-Comfort Warm Filter ON" else "Eye-Comfort Warm Filter OFF",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    // 2. Reminders & Sound Test Card
+                    Text(
+                        text = "Reminders & Sound",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = palette.textSecondary
                     )
-                }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    EmeraldCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 4.dp)
+                    ) {
+                        SettingsRow(
+                            icon = Icons.Default.Alarm,
+                            title = "Test Medicine Alarm (5s)",
+                            subtitle = "Plays Medusa phonk continuously & opens reminder pop-up in 5s",
+                            onClick = {
+                                ReminderScheduler(context).scheduleTestAlarm(
+                                    medicineName = "Paracetamol",
+                                    dosage = "500 mg",
+                                    seconds = 5
+                                )
+                                Toast.makeText(
+                                    context,
+                                    "Test medicine reminder scheduled for 5 seconds from now.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        )
+                    }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                // Legal & Policies Card
-                Text(
-                    text = "Legal & Security",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                    // 3. Legal & Policies Card
+                    Text(
+                        text = "Legal & Security",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = palette.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    EmeraldCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 4.dp)
+                    ) {
                         SettingsRow(
                             icon = Icons.Default.Description,
                             title = "Terms & Conditions",
@@ -307,11 +313,9 @@ fun SettingsScreen(
                             onClick = onNavigateToTerms
                         )
 
-                        Spacer(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        HorizontalDivider(
+                            color = palette.cardBorder,
+                            modifier = Modifier.padding(horizontal = 16.dp)
                         )
 
                         SettingsRow(
@@ -321,11 +325,9 @@ fun SettingsScreen(
                             onClick = onNavigateToPrivacy
                         )
 
-                        Spacer(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        HorizontalDivider(
+                            color = palette.cardBorder,
+                            modifier = Modifier.padding(horizontal = 16.dp)
                         )
 
                         SettingsRow(
@@ -335,42 +337,109 @@ fun SettingsScreen(
                             onClick = {}
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    // Version Info
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = "MedMate Version 1.0.0 • Build 2026",
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                            color = palette.textMuted
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // Version Info
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = "MedMate Version 1.0.0 • Build 2026",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            // Logout Button at the very bottom
-            Column(modifier = Modifier.padding(bottom = 28.dp)) {
-                OutlinedButton(
-                    onClick = { showLogoutDialog = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusError),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = StatusError)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Log Out",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = StatusError)
-                    )
+                // Logout Button at the very bottom
+                val logoutColor = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
+                Column(modifier = Modifier.padding(bottom = 28.dp)) {
+                    OutlinedButton(
+                        onClick = { showLogoutDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = logoutColor,
+                            containerColor = logoutColor.copy(alpha = 0.08f)
+                        ),
+                        border = BorderStroke(1.dp, logoutColor.copy(alpha = 0.45f)),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Logout,
+                            contentDescription = null,
+                            tint = logoutColor
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Log Out",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = logoutColor
+                            )
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val palette = MedMateColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                color = palette.textSecondary
+            )
+        }
+
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = palette.accent,
+                checkedBorderColor = Color.Transparent,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = palette.accentSoft,
+                uncheckedBorderColor = palette.cardBorder
+            )
+        )
     }
 }
 
@@ -381,6 +450,7 @@ fun SettingsRow(
     subtitle: String,
     onClick: () -> Unit
 ) {
+    val palette = MedMateColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -393,16 +463,16 @@ fun SettingsRow(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .background(MintAccent.copy(alpha = 0.2f), CircleShape),
-                contentAlignment = Alignment.Center
+            EmeraldIconBox(
+                size = 40.dp,
+                cornerRadius = 12.dp,
+                containerColor = palette.accentSoft,
+                borderColor = palette.cardBorder
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = TealPrimary,
+                    tint = palette.accent,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -410,13 +480,16 @@ fun SettingsRow(
             Column {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = palette.textPrimary
                 )
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                    color = palette.textSecondary
                 )
             }
         }
@@ -424,7 +497,7 @@ fun SettingsRow(
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            tint = palette.textMuted,
             modifier = Modifier.size(16.dp)
         )
     }

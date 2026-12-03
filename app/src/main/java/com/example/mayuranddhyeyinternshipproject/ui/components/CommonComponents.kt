@@ -1,26 +1,39 @@
 package com.example.mayuranddhyeyinternshipproject.ui.components
 
+import android.graphics.BlurMaskFilter
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
@@ -29,42 +42,647 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.R
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
-import com.example.mayuranddhyeyinternshipproject.ui.theme.MintAccent
+import com.example.mayuranddhyeyinternshipproject.data.repository.NotificationRepository
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusSuccess
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusWarning
-import com.example.mayuranddhyeyinternshipproject.ui.theme.TealPrimary
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Top App Bar with back navigation and optional actions.
+ * Applies a soft bioluminescent aura behind rounded cards, badges, and buttons.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+fun Modifier.bioluminescentGlow(
+    glowColor: Color,
+    cornerRadius: Dp,
+    blurRadius: Dp,
+    offsetY: Dp = 0.dp
+): Modifier {
+    if (glowColor == Color.Transparent || blurRadius <= 0.dp) return this
+    return drawBehind {
+        val blurPx = blurRadius.toPx()
+        val radiusPx = cornerRadius.toPx()
+        val offsetYPx = offsetY.toPx()
+        drawIntoCanvas { canvas ->
+            val paint = Paint()
+            val frameworkPaint = paint.asFrameworkPaint().apply {
+                isAntiAlias = true
+                color = glowColor.toArgb()
+                if (blurPx > 0f) {
+                    maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+                }
+            }
+            canvas.nativeCanvas.drawRoundRect(
+                0f,
+                offsetYPx,
+                size.width,
+                size.height + offsetYPx,
+                radiusPx,
+                radiusPx,
+                frameworkPaint
+            )
+        }
+    }
+}
+
+/**
+ * Full-screen Emerald Bioluminescent backdrop with top-right and bottom-left radial glows.
+ */
+@Composable
+fun EmeraldScreenBackground(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val palette = MedMateColors.current
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(palette.background)
+            .drawBehind {
+                val maxDim = maxOf(size.width, size.height).coerceAtLeast(1f)
+                val glowRadius = maxDim * 0.45f
+
+                if (palette.backgroundGlowTopRight != Color.Transparent) {
+                    val topRightCenter = Offset(size.width * 0.85f, size.height * 0.08f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(palette.backgroundGlowTopRight, Color.Transparent),
+                            center = topRightCenter,
+                            radius = glowRadius
+                        ),
+                        radius = glowRadius,
+                        center = topRightCenter
+                    )
+                }
+
+                if (palette.backgroundGlowBottomLeft != Color.Transparent) {
+                    val bottomLeftCenter = Offset(size.width * 0.10f, size.height * 0.85f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(palette.backgroundGlowBottomLeft, Color.Transparent),
+                            center = bottomLeftCenter,
+                            radius = glowRadius
+                        ),
+                        radius = glowRadius,
+                        center = bottomLeftCenter
+                    )
+                }
+            },
+        content = content
+    )
+}
+
+/**
+ * Non-interactive Eye-Comfort warm amber multiply filter overlay placed above app content.
+ */
+@Composable
+fun EyeComfortWarmFilterOverlay(
+    enabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (!enabled) return
+    val tint = MedMateColors.current.eyeComfortTint
+    Canvas(modifier = modifier.fillMaxSize()) {
+        drawRect(
+            color = tint,
+            blendMode = BlendMode.Multiply
+        )
+    }
+}
+
+/**
+ * Shared 22dp-radius Emerald Bioluminescent card with 1dp luminous border, shadow, and dark-mode glow.
+ */
+@Composable
+fun EmeraldCard(
+    modifier: Modifier = Modifier,
+    elevated: Boolean = false,
+    cornerRadius: Dp = MedMateColors.current.cardRadius,
+    containerColor: Color = if (elevated) MedMateColors.current.elevatedCard else MedMateColors.current.card,
+    borderColor: Color = MedMateColors.current.cardBorder,
+    showGlow: Boolean = MedMateColors.current.isDark,
+    onClick: (() -> Unit)? = null,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val palette = MedMateColors.current
+    val shape: Shape = RoundedCornerShape(cornerRadius)
+    val shadowElevation = if (palette.isDark) 14.dp else 10.dp
+
+    val surfaceModifier = modifier
+        .then(
+            if (showGlow && palette.cardGlow != Color.Transparent) {
+                Modifier.bioluminescentGlow(
+                    glowColor = palette.cardGlow,
+                    cornerRadius = cornerRadius,
+                    blurRadius = 16.dp
+                )
+            } else {
+                Modifier
+            }
+        )
+        .shadow(
+            elevation = shadowElevation,
+            shape = shape,
+            clip = false,
+            ambientColor = palette.cardShadow,
+            spotColor = palette.cardShadow
+        )
+        .clip(shape)
+        .then(
+            if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+        )
+
+    Surface(
+        modifier = surfaceModifier,
+        shape = shape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(contentPadding),
+            content = content
+        )
+    }
+}
+
+/**
+ * Rounded-square icon box used across top bar, medicine rows, insight tips, and settings.
+ */
+@Composable
+fun EmeraldIconBox(
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+    cornerRadius: Dp = 14.dp,
+    containerColor: Color = MedMateColors.current.accentSoft,
+    borderColor: Color = MedMateColors.current.cardBorder,
+    glowColor: Color = Color.Transparent,
+    onClick: (() -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(cornerRadius)
+    Box(
+        modifier = modifier
+            .size(size)
+            .then(
+                if (glowColor != Color.Transparent) {
+                    Modifier.bioluminescentGlow(
+                        glowColor = glowColor,
+                        cornerRadius = cornerRadius,
+                        blurRadius = 14.dp
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .clip(shape)
+            .background(containerColor, shape)
+            .border(1.dp, borderColor, shape)
+            .then(
+                if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
+            ),
+        contentAlignment = Alignment.Center,
+        content = content
+    )
+}
+
+/**
+ * Full-width or custom-sized primary 135-degree emerald gradient button with bioluminescent glow.
+ */
+@Composable
+fun EmeraldPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: ImageVector? = null,
+    cornerRadius: Dp = 18.dp,
+    height: Dp = 52.dp
+) {
+    val palette = MedMateColors.current
+    val shape = RoundedCornerShape(cornerRadius)
+
+    Box(
+        modifier = modifier
+            .height(height)
+            .then(
+                if (enabled) {
+                    Modifier.bioluminescentGlow(
+                        glowColor = palette.buttonGlow,
+                        cornerRadius = cornerRadius,
+                        blurRadius = palette.buttonGlowRadius,
+                        offsetY = 3.dp
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .clip(shape)
+            .then(
+                if (enabled) {
+                    Modifier.background(palette.primaryButtonBrush, shape)
+                } else {
+                    Modifier.background(palette.accentSoft, shape)
+                }
+            )
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = if (enabled) palette.primaryButtonText else palette.textMuted,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = if (enabled) palette.primaryButtonText else palette.textMuted,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/**
+ * Compact glowing gradient pill CTA button (e.g. "Take Now").
+ */
+@Composable
+fun EmeraldPillButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: ImageVector? = null
+) {
+    val palette = MedMateColors.current
+    val shape = CircleShape
+
+    Box(
+        modifier = modifier
+            .then(
+                if (enabled) {
+                    Modifier.bioluminescentGlow(
+                        glowColor = palette.buttonGlow,
+                        cornerRadius = 50.dp,
+                        blurRadius = palette.buttonGlowRadius,
+                        offsetY = 2.dp
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .clip(shape)
+            .then(
+                if (enabled) {
+                    Modifier.background(palette.primaryButtonBrush, shape)
+                } else {
+                    Modifier.background(palette.accentSoft, shape)
+                }
+            )
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = if (enabled) palette.primaryButtonText else palette.textMuted,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                ),
+                color = if (enabled) palette.primaryButtonText else palette.textMuted,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+/**
+ * Glowing gradient floating pill button ("+ Add Med" / "+ Add").
+ */
+@Composable
+fun EmeraldFloatingAddButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Default.Add
+) {
+    val palette = MedMateColors.current
+    val shape = CircleShape
+
+    Box(
+        modifier = modifier
+            .bioluminescentGlow(
+                glowColor = palette.buttonGlow,
+                cornerRadius = 50.dp,
+                blurRadius = palette.buttonGlowRadius,
+                offsetY = 4.dp
+            )
+            .shadow(
+                elevation = if (palette.isDark) 12.dp else 8.dp,
+                shape = shape,
+                ambientColor = palette.buttonGlow,
+                spotColor = palette.buttonGlow
+            )
+            .clip(shape)
+            .background(palette.primaryButtonBrush, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 13.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = palette.primaryButtonText,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                ),
+                color = palette.primaryButtonText,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+/**
+ * Pill status or metric badge (e.g., "Taken", "50% Complete", "1 Refill Alert", "Refill +").
+ */
+@Composable
+fun EmeraldStatusBadge(
+    text: String,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MedMateColors.current.takenBadgeBg,
+    contentColor: Color = MedMateColors.current.takenBadgeText,
+    borderColor: Color = MedMateColors.current.cardBorder,
+    leadingIcon: ImageVector? = null,
+    onClick: (() -> Unit)? = null
+) {
+    Surface(
+        modifier = modifier
+            .clip(CircleShape)
+            .then(
+                if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
+            ),
+        shape = CircleShape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        tonalElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp
+                ),
+                color = contentColor,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+data class EmeraldNavItem(
+    val label: String,
+    val icon: ImageVector,
+    val selected: Boolean,
+    val onClick: () -> Unit
+)
+
+/**
+ * Shared Emerald Bioluminescent bottom navigation bar with hairline top border and active glow.
+ */
+@Composable
+fun EmeraldBottomBar(
+    items: List<EmeraldNavItem>,
+    modifier: Modifier = Modifier
+) {
+    val palette = MedMateColors.current
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(palette.bottomNavBg)
+    ) {
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = palette.bottomNavBorder
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items.forEach { item ->
+                val contentColor = if (item.selected) palette.accent else palette.textMuted
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = item.onClick
+                        )
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 34.dp, height = 26.dp)
+                            .then(
+                                if (item.selected && palette.isDark) {
+                                    Modifier.bioluminescentGlow(
+                                        glowColor = palette.accent.copy(alpha = 0.30f),
+                                        cornerRadius = 13.dp,
+                                        blurRadius = 10.dp
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = item.label,
+                            tint = contentColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = item.label,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 13.sp,
+                            fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Medium
+                        ),
+                        color = contentColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Custom heart-with-plus brand emblem matching the 01 Emerald Bioluminescent top-left badge.
+ */
+@Composable
+private fun HeartPlusEmblem(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(22.dp)) {
+        val w = size.width
+        val h = size.height
+        val heartPath = Path().apply {
+            moveTo(w * 0.50f, h * 0.86f)
+            cubicTo(w * 0.14f, h * 0.64f, w * 0.06f, h * 0.36f, w * 0.22f, h * 0.20f)
+            cubicTo(w * 0.33f, h * 0.10f, w * 0.46f, h * 0.15f, w * 0.50f, h * 0.26f)
+            cubicTo(w * 0.54f, h * 0.15f, w * 0.67f, h * 0.10f, w * 0.78f, h * 0.20f)
+            cubicTo(w * 0.94f, h * 0.36f, w * 0.86f, h * 0.64f, w * 0.50f, h * 0.86f)
+            close()
+        }
+        drawPath(
+            path = heartPath,
+            color = color,
+            style = Stroke(width = w * 0.095f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        // Small '+' inside the heart
+        val strokeWidth = w * 0.09f
+        val centerX = w * 0.50f
+        val centerY = h * 0.47f
+        val arm = w * 0.13f
+        drawLine(
+            color = color,
+            start = Offset(centerX - arm, centerY),
+            end = Offset(centerX + arm, centerY),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = color,
+            start = Offset(centerX, centerY - arm),
+            end = Offset(centerX, centerY + arm),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+/**
+ * Top App Bar matching 01 Emerald Bioluminescent: glowing rounded-square brand/back badge,
+ * bold Plus Jakarta Sans heading, and framed notification/settings action buttons.
+ */
 @Composable
 fun MedMateTopAppBar(
     title: String,
@@ -76,61 +694,118 @@ fun MedMateTopAppBar(
     onNotificationClick: () -> Unit = {},
     subtitle: String? = null
 ) {
-    TopAppBar(
-        title = {
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+    val palette = MedMateColors.current
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (canNavigateBack) {
+            EmeraldIconBox(
+                size = 42.dp,
+                cornerRadius = 14.dp,
+                containerColor = palette.card,
+                borderColor = palette.cardBorder,
+                onClick = onNavigateBack
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = palette.accent,
+                    modifier = Modifier.size(20.dp)
                 )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-                }
             }
-        },
-        navigationIcon = {
-            if (canNavigateBack) {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
+        } else {
+            EmeraldIconBox(
+                size = 44.dp,
+                cornerRadius = 14.dp,
+                containerColor = palette.accentSoft,
+                borderColor = palette.cardBorder,
+                glowColor = if (palette.isDark) palette.buttonGlow.copy(alpha = 0.45f) else palette.buttonGlow
+            ) {
+                HeartPlusEmblem(color = palette.accent)
             }
-        },
-        actions = {
-            if (showNotificationIcon) {
-                IconButton(onClick = onNotificationClick) {
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                    color = palette.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        if (showNotificationIcon || showSettings) {
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+
+        if (showNotificationIcon) {
+            EmeraldIconBox(
+                size = 42.dp,
+                cornerRadius = 14.dp,
+                containerColor = palette.card,
+                borderColor = palette.cardBorder,
+                onClick = {
+                    TopNotificationBannerState.onBellClicked(onNotificationClick)
+                }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Notifications,
                         contentDescription = "Notifications",
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = palette.textPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(7.dp)
+                            .background(palette.accent, CircleShape)
                     )
                 }
             }
-            if (showSettings) {
-                IconButton(onClick = onSettingsClick) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = "Settings",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
+        }
+
+        if (showNotificationIcon && showSettings) {
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+
+        if (showSettings) {
+            EmeraldIconBox(
+                size = 42.dp,
+                cornerRadius = 14.dp,
+                containerColor = palette.card,
+                borderColor = palette.cardBorder,
+                onClick = onSettingsClick
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = "Settings",
+                    tint = palette.textPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
             }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background
-        )
-    )
+        }
+    }
 }
 
 /**
@@ -138,6 +813,7 @@ fun MedMateTopAppBar(
  */
 @Composable
 fun LoadingOverlay(isLoading: Boolean) {
+    val palette = MedMateColors.current
     AnimatedVisibility(
         visible = isLoading,
         enter = fadeIn(),
@@ -146,7 +822,7 @@ fun LoadingOverlay(isLoading: Boolean) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.25f))
+                .background(Color.Black.copy(alpha = 0.40f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -154,25 +830,25 @@ fun LoadingOverlay(isLoading: Boolean) {
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 8.dp
+            EmeraldCard(
+                elevated = true,
+                cornerRadius = 22.dp,
+                contentPadding = PaddingValues(26.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
                     CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.primary,
+                        color = palette.accent,
+                        trackColor = palette.ringTrack,
                         modifier = Modifier.size(44.dp)
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = "Please wait...",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = palette.textPrimary
                     )
                 }
             }
@@ -192,6 +868,7 @@ fun EmptyStateView(
     onActionClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val palette = MedMateColors.current
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -199,41 +876,40 @@ fun EmptyStateView(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .background(MintAccent.copy(alpha = 0.2f), shape = CircleShape),
-            contentAlignment = Alignment.Center
+        EmeraldIconBox(
+            size = 72.dp,
+            cornerRadius = 22.dp,
+            containerColor = palette.accentSoft,
+            borderColor = palette.cardBorder,
+            glowColor = if (palette.isDark) palette.cardGlow else Color.Transparent
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(36.dp)
+                tint = palette.accent,
+                modifier = Modifier.size(34.dp)
             )
         }
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onSurface,
+            color = palette.textPrimary,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = description,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = palette.textSecondary,
             textAlign = TextAlign.Center
         )
         if (actionButtonText != null) {
-            Spacer(modifier = Modifier.height(16.dp))
-            Button(
-                onClick = onActionClick,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(actionButtonText)
-            }
+            Spacer(modifier = Modifier.height(18.dp))
+            EmeraldPrimaryButton(
+                text = actionButtonText,
+                onClick = onActionClick
+            )
         }
     }
 }
@@ -246,18 +922,19 @@ fun DoseFeedbackDialog(
     status: DoseStatus,
     onDismiss: () -> Unit
 ) {
+    val palette = MedMateColors.current
     val (title, message, icon, color) = when (status) {
         DoseStatus.ON_TIME -> Quadruple(
             stringResource(R.string.taken_on_time_title),
             stringResource(R.string.taken_on_time_msg),
             Icons.Default.CheckCircle,
-            StatusSuccess
+            palette.accent
         )
         DoseStatus.SLIGHTLY_LATE -> Quadruple(
             stringResource(R.string.taken_late_title),
             stringResource(R.string.taken_late_msg),
             Icons.Default.Info,
-            StatusWarning
+            palette.refillWarningText
         )
         DoseStatus.VERY_LATE -> Quadruple(
             stringResource(R.string.taken_very_late_title),
@@ -269,33 +946,41 @@ fun DoseFeedbackDialog(
             "Medicine Recorded",
             "Your dose intake has been recorded in your history.",
             Icons.Default.CheckCircle,
-            TealPrimary
+            StatusSuccess
         )
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            Button(
+            EmeraldPrimaryButton(
+                text = "Got It",
                 onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = color),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text("Got It", color = Color.White)
-            }
+                modifier = Modifier.fillMaxWidth(),
+                height = 46.dp,
+                cornerRadius = 14.dp
+            )
         },
         icon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(48.dp)
-            )
+            EmeraldIconBox(
+                size = 56.dp,
+                cornerRadius = 18.dp,
+                containerColor = color.copy(alpha = 0.14f),
+                borderColor = color.copy(alpha = 0.32f)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
         },
         title = {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = palette.textPrimary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -304,12 +989,14 @@ fun DoseFeedbackDialog(
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
         },
-        shape = RoundedCornerShape(20.dp),
-        containerColor = MaterialTheme.colorScheme.surface
+        shape = RoundedCornerShape(22.dp),
+        containerColor = palette.elevatedCard,
+        tonalElevation = 0.dp
     )
 }
 
@@ -321,40 +1008,173 @@ fun ExitConfirmationDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val palette = MedMateColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
                 text = stringResource(R.string.exit_dialog_title),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = palette.textPrimary
             )
         },
         text = {
             Text(
                 text = stringResource(R.string.exit_dialog_msg),
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary
             )
         },
         confirmButton = {
             Button(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(14.dp)
             ) {
-                Text(stringResource(R.string.yes))
+                Text(stringResource(R.string.yes), color = Color.White)
             }
         },
         dismissButton = {
             OutlinedButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, palette.cardBorder)
             ) {
-                Text(stringResource(R.string.no))
+                Text(stringResource(R.string.no), color = palette.textPrimary)
             }
         },
-        shape = RoundedCornerShape(20.dp),
-        containerColor = MaterialTheme.colorScheme.surface
+        shape = RoundedCornerShape(22.dp),
+        containerColor = palette.elevatedCard,
+        tonalElevation = 0.dp
     )
+}
+
+/**
+ * Shared in-memory UI state for the floating top dynamic notification pill shown when tapping the bell icon.
+ * First bell tap reveals the glowing top pill ("Next: <Medicine> at <Time>"); tapping the pill or
+ * tapping the bell again while visible opens the full NotificationScreen.
+ */
+object TopNotificationBannerState {
+    private val _isVisible = MutableStateFlow(false)
+    val isVisible: StateFlow<Boolean> = _isVisible.asStateFlow()
+
+    private val _bannerText = MutableStateFlow("No upcoming doses scheduled")
+    val bannerText: StateFlow<String> = _bannerText.asStateFlow()
+
+    private val _nextDoseText = MutableStateFlow<String?>(null)
+
+    fun updateNextDoseText(text: String?) {
+        _nextDoseText.value = text
+        if (!_isVisible.value && !text.isNullOrBlank()) {
+            _bannerText.value = text
+        }
+    }
+
+    fun onBellClicked(onOpenNotificationScreen: () -> Unit) {
+        if (_isVisible.value) {
+            _isVisible.value = false
+            onOpenNotificationScreen()
+        } else {
+            val latestNotif = NotificationRepository.notificationsFlow.value.firstOrNull()
+            val resolved = _nextDoseText.value
+                ?: latestNotif?.let { "${it.title}: ${it.message}" }
+                ?: "No upcoming medicines right now"
+            _bannerText.value = resolved
+            _isVisible.value = true
+        }
+    }
+
+    fun dismiss() {
+        _isVisible.value = false
+    }
+}
+
+/**
+ * Floating top pill notification matching the 01 Emerald Bioluminescent dynamic pill design.
+ */
+@Composable
+fun EmeraldFloatingNotificationPill(
+    onOpenAllNotifications: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = MedMateColors.current
+    val isVisible by TopNotificationBannerState.isVisible.collectAsState()
+    val bannerText by TopNotificationBannerState.bannerText.collectAsState()
+
+    LaunchedEffect(isVisible, bannerText) {
+        if (isVisible) {
+            delay(3600L)
+            TopNotificationBannerState.dismiss()
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(top = 14.dp, start = 48.dp, end = 48.dp),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        AnimatedVisibility(
+            visible = isVisible,
+            enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { -it / 2 },
+            exit = fadeOut(tween(200)) + slideOutVertically(tween(200)) { -it / 2 }
+        ) {
+            Surface(
+                modifier = Modifier
+                    .bioluminescentGlow(
+                        glowColor = palette.buttonGlow.copy(alpha = 0.35f),
+                        cornerRadius = 50.dp,
+                        blurRadius = 16.dp,
+                        offsetY = 4.dp
+                    )
+                    .shadow(
+                        elevation = 14.dp,
+                        shape = CircleShape,
+                        ambientColor = palette.cardShadow,
+                        spotColor = palette.cardShadow
+                    )
+                    .clip(CircleShape)
+                    .clickable {
+                        TopNotificationBannerState.dismiss()
+                        onOpenAllNotifications()
+                    },
+                shape = CircleShape,
+                color = palette.elevatedCard.copy(alpha = 0.96f),
+                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.28f)),
+                tonalElevation = 0.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .bioluminescentGlow(
+                                glowColor = palette.accent.copy(alpha = 0.75f),
+                                cornerRadius = 4.dp,
+                                blurRadius = 6.dp
+                            )
+                            .background(palette.accent, CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = bannerText,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        ),
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
 }
 
 private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)

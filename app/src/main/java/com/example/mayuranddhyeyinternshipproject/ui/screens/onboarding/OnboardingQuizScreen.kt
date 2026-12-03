@@ -10,13 +10,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -24,16 +27,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -55,11 +54,15 @@ import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionItem
 import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionnaireCatalog
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
-import com.example.mayuranddhyeyinternshipproject.ui.theme.MintAccent
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
-import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusErrorBg
-import com.example.mayuranddhyeyinternshipproject.ui.theme.TealPrimary
 
 @Composable
 fun OnboardingQuizScreen(
@@ -70,6 +73,7 @@ fun OnboardingQuizScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val palette = MedMateColors.current
 
     val questions = HealthQuestionnaireCatalog.questions
     val currentQuestion: HealthQuestionItem = questions[uiState.currentIndex]
@@ -98,181 +102,198 @@ fun OnboardingQuizScreen(
         ).show()
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp
-            ) {
-                Row(
+    EmeraldScreenBackground {
+        Scaffold(
+            containerColor = Color.Transparent,
+            bottomBar = {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .background(palette.bottomNavBg)
                 ) {
-                    if (uiState.currentIndex > 0) {
-                        OutlinedButton(
-                            onClick = { viewModel.previousQuestion() },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            enabled = !uiState.isSaving
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Previous", fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-
-                    val isLast = uiState.currentIndex == questions.lastIndex
-                    Button(
-                        onClick = {
-                            if (isLast) {
-                                viewModel.completeOnboarding(context)
-                            } else {
-                                viewModel.nextQuestion()
-                            }
-                        },
+                    HorizontalDivider(thickness = 1.dp, color = palette.bottomNavBorder)
+                    Row(
                         modifier = Modifier
-                            .weight(if (uiState.currentIndex > 0) 1.6f else 1f)
-                            .height(50.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = TealPrimary),
-                        enabled = !uiState.isSaving && !selectedOptionId.isNullOrBlank()
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = if (isLast) "Finish & Personalize App" else "Next Question",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                        if (!isLast) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                        if (uiState.currentIndex > 0) {
+                            OutlinedButton(
+                                onClick = { viewModel.previousQuestion() },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, palette.cardBorder),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = palette.inputBackground,
+                                    contentColor = palette.textPrimary
+                                ),
+                                enabled = !uiState.isSaving
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Previous", fontWeight = FontWeight.SemiBold)
+                            }
                         }
+
+                        val isLast = uiState.currentIndex == questions.lastIndex
+                        EmeraldPrimaryButton(
+                            text = if (isLast) "Finish & Personalize App" else "Next Question",
+                            onClick = {
+                                if (isLast) {
+                                    viewModel.completeOnboarding(context)
+                                } else {
+                                    viewModel.nextQuestion()
+                                }
+                            },
+                            enabled = !uiState.isSaving && !selectedOptionId.isNullOrBlank(),
+                            modifier = Modifier.weight(if (uiState.currentIndex > 0) 1.5f else 1f)
+                        )
                     }
                 }
             }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            Column(
+        ) { innerPadding ->
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 14.dp)
+                    .padding(innerPadding)
             ) {
-                // Header Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 14.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (isRetake && onNavigateBack != null) {
-                            IconButton(onClick = onNavigateBack) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = TealPrimary
+                    // Header Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        ) {
+                            if (isRetake && onNavigateBack != null) {
+                                EmeraldIconBox(
+                                    size = 40.dp,
+                                    cornerRadius = 12.dp,
+                                    containerColor = palette.card,
+                                    borderColor = palette.cardBorder,
+                                    onClick = onNavigateBack
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                            }
+                            Column {
+                                Text(
+                                    text = "Personalize Your Health Plan",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = palette.textPrimary
+                                )
+                                Text(
+                                    text = "Question ${uiState.currentIndex + 1} of ${questions.size}",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = palette.accent
                                 )
                             }
                         }
-                        Column {
-                            Text(
-                                text = "Personalize Your Health Plan",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Question ${uiState.currentIndex + 1} of ${questions.size}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TealPrimary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
 
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MintAccent.copy(alpha = 0.25f)
-                    ) {
-                        Text(
+                        EmeraldStatusBadge(
                             text = "${(progress * 100).toInt()}%",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = TealPrimary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            containerColor = palette.accentSoft,
+                            contentColor = palette.accent,
+                            borderColor = palette.cardBorder
                         )
                     }
-                }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp)),
-                    color = TealPrimary,
-                    trackColor = MintAccent.copy(alpha = 0.25f)
-                )
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(CircleShape),
+                        color = palette.accent,
+                        trackColor = palette.ringTrack
+                    )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                // Error Banner
-                AnimatedVisibility(visible = uiState.errorMessage != null) {
-                    uiState.errorMessage?.let { err ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 14.dp),
-                            colors = CardDefaults.cardColors(containerColor = StatusErrorBg),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                text = err,
-                                style = MaterialTheme.typography.bodyMedium.copy(color = StatusError),
-                                modifier = Modifier.padding(12.dp)
-                            )
+                    // Error Banner
+                    AnimatedVisibility(visible = uiState.errorMessage != null) {
+                        uiState.errorMessage?.let { err ->
+                            val errorText = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
+                            EmeraldCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 14.dp),
+                                containerColor = StatusError.copy(alpha = if (palette.isDark) 0.18f else 0.10f),
+                                borderColor = errorText.copy(alpha = 0.35f),
+                                showGlow = false,
+                                cornerRadius = 16.dp,
+                                contentPadding = PaddingValues(14.dp)
+                            ) {
+                                Text(
+                                    text = err,
+                                    style = MaterialTheme.typography.bodyMedium.copy(color = errorText)
+                                )
+                            }
                         }
                     }
-                }
 
-                // Question Card
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animateContentSize(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .background(TealPrimary.copy(alpha = 0.14f), CircleShape),
-                            contentAlignment = Alignment.Center
+                    // Question Card
+                    EmeraldCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(),
+                        elevated = true,
+                        cornerRadius = 22.dp,
+                        contentPadding = PaddingValues(20.dp)
+                    ) {
+                        EmeraldIconBox(
+                            size = 42.dp,
+                            cornerRadius = 14.dp,
+                            containerColor = palette.accentSoft,
+                            borderColor = palette.cardBorder
                         ) {
                             Text(
                                 text = "Q${currentQuestion.number}",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                color = TealPrimary
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = palette.accent
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
                         Text(
                             text = currentQuestion.title,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.textPrimary
                         )
 
                         Spacer(modifier = Modifier.height(6.dp))
@@ -280,8 +301,8 @@ fun OnboardingQuizScreen(
                         Text(
                             text = currentQuestion.description,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            lineHeight = 20.sp
+                            color = palette.textSecondary,
+                            lineHeight = 22.sp
                         )
 
                         Spacer(modifier = Modifier.height(18.dp))
@@ -299,6 +320,7 @@ fun OnboardingQuizScreen(
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
                                         .clickable {
                                             if (option.requiresCustomTime) {
                                                 openTimePicker(currentQuestion.key, selectedTime24)
@@ -310,15 +332,11 @@ fun OnboardingQuizScreen(
                                                 )
                                             }
                                         },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (isSelected) {
-                                        TealPrimary.copy(alpha = 0.10f)
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isSelected) palette.accentSoft else palette.inputBackground,
                                     border = BorderStroke(
                                         width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) TealPrimary else Color.Transparent
+                                        color = if (isSelected) palette.accent else palette.cardBorder
                                     )
                                 ) {
                                     Row(
@@ -336,7 +354,7 @@ fun OnboardingQuizScreen(
                                                 Icons.Default.RadioButtonUnchecked
                                             },
                                             contentDescription = null,
-                                            tint = if (isSelected) TealPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            tint = if (isSelected) palette.accent else palette.textMuted,
                                             modifier = Modifier.size(22.dp)
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
@@ -346,14 +364,14 @@ fun OnboardingQuizScreen(
                                                 style = MaterialTheme.typography.bodyLarge.copy(
                                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
                                                 ),
-                                                color = if (isSelected) TealPrimary else MaterialTheme.colorScheme.onSurface
+                                                color = if (isSelected) palette.accent else palette.textPrimary
                                             )
                                             if (option.subtitle.isNotBlank()) {
                                                 Spacer(modifier = Modifier.height(2.dp))
                                                 Text(
                                                     text = option.subtitle,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                                                    color = palette.textSecondary
                                                 )
                                             }
                                         }
@@ -362,12 +380,12 @@ fun OnboardingQuizScreen(
                             }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                LoadingOverlay(isLoading = uiState.isLoading || uiState.isSaving)
             }
-
-            LoadingOverlay(isLoading = uiState.isLoading || uiState.isSaving)
         }
     }
 }

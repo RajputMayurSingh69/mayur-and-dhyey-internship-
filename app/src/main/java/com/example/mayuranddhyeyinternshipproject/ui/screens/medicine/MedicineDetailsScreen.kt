@@ -4,8 +4,7 @@ import android.app.TimePickerDialog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,10 +34,7 @@ import androidx.compose.material.icons.filled.LocalPharmacy
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.FilterChip
@@ -46,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,19 +61,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.model.MedicineForm
-import com.example.mayuranddhyeyinternshipproject.data.model.PharmacyInfo
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
-import com.example.mayuranddhyeyinternshipproject.ui.theme.MintAccent
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
-import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusErrorBg
-import com.example.mayuranddhyeyinternshipproject.ui.theme.TealPrimary
 
 @Composable
 fun MedicineDetailsScreen(
@@ -85,6 +84,7 @@ fun MedicineDetailsScreen(
 ) {
     val uiState by medicineViewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val palette = MedMateColors.current
 
     val isNew = medicineId.isBlank() || medicineId == "new"
 
@@ -132,7 +132,6 @@ fun MedicineDetailsScreen(
                 slotTimes[slot.name] = med.reminderTimes[slot.name] ?: ""
             }
         } else if (isNew) {
-            // Keep Morning & Night enabled by default using user's Q&A times
             uiState.userDefaultTimes[TimeSlot.MORNING.name]?.takeIf { it.isNotBlank() }?.let {
                 if (!slotTimes[TimeSlot.MORNING.name].isNullOrBlank()) {
                     slotTimes[TimeSlot.MORNING.name] = it
@@ -174,65 +173,86 @@ fun MedicineDetailsScreen(
         ).show()
     }
 
-    Scaffold(
-        topBar = {
-            MedMateTopAppBar(
-                title = if (isNew) "Add Medicine" else "Edit Medicine",
-                subtitle = "Set dosage, timings and doctor info",
-                canNavigateBack = true,
-                onNavigateBack = onNavigateBack
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            Column(
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = palette.inputBackground,
+        unfocusedContainerColor = palette.inputBackground,
+        focusedBorderColor = palette.accent,
+        unfocusedBorderColor = palette.cardBorder,
+        focusedTextColor = palette.textPrimary,
+        unfocusedTextColor = palette.textPrimary,
+        focusedLabelColor = palette.accent,
+        unfocusedLabelColor = palette.textSecondary,
+        focusedPlaceholderColor = palette.textMuted,
+        unfocusedPlaceholderColor = palette.textMuted,
+        cursorColor = palette.accent
+    )
+
+    EmeraldScreenBackground {
+        Scaffold(
+            topBar = {
+                MedMateTopAppBar(
+                    title = if (isNew) "Add Medicine" else "Edit Medicine",
+                    subtitle = "Set dosage, timings and doctor info",
+                    canNavigateBack = true,
+                    onNavigateBack = onNavigateBack
+                )
+            },
+            containerColor = Color.Transparent
+        ) { innerPadding ->
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .imePadding()
+                    .padding(innerPadding)
             ) {
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Error Banner
-                AnimatedVisibility(
-                    visible = uiState.errorMessage != null,
-                    enter = fadeIn(),
-                    exit = fadeOut()
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp)
+                        .imePadding()
                 ) {
-                    uiState.errorMessage?.let { error ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 16.dp),
-                            colors = CardDefaults.cardColors(containerColor = StatusErrorBg),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                text = error,
-                                style = MaterialTheme.typography.bodyMedium.copy(color = StatusError),
-                                modifier = Modifier.padding(12.dp)
-                            )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Error Banner
+                    AnimatedVisibility(
+                        visible = uiState.errorMessage != null,
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        uiState.errorMessage?.let { error ->
+                            val errorText = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
+                            EmeraldCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 16.dp),
+                                containerColor = StatusError.copy(alpha = if (palette.isDark) 0.18f else 0.10f),
+                                borderColor = errorText.copy(alpha = 0.35f),
+                                showGlow = false,
+                                cornerRadius = 16.dp,
+                                contentPadding = PaddingValues(14.dp)
+                            ) {
+                                Text(
+                                    text = error,
+                                    style = MaterialTheme.typography.bodyMedium.copy(color = errorText)
+                                )
+                            }
                         }
                     }
-                }
 
-                // 1. Basic Info Card
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    // 1. Basic Info Card
+                    EmeraldCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 22.dp,
+                        contentPadding = PaddingValues(18.dp)
+                    ) {
                         Text(
                             text = "Medicine Information",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.textPrimary
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -246,10 +266,11 @@ fun MedicineDetailsScreen(
                             label = { Text("Medicine Name *") },
                             placeholder = { Text("e.g. Paracetamol, Metformin") },
                             leadingIcon = {
-                                Icon(Icons.Default.Medication, contentDescription = null, tint = TealPrimary)
+                                Icon(Icons.Default.Medication, contentDescription = null, tint = palette.accent)
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = fieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -264,7 +285,8 @@ fun MedicineDetailsScreen(
                             label = { Text("Dosage *") },
                             placeholder = { Text("e.g. 500 mg, 1 tablet, 5 ml") },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = fieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -272,8 +294,8 @@ fun MedicineDetailsScreen(
 
                         Text(
                             text = "Formulation",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.textSecondary
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
@@ -283,13 +305,29 @@ fun MedicineDetailsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             MedicineForm.entries.forEach { form ->
+                                val selected = selectedForm == form
                                 FilterChip(
-                                    selected = selectedForm == form,
+                                    selected = selected,
                                     onClick = { selectedForm = form },
-                                    label = { Text(form.displayName) },
+                                    shape = CircleShape,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) palette.accent else palette.cardBorder
+                                    ),
+                                    label = {
+                                        Text(
+                                            text = form.displayName,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontSize = 13.sp,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            )
+                                        )
+                                    },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = TealPrimary,
-                                        selectedLabelColor = Color.White
+                                        containerColor = palette.inputBackground,
+                                        labelColor = palette.textSecondary,
+                                        selectedContainerColor = palette.accent,
+                                        selectedLabelColor = palette.primaryButtonText
                                     )
                                 )
                             }
@@ -303,30 +341,33 @@ fun MedicineDetailsScreen(
                             label = { Text("Notes / Instructions") },
                             placeholder = { Text("Take after meals with water") },
                             maxLines = 3,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = fieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-                }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                // 2. Reminder Time Slots Card
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    // 2. Reminder Time Slots Card
+                    EmeraldCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 22.dp,
+                        contentPadding = PaddingValues(18.dp)
+                    ) {
                         Text(
                             text = "Reminder Schedule",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.textPrimary
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Enable slots and adjust reminder times for this medicine",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                            color = palette.textSecondary
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -353,13 +394,17 @@ fun MedicineDetailsScreen(
                                                 slotTimes[slot.name] = ""
                                             }
                                         },
-                                        colors = CheckboxDefaults.colors(checkedColor = TealPrimary)
+                                        colors = CheckboxDefaults.colors(
+                                            checkedColor = palette.accent,
+                                            checkmarkColor = palette.primaryButtonText,
+                                            uncheckedColor = palette.textMuted
+                                        )
                                     )
                                     Column {
                                         Text(
                                             text = slot.title,
                                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            color = palette.textPrimary
                                         )
                                         Text(
                                             text = if (isEnabled && !currentSlotTime.isNullOrBlank()) {
@@ -367,8 +412,8 @@ fun MedicineDetailsScreen(
                                             } else {
                                                 "Disabled"
                                             },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (isEnabled) TealPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                                            color = if (isEnabled) palette.accent else palette.textMuted
                                         )
                                     }
                                 }
@@ -376,27 +421,35 @@ fun MedicineDetailsScreen(
                                 if (isEnabled) {
                                     OutlinedButton(
                                         onClick = { openTimePicker(slot) },
-                                        shape = RoundedCornerShape(8.dp)
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, palette.cardBorder),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = palette.inputBackground,
+                                            contentColor = palette.textPrimary
+                                        )
                                     ) {
-                                        Icon(Icons.Default.AccessTime, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Change Time")
+                                        Icon(
+                                            imageVector = Icons.Default.AccessTime,
+                                            contentDescription = null,
+                                            tint = palette.accent,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Change Time", style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp))
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                // 3. Linked Medical Facility & Doctor Info Card
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    // 3. Linked Medical Facility & Doctor Info Card
+                    EmeraldCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 22.dp,
+                        contentPadding = PaddingValues(18.dp)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -404,27 +457,38 @@ fun MedicineDetailsScreen(
                         ) {
                             Text(
                                 text = "Medical Facility & Doctor",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = palette.textPrimary,
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             OutlinedButton(
                                 onClick = { showPharmacyPicker = !showPharmacyPicker },
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, palette.cardBorder),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = palette.accentSoft,
+                                    contentColor = palette.accent
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Icon(
                                     Icons.Default.LocalPharmacy,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
-                                    tint = TealPrimary
+                                    tint = palette.accent
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
                                 Text(
-                                    if (showPharmacyPicker) "Hide" else "Pharmacies",
-                                    color = TealPrimary,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                    text = if (showPharmacyPicker) "Hide" else "Pharmacies",
+                                    color = palette.accent,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 )
                             }
                         }
@@ -439,10 +503,14 @@ fun MedicineDetailsScreen(
                             ) {
                                 Text(
                                     text = "Tap a pharmacy to link it:",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    color = palette.textSecondary
                                 )
                                 uiState.nearbyPharmacies.forEach { p ->
+                                    val selected = pharmacyName == p.name
                                     Surface(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -451,20 +519,33 @@ fun MedicineDetailsScreen(
                                                 pharmacyContact = p.phone
                                                 showPharmacyPicker = false
                                             },
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (pharmacyName == p.name) MintAccent.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (selected) palette.accentSoft else palette.inputBackground,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (selected) palette.accent else palette.cardBorder
+                                        )
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(10.dp),
+                                            modifier = Modifier.padding(12.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Column {
-                                                Text(p.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-                                                Text("${p.distanceKm} km away • ${p.phone}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = p.name,
+                                                    fontWeight = FontWeight.Bold,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = palette.textPrimary
+                                                )
+                                                Text(
+                                                    text = "${p.distanceKm} km away • ${p.phone}",
+                                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                                                    color = palette.textSecondary
+                                                )
                                             }
-                                            if (pharmacyName == p.name) {
-                                                Icon(Icons.Default.Check, contentDescription = null, tint = TealPrimary)
+                                            if (selected) {
+                                                Icon(Icons.Default.Check, contentDescription = null, tint = palette.accent)
                                             }
                                         }
                                     }
@@ -478,9 +559,10 @@ fun MedicineDetailsScreen(
                             value = pharmacyName,
                             onValueChange = { pharmacyName = it },
                             label = { Text("Pharmacy Name") },
-                            leadingIcon = { Icon(Icons.Default.LocalPharmacy, contentDescription = null, tint = TealPrimary) },
+                            leadingIcon = { Icon(Icons.Default.LocalPharmacy, contentDescription = null, tint = palette.accent) },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = fieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -490,10 +572,11 @@ fun MedicineDetailsScreen(
                             value = pharmacyContact,
                             onValueChange = { pharmacyContact = it },
                             label = { Text("Pharmacy Phone") },
-                            leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = TealPrimary) },
+                            leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = palette.accent) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = fieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -504,9 +587,10 @@ fun MedicineDetailsScreen(
                             onValueChange = { doctorName = it },
                             label = { Text("Prescribing Doctor Name") },
                             placeholder = { Text("Dr. Sharma") },
-                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = TealPrimary) },
+                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = palette.accent) },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = fieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -516,70 +600,69 @@ fun MedicineDetailsScreen(
                             value = doctorContact,
                             onValueChange = { doctorContact = it },
                             label = { Text("Doctor Phone / Clinic Contact") },
-                            leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = TealPrimary) },
+                            leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = palette.accent) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = fieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-                }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
-                // Save Button
-                Button(
-                    onClick = {
-                        val activeTimes = slotTimes.filter { it.value.isNotBlank() }
-                        medicineViewModel.saveMedicine(
-                            context = context,
-                            id = if (isNew) "" else medicineId,
-                            name = name,
-                            dosage = dosage,
-                            form = selectedForm,
-                            notes = notes,
-                            reminderTimes = activeTimes,
-                            pharmacyName = pharmacyName,
-                            pharmacyContact = pharmacyContact,
-                            doctorName = doctorName,
-                            doctorContact = doctorContact
-                        )
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    enabled = !uiState.isSaving
-                ) {
-                    Text(
+                    // Save Button
+                    EmeraldPrimaryButton(
                         text = if (isNew) "Save Medicine" else "Update Medicine",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
-
-                if (!isNew) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedButton(
                         onClick = {
-                            medicineViewModel.deleteMedicine(context, medicineId)
-                            onNavigateBack()
+                            val activeTimes = slotTimes.filter { it.value.isNotBlank() }
+                            medicineViewModel.saveMedicine(
+                                context = context,
+                                id = if (isNew) "" else medicineId,
+                                name = name,
+                                dosage = dosage,
+                                form = selectedForm,
+                                notes = notes,
+                                reminderTimes = activeTimes,
+                                pharmacyName = pharmacyName,
+                                pharmacyContact = pharmacyContact,
+                                doctorName = doctorName,
+                                doctorContact = doctorContact
+                            )
                         },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusError),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Delete Medicine", fontWeight = FontWeight.Bold)
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !uiState.isSaving
+                    )
+
+                    if (!isNew) {
+                        val deleteColor = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = {
+                                medicineViewModel.deleteMedicine(context, medicineId)
+                                onNavigateBack()
+                            },
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = deleteColor,
+                                containerColor = deleteColor.copy(alpha = 0.08f)
+                            ),
+                            border = BorderStroke(1.dp, deleteColor.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Delete Medicine", fontWeight = FontWeight.Bold)
+                        }
                     }
+
+                    Spacer(modifier = Modifier.height(32.dp))
                 }
 
-                Spacer(modifier = Modifier.height(36.dp))
+                LoadingOverlay(isLoading = uiState.isSaving)
             }
-
-            LoadingOverlay(isLoading = uiState.isSaving)
         }
     }
 }
