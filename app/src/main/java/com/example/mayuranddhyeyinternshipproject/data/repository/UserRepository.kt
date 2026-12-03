@@ -2,6 +2,7 @@ package com.example.mayuranddhyeyinternshipproject.data.repository
 
 import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -42,6 +43,26 @@ class UserRepository(
             doc.toObject(UserProfile::class.java)
         } catch (e: Exception) {
             null
+        }
+    }
+
+    /**
+     * Fetches the latest user profile directly from Firestore server so onboarding status
+     * reflects real-time database state rather than stale local preferences or cache.
+     * Falls back to default cache only if server fetch fails (e.g., offline).
+     */
+    suspend fun fetchUserProfileFromServer(userId: String): Result<UserProfile?> {
+        if (userId.isBlank()) return Result.success(null)
+        return try {
+            val doc = getUsersCollection().document(userId).get(Source.SERVER).await()
+            Result.success(doc.toObject(UserProfile::class.java))
+        } catch (serverEx: Exception) {
+            try {
+                val cachedDoc = getUsersCollection().document(userId).get().await()
+                Result.success(cachedDoc.toObject(UserProfile::class.java))
+            } catch (cacheEx: Exception) {
+                Result.failure(serverEx)
+            }
         }
     }
 

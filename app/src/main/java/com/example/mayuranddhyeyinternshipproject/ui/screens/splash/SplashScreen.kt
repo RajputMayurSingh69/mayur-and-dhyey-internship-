@@ -1,48 +1,60 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.splash
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import android.graphics.BlurMaskFilter
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Medication
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.mayuranddhyeyinternshipproject.R
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
@@ -50,12 +62,28 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBac
 import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+
+private enum class SplashDestination {
+    HOME,
+    VERIFY_EMAIL,
+    LOGIN
+}
+
+private const val SPLASH_TOTAL_MS = 5000
+
+private val EaseDecel = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+private val EaseEcg = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+private val EaseSpringPop = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
+private val EaseProgress = CubicBezierEasing(0.25f, 0.8f, 0.25f, 1f)
+private val EaseExit = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
 /**
- * Splash screen shown on app launch.
- * Shows MedMate logo animation, motivational quote, and a vector illustration of person taking medicine at a table.
- * After ~2.2 seconds, automatically navigates based on Auth and onboarding completion state.
+ * MedMate App-Open Splash Screen featuring the 5-second Emerald Pulse animation
+ * (ambient aurora orbs, glowing ECG heartbeat draw-in, glassmorphic capsule + medical cross
+ * emblem, multi-tone MedMate typography reveal, and glowing bottom progress track).
  */
 @Composable
 fun SplashScreen(
@@ -72,238 +100,441 @@ fun SplashScreen(
     val userRepository = remember { UserRepository() }
     val securityPreferences = remember { SecurityPreferences(context) }
 
+    val elapsedMs = remember { Animatable(0f) }
+
     LaunchedEffect(Unit) {
-        var onboardingDone = false
-        val uid = authRepository.getCurrentUserId()
-        if (authRepository.isUserLoggedIn() && !uid.isNullOrBlank()) {
-            try {
-                authRepository.reloadUser()
-            } catch (_: Exception) {}
-            onboardingDone = securityPreferences.isOnboardingCompleted(uid)
-            if (!onboardingDone) {
-                try {
-                    val profile = userRepository.getUserProfile(uid)
-                    if (profile?.onboardingCompleted == true) {
-                        onboardingDone = true
-                        securityPreferences.setOnboardingCompleted(uid, true)
+        val targetDestination = coroutineScope {
+            val authCheckDeferred = async {
+                val uid = authRepository.getCurrentUserId()
+                if (authRepository.isUserLoggedIn() && !uid.isNullOrBlank()) {
+                    try {
+                        authRepository.reloadUser()
+                    } catch (_: Exception) {
                     }
-                } catch (_: Exception) {}
-            }
-        }
-        delay(2200)
-        if (authRepository.isUserLoggedIn()) {
-            if (authRepository.isEmailVerified()) {
-                if (onboardingDone) {
-                    onNavigateToHome()
+                    if (!authRepository.isEmailVerified()) {
+                        SplashDestination.VERIFY_EMAIL
+                    } else {
+                        val serverResult = userRepository.fetchUserProfileFromServer(uid)
+                        val onboardingDone = serverResult.fold(
+                            onSuccess = { profile ->
+                                val done = profile?.onboardingCompleted == true
+                                securityPreferences.setOnboardingCompleted(uid, done)
+                                done
+                            },
+                            onFailure = {
+                                securityPreferences.isOnboardingCompleted(uid)
+                            }
+                        )
+                        if (onboardingDone) {
+                            SplashDestination.HOME
+                        } else {
+                            authRepository.signOut(context)
+                            SplashDestination.LOGIN
+                        }
+                    }
                 } else {
-                    authRepository.signOut(context)
-                    onNavigateToLogin()
+                    SplashDestination.LOGIN
                 }
-            } else {
-                onNavigateToVerifyEmail()
             }
-        } else {
-            onNavigateToLogin()
+
+            elapsedMs.animateTo(
+                targetValue = SPLASH_TOTAL_MS.toFloat(),
+                animationSpec = tween(durationMillis = SPLASH_TOTAL_MS, easing = LinearEasing)
+            )
+
+            withTimeoutOrNull(1500L) { authCheckDeferred.await() } ?: SplashDestination.LOGIN
+        }
+
+        when (targetDestination) {
+            SplashDestination.HOME -> onNavigateToHome()
+            SplashDestination.VERIFY_EMAIL -> onNavigateToVerifyEmail()
+            SplashDestination.LOGIN -> onNavigateToLogin()
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse_scale")
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "scale_anim"
-    )
+    val topOrbColor = if (palette.isDark) Color(0x382EE59D) else Color(0x1F0F766E)
+    val bottomOrbColor = if (palette.isDark) Color(0x2914B8A6) else Color(0x1814B8A6)
+    val glassBg = if (palette.isDark) {
+        Color(0xFF14342A).copy(alpha = 0.68f)
+    } else {
+        Color.White.copy(alpha = 0.78f)
+    }
+    val topSpecular = Color.White.copy(alpha = if (palette.isDark) 0.18f else 0.65f)
+    val auraTint = if (palette.isDark) Color(0x6B2EE59D) else Color(0x400F766E)
+
+    val brandWordmark = remember(palette.textPrimary, palette.accent) {
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = palette.textPrimary)) {
+                append("Med")
+            }
+            withStyle(SpanStyle(color = palette.accent)) {
+                append("Mate")
+            }
+        }
+    }
+
+    val emblemShape = remember { RoundedCornerShape(28.dp) }
 
     EmeraldScreenBackground {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
-            contentAlignment = Alignment.Center
+                .graphicsLayer {
+                    val t = elapsedMs.value
+                    val exitFrac = ((t - 4550f) / 450f).coerceIn(0f, 1f)
+                    val easedExit = EaseExit.transform(exitFrac)
+                    val exitScale = 1f + 0.055f * easedExit
+                    scaleX = exitScale
+                    scaleY = exitScale
+                    alpha = 1f - easedExit
+                }
         ) {
+            // Ambient Floating Orbs (matching HTML .splash-ambient)
+            Spacer(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 46.dp, y = (-36).dp)
+                    .size(200.dp)
+                    .graphicsLayer {
+                        val t = elapsedMs.value
+                        val fade = (t / 1500f).coerceIn(0f, 1f)
+                        val drift = (t / SPLASH_TOTAL_MS.toFloat()).coerceIn(0f, 1f)
+                        alpha = fade
+                        translationX = (-12f * drift).dp.toPx()
+                        translationY = (14f * drift).dp.toPx()
+                        val s = 1f + 0.10f * drift
+                        scaleX = s
+                        scaleY = s
+                    }
+                    .drawWithCache {
+                        val c = Offset(size.width / 2f, size.height / 2f)
+                        val brush = Brush.radialGradient(
+                            colors = listOf(topOrbColor, Color.Transparent),
+                            center = c,
+                            radius = size.minDimension * 0.5f
+                        )
+                        onDrawBehind { drawCircle(brush = brush, center = c) }
+                    }
+            )
+
+            Spacer(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .offset(x = (-52).dp, y = (-40).dp)
+                    .size(180.dp)
+                    .graphicsLayer {
+                        val t = elapsedMs.value
+                        val fade = (t / 1600f).coerceIn(0f, 1f)
+                        val drift = (t / SPLASH_TOTAL_MS.toFloat()).coerceIn(0f, 1f)
+                        alpha = fade
+                        translationX = (14f * drift).dp.toPx()
+                        translationY = (-14f * drift).dp.toPx()
+                        val s = 1.06f + 0.08f * drift
+                        scaleX = s
+                        scaleY = s
+                    }
+                    .drawWithCache {
+                        val c = Offset(size.width / 2f, size.height / 2f)
+                        val brush = Brush.radialGradient(
+                            colors = listOf(bottomOrbColor, Color.Transparent),
+                            center = c,
+                            radius = size.minDimension * 0.5f
+                        )
+                        onDrawBehind { drawCircle(brush = brush, center = c) }
+                    }
+            )
+
+            // Center Stage + Brand Typography
             Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 26.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxWidth()
+                verticalArrangement = Arrangement.Center
             ) {
-                // MedMate Animated Logo with Emerald Bioluminescent Glow
+                // Visual Stage: 220dp x 200dp (matching HTML .splash-stage)
                 Box(
-                    modifier = Modifier
-                        .size(114.dp)
-                        .scale(scale)
-                        .bioluminescentGlow(
-                            glowColor = palette.buttonGlow,
-                            cornerRadius = 57.dp,
-                            blurRadius = 22.dp
-                        )
-                        .background(
-                            color = palette.accentSoft,
-                            shape = CircleShape
-                        )
-                        .border(1.dp, palette.cardBorder, CircleShape),
+                    modifier = Modifier.size(width = 220.dp, height = 200.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    // 1. Emerald Radial Aura (164dp)
+                    Spacer(
+                        modifier = Modifier
+                            .size(164.dp)
+                            .graphicsLayer {
+                                val t = elapsedMs.value
+                                val bloomRaw = ((t - 960f) / 1520f).coerceIn(0f, 1f)
+                                val bloom = EaseDecel.transform(bloomRaw)
+                                val breathePhase = ((t - 2480f) / 2120f).coerceIn(0f, 1f)
+                                val breatheOffset = ((1f - kotlin.math.cos(breathePhase * Math.PI.toFloat() * 2f)) * 0.5f) * 0.11f
+                                val s = (0.60f + 0.40f * bloom) + if (t > 2480f) breatheOffset else 0f
+                                scaleX = s
+                                scaleY = s
+                                alpha = (0.90f * bloom).coerceIn(0f, 1f)
+                            }
+                            .drawWithCache {
+                                val c = Offset(size.width / 2f, size.height / 2f)
+                                val brush = Brush.radialGradient(
+                                    colors = listOf(auraTint, Color.Transparent),
+                                    center = c,
+                                    radius = size.minDimension * 0.48f
+                                )
+                                onDrawBehind { drawCircle(brush = brush, center = c) }
+                            }
+                    )
+
+                    // 2. Animated ECG Heartbeat Line (240dp x 76dp, exact HTML path)
+                    val accentColor = palette.accent
+                    val hasGlow = palette.isDark
+                    Spacer(
+                        modifier = Modifier
+                            .size(width = 240.dp, height = 76.dp)
+                            .drawWithCache {
+                                val w = size.width
+                                val h = size.height
+                                fun px(x: Float) = w * (x / 240f)
+                                fun py(y: Float) = h * (y / 76f)
+
+                                // M0 38 H56 L70 38 L82 14 L96 62 L110 22 L120 38 H162 L172 26 L182 50 L192 38 H240
+                                val ecgPath = Path().apply {
+                                    moveTo(0f, py(38f))
+                                    lineTo(px(56f), py(38f))
+                                    lineTo(px(70f), py(38f))
+                                    lineTo(px(82f), py(14f))
+                                    lineTo(px(96f), py(62f))
+                                    lineTo(px(110f), py(22f))
+                                    lineTo(px(120f), py(38f))
+                                    lineTo(px(162f), py(38f))
+                                    lineTo(px(172f), py(26f))
+                                    lineTo(px(182f), py(50f))
+                                    lineTo(px(192f), py(38f))
+                                    lineTo(w, py(38f))
+                                }
+
+                                val pathMeasure = PathMeasure().apply { setPath(ecgPath, false) }
+                                val totalLen = pathMeasure.length.coerceAtLeast(1f)
+                                val segPath = Path()
+                                val strokePx = 2.8.dp.toPx()
+                                val blurPx = if (hasGlow) 6.5.dp.toPx() else 3.dp.toPx()
+
+                                val mainStroke = Stroke(
+                                    width = strokePx,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                                val glowPaint = Paint().asFrameworkPaint().apply {
+                                    isAntiAlias = true
+                                    style = android.graphics.Paint.Style.STROKE
+                                    strokeWidth = strokePx * 1.65f
+                                    strokeCap = android.graphics.Paint.Cap.ROUND
+                                    strokeJoin = android.graphics.Paint.Join.ROUND
+                                    maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+                                }
+
+                                onDrawBehind {
+                                    val t = elapsedMs.value
+                                    val raw = (t / 2250f).coerceIn(0f, 1f)
+                                    val p = EaseEcg.transform(raw)
+
+                                    val startFrac: Float
+                                    val endFrac: Float
+                                    val lineAlpha: Float
+                                    if (p <= 0.68f) {
+                                        startFrac = 0f
+                                        endFrac = (p / 0.68f).coerceIn(0f, 1f)
+                                        lineAlpha = 0.95f
+                                    } else {
+                                        val tailP = ((p - 0.68f) / 0.32f).coerceIn(0f, 1f)
+                                        startFrac = 0.35f * tailP
+                                        endFrac = 1f
+                                        lineAlpha = 0.95f - 0.73f * tailP
+                                    }
+
+                                    val startD = totalLen * startFrac
+                                    val endD = totalLen * endFrac
+                                    segPath.reset()
+                                    if (endD > startD && pathMeasure.getSegment(startD, endD, segPath, true)) {
+                                        glowPaint.color = accentColor.copy(
+                                            alpha = (if (hasGlow) 0.55f else 0.25f) * lineAlpha
+                                        ).toArgb()
+                                        drawIntoCanvas { canvas ->
+                                            canvas.nativeCanvas.drawPath(segPath.asAndroidPath(), glowPaint)
+                                        }
+                                        drawPath(
+                                            path = segPath,
+                                            color = accentColor.copy(alpha = lineAlpha),
+                                            style = mainStroke
+                                        )
+                                    }
+                                }
+                            }
+                    )
+
+                    // 3. Glassmorphic Capsule & Medical Cross Emblem (96dp)
                     Box(
                         modifier = Modifier
-                            .size(82.dp)
+                            .size(96.dp)
+                            .graphicsLayer {
+                                val t = elapsedMs.value
+                                val raw = ((t - 1000f) / 1440f).coerceIn(0f, 1f)
+                                val pop = EaseSpringPop.transform(raw)
+                                val fade = (raw / 0.45f).coerceIn(0f, 1f)
+                                val s = 0.55f + 0.45f * pop
+                                scaleX = s
+                                scaleY = s
+                                translationY = (10f * (1f - pop)).dp.toPx()
+                                alpha = fade
+                            }
+                            .bioluminescentGlow(
+                                glowColor = palette.buttonGlow.copy(alpha = if (palette.isDark) 0.45f else 0.24f),
+                                cornerRadius = 28.dp,
+                                blurRadius = 22.dp
+                            )
+                            .clip(emblemShape)
+                            .background(glassBg, emblemShape)
                             .background(
-                                brush = palette.primaryButtonBrush,
-                                shape = CircleShape
-                            ),
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(topSpecular, Color.Transparent, Color.Transparent)
+                                ),
+                                shape = emblemShape
+                            )
+                            .border(1.dp, palette.cardBorder, emblemShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Medication,
-                            contentDescription = "MedMate Logo",
-                            tint = palette.primaryButtonText,
-                            modifier = Modifier.size(44.dp)
+                        val accent2 = palette.accent2
+                        val crossColor = palette.textPrimary
+                        val capsuleFill = palette.accentSoft
+                        Spacer(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .drawWithCache {
+                                    val w = size.width
+                                    val h = size.height
+                                    fun vx(v: Float) = w * (v / 48f)
+                                    fun vy(v: Float) = h * (v / 48f)
+
+                                    val capBrush = Brush.linearGradient(
+                                        colors = listOf(accentColor, accent2),
+                                        start = Offset(vx(10f), vy(8f)),
+                                        end = Offset(vx(38f), vy(40f))
+                                    )
+                                    val capLeft = vx(14f)
+                                    val capTop = vy(6f)
+                                    val capW = vx(20f)
+                                    val capH = vy(36f)
+                                    val capRadius = CornerRadius(vx(10f), vx(10f))
+                                    val capStroke = Stroke(width = 2.6.dp.toPx())
+                                    val dividerPx = 2.2.dp.toPx()
+                                    val crossPx = 2.4.dp.toPx()
+
+                                    onDrawBehind {
+                                        drawRoundRect(
+                                            color = capsuleFill,
+                                            topLeft = Offset(capLeft, capTop),
+                                            size = Size(capW, capH),
+                                            cornerRadius = capRadius
+                                        )
+                                        drawRoundRect(
+                                            brush = capBrush,
+                                            topLeft = Offset(capLeft, capTop),
+                                            size = Size(capW, capH),
+                                            cornerRadius = capRadius,
+                                            style = capStroke
+                                        )
+                                        drawLine(
+                                            color = accentColor.copy(alpha = 0.65f),
+                                            start = Offset(vx(14.5f), vy(24f)),
+                                            end = Offset(vx(33.5f), vy(24f)),
+                                            strokeWidth = dividerPx
+                                        )
+                                        // Medical Cross (+) inside top capsule half
+                                        drawLine(
+                                            color = crossColor,
+                                            start = Offset(vx(24f), vy(12.5f)),
+                                            end = Offset(vx(24f), vy(18.5f)),
+                                            strokeWidth = crossPx,
+                                            cap = StrokeCap.Round
+                                        )
+                                        drawLine(
+                                            color = crossColor,
+                                            start = Offset(vx(21f), vy(15.5f)),
+                                            end = Offset(vx(27f), vy(15.5f)),
+                                            strokeWidth = crossPx,
+                                            cap = StrokeCap.Round
+                                        )
+                                    }
+                                }
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
+                // 4. MedMate Multi-Tone Wordmark
                 Text(
-                    text = stringResource(R.string.app_name),
+                    text = brandWordmark,
                     style = MaterialTheme.typography.displayLarge.copy(
                         fontFamily = PlusJakartaSansFamily,
+                        fontSize = 31.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.sp
+                        letterSpacing = (-0.6).sp
                     ),
-                    color = palette.accent
+                    modifier = Modifier.graphicsLayer {
+                        val raw = ((elapsedMs.value - 1600f) / 1280f).coerceIn(0f, 1f)
+                        val p = EaseDecel.transform(raw)
+                        alpha = p
+                        translationY = (16f * (1f - p)).dp.toPx()
+                    }
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
+                // Subtitle Tagline (matching HTML .splash-tagline)
                 Text(
-                    text = stringResource(R.string.app_tagline),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textSecondary,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(36.dp))
-
-                // Vector illustration of person taking medicine at a table
-                PersonTakingMedicineIllustration(
-                    accentColor = palette.accent2,
-                    modifier = Modifier.size(width = 240.dp, height = 150.dp)
-                )
-
-                Spacer(modifier = Modifier.height(36.dp))
-
-                // Motivational quote
-                Text(
-                    text = "“${stringResource(R.string.quote_splash)}”",
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontStyle = FontStyle.Italic,
+                    text = "Smart Medicine Companion",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        lineHeight = 24.sp
+                        letterSpacing = 0.25.sp
                     ),
-                    color = palette.textPrimary,
+                    color = palette.textSecondary,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    modifier = Modifier.graphicsLayer {
+                        val raw = ((elapsedMs.value - 2040f) / 1160f).coerceIn(0f, 1f)
+                        val p = EaseDecel.transform(raw)
+                        alpha = p
+                        translationY = (10f * (1f - p)).dp.toPx()
+                    }
+                )
+            }
+
+            // 5. Minimal Bottom Glowing Progress Bar (148dp x 4dp, matching HTML)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 44.dp)
+                    .width(148.dp)
+                    .height(4.dp)
+                    .graphicsLayer {
+                        alpha = ((elapsedMs.value - 1480f) / 720f).coerceIn(0f, 1f)
+                    }
+                    .clip(CircleShape)
+                    .background(palette.ringTrack, CircleShape)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            val raw = ((elapsedMs.value - 1480f) / 3120f).coerceIn(0f, 1f)
+                            val fillFrac = EaseProgress.transform(raw)
+                            scaleX = fillFrac.coerceAtLeast(0.001f)
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                        }
+                        .background(brush = palette.primaryButtonBrush, shape = CircleShape)
                 )
             }
         }
-    }
-}
-
-/**
- * Clean vector illustration of a person at a table with a glass of water and medicine pill.
- */
-@Composable
-fun PersonTakingMedicineIllustration(
-    accentColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier) {
-        val width = size.width
-        val height = size.height
-
-        // Table top
-        val tableY = height * 0.72f
-        drawRoundRect(
-            color = Color(0xFFD7E5E5),
-            topLeft = Offset(width * 0.15f, tableY),
-            size = Size(width * 0.7f, 12.dp.toPx()),
-            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
-        )
-        // Table legs
-        drawRoundRect(
-            color = Color(0xFFB5C9C8),
-            topLeft = Offset(width * 0.22f, tableY + 10.dp.toPx()),
-            size = Size(8.dp.toPx(), height * 0.22f),
-            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-        )
-        drawRoundRect(
-            color = Color(0xFFB5C9C8),
-            topLeft = Offset(width * 0.74f, tableY + 10.dp.toPx()),
-            size = Size(8.dp.toPx(), height * 0.22f),
-            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-        )
-
-        // Person Head (behind table)
-        val personCenterX = width * 0.42f
-        val headCenterY = height * 0.28f
-        drawCircle(
-            color = Color(0xFFFFCC80),
-            radius = 24.dp.toPx(),
-            center = Offset(personCenterX, headCenterY)
-        )
-
-        // Person Hair
-        drawArc(
-            color = Color(0xFF4E342E),
-            startAngle = 180f,
-            sweepAngle = 180f,
-            useCenter = true,
-            topLeft = Offset(personCenterX - 25.dp.toPx(), headCenterY - 26.dp.toPx()),
-            size = Size(50.dp.toPx(), 30.dp.toPx())
-        )
-
-        // Person Body / Torso
-        drawRoundRect(
-            color = accentColor,
-            topLeft = Offset(personCenterX - 28.dp.toPx(), headCenterY + 20.dp.toPx()),
-            size = Size(56.dp.toPx(), tableY - (headCenterY + 16.dp.toPx())),
-            cornerRadius = CornerRadius(16.dp.toPx(), 16.dp.toPx())
-        )
-
-        // Glass of water on the table
-        val glassX = width * 0.62f
-        val glassY = tableY - 32.dp.toPx()
-        drawRoundRect(
-            color = Color(0xFF90CAF9).copy(alpha = 0.5f),
-            topLeft = Offset(glassX, glassY),
-            size = Size(20.dp.toPx(), 30.dp.toPx()),
-            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-        )
-        drawRoundRect(
-            color = Color(0xFF42A5F5).copy(alpha = 0.7f),
-            topLeft = Offset(glassX + 2.dp.toPx(), glassY + 10.dp.toPx()),
-            size = Size(16.dp.toPx(), 18.dp.toPx()),
-            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
-        )
-
-        // Medicine Pill / Capsule on the table
-        val pillX = width * 0.52f
-        val pillY = tableY - 10.dp.toPx()
-        drawRoundRect(
-            color = Color(0xFFE53935),
-            topLeft = Offset(pillX, pillY),
-            size = Size(10.dp.toPx(), 8.dp.toPx()),
-            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-        )
-        drawRoundRect(
-            color = Color(0xFFFFFFFF),
-            topLeft = Offset(pillX + 8.dp.toPx(), pillY),
-            size = Size(10.dp.toPx(), 8.dp.toPx()),
-            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-        )
     }
 }

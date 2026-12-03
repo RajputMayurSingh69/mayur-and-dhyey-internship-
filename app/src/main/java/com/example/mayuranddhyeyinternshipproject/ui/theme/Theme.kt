@@ -56,8 +56,7 @@ data class EmeraldColorPalette(
     val eyeComfortTint: Color,
     val cardRadius: Dp
 ) {
-    val primaryButtonBrush: Brush
-        get() = Brush.linearGradient(colors = listOf(primaryButtonStart, primaryButtonEnd))
+    val primaryButtonBrush: Brush = Brush.linearGradient(colors = listOf(primaryButtonStart, primaryButtonEnd))
 }
 
 val LightEmeraldPalette = EmeraldColorPalette(
@@ -206,7 +205,7 @@ fun MedMateTheme(
 
     val view = LocalView.current
     if (!view.isInEditMode) {
-        SideEffect {
+        androidx.compose.runtime.LaunchedEffect(darkTheme, colorScheme.background) {
             val window = (view.context as? Activity)?.window
             if (window != null) {
                 @Suppress("DEPRECATION")

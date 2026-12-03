@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -104,28 +105,29 @@ fun Modifier.bioluminescentGlow(
     offsetY: Dp = 0.dp
 ): Modifier {
     if (glowColor == Color.Transparent || blurRadius <= 0.dp) return this
-    return drawBehind {
+    return drawWithCache {
         val blurPx = blurRadius.toPx()
         val radiusPx = cornerRadius.toPx()
         val offsetYPx = offsetY.toPx()
-        drawIntoCanvas { canvas ->
-            val paint = Paint()
-            val frameworkPaint = paint.asFrameworkPaint().apply {
-                isAntiAlias = true
-                color = glowColor.toArgb()
-                if (blurPx > 0f) {
-                    maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
-                }
+        val frameworkPaint = Paint().asFrameworkPaint().apply {
+            isAntiAlias = true
+            color = glowColor.toArgb()
+            if (blurPx > 0f) {
+                maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
             }
-            canvas.nativeCanvas.drawRoundRect(
-                0f,
-                offsetYPx,
-                size.width,
-                size.height + offsetYPx,
-                radiusPx,
-                radiusPx,
-                frameworkPaint
-            )
+        }
+        onDrawBehind {
+            drawIntoCanvas { canvas ->
+                canvas.nativeCanvas.drawRoundRect(
+                    0f,
+                    offsetYPx,
+                    size.width,
+                    size.height + offsetYPx,
+                    radiusPx,
+                    radiusPx,
+                    frameworkPaint
+                )
+            }
         }
     }
 }
@@ -139,38 +141,40 @@ fun EmeraldScreenBackground(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = MedMateColors.current
+    val topRightGlow = palette.backgroundGlowTopRight
+    val bottomLeftGlow = palette.backgroundGlowBottomLeft
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(palette.background)
-            .drawBehind {
+            .drawWithCache {
                 val maxDim = maxOf(size.width, size.height).coerceAtLeast(1f)
                 val glowRadius = maxDim * 0.45f
-
-                if (palette.backgroundGlowTopRight != Color.Transparent) {
-                    val topRightCenter = Offset(size.width * 0.85f, size.height * 0.08f)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(palette.backgroundGlowTopRight, Color.Transparent),
-                            center = topRightCenter,
-                            radius = glowRadius
-                        ),
-                        radius = glowRadius,
-                        center = topRightCenter
+                val topRightCenter = Offset(size.width * 0.85f, size.height * 0.08f)
+                val topRightBrush = if (topRightGlow != Color.Transparent) {
+                    Brush.radialGradient(
+                        colors = listOf(topRightGlow, Color.Transparent),
+                        center = topRightCenter,
+                        radius = glowRadius
                     )
-                }
+                } else null
 
-                if (palette.backgroundGlowBottomLeft != Color.Transparent) {
-                    val bottomLeftCenter = Offset(size.width * 0.10f, size.height * 0.85f)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(palette.backgroundGlowBottomLeft, Color.Transparent),
-                            center = bottomLeftCenter,
-                            radius = glowRadius
-                        ),
-                        radius = glowRadius,
-                        center = bottomLeftCenter
+                val bottomLeftCenter = Offset(size.width * 0.10f, size.height * 0.85f)
+                val bottomLeftBrush = if (bottomLeftGlow != Color.Transparent) {
+                    Brush.radialGradient(
+                        colors = listOf(bottomLeftGlow, Color.Transparent),
+                        center = bottomLeftCenter,
+                        radius = glowRadius
                     )
+                } else null
+
+                onDrawBehind {
+                    topRightBrush?.let {
+                        drawCircle(brush = it, radius = glowRadius, center = topRightCenter)
+                    }
+                    bottomLeftBrush?.let {
+                        drawCircle(brush = it, radius = glowRadius, center = bottomLeftCenter)
+                    }
                 }
             },
         content = content
@@ -211,27 +215,19 @@ fun EmeraldCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val palette = MedMateColors.current
-    val shape: Shape = RoundedCornerShape(cornerRadius)
+    val shape: Shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val shadowElevation = if (palette.isDark) 14.dp else 10.dp
+    val hasGlow = showGlow && palette.cardGlow != Color.Transparent
+    val spotShadowColor = if (hasGlow) palette.accent.copy(alpha = 0.28f) else palette.cardShadow
+    val ambientShadowColor = if (hasGlow) palette.accent.copy(alpha = 0.14f) else palette.cardShadow
 
     val surfaceModifier = modifier
-        .then(
-            if (showGlow && palette.cardGlow != Color.Transparent) {
-                Modifier.bioluminescentGlow(
-                    glowColor = palette.cardGlow,
-                    cornerRadius = cornerRadius,
-                    blurRadius = 16.dp
-                )
-            } else {
-                Modifier
-            }
-        )
         .shadow(
             elevation = shadowElevation,
             shape = shape,
             clip = false,
-            ambientColor = palette.cardShadow,
-            spotColor = palette.cardShadow
+            ambientColor = ambientShadowColor,
+            spotColor = spotShadowColor
         )
         .clip(shape)
         .then(
@@ -692,7 +688,8 @@ fun MedMateTopAppBar(
     onSettingsClick: () -> Unit = {},
     showNotificationIcon: Boolean = false,
     onNotificationClick: () -> Unit = {},
-    subtitle: String? = null
+    subtitle: String? = null,
+    leadingContent: (@Composable () -> Unit)? = null
 ) {
     val palette = MedMateColors.current
 
@@ -718,6 +715,8 @@ fun MedMateTopAppBar(
                     modifier = Modifier.size(20.dp)
                 )
             }
+        } else if (leadingContent != null) {
+            leadingContent()
         } else {
             EmeraldIconBox(
                 size = 44.dp,

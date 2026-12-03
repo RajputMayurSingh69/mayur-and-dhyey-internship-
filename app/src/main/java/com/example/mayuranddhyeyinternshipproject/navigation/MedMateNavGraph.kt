@@ -1,8 +1,11 @@
 package com.example.mayuranddhyeyinternshipproject.navigation
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -67,21 +70,19 @@ fun MedMateNavGraph(
             }
             return
         }
-        if (securityPreferences.isOnboardingCompleted(uid)) {
-            navController.navigate(Screen.Home.route) {
-                popUpTo(popRoute) { inclusive = true }
-            }
-            return
-        }
         coroutineScope.launch {
-            val profile = try {
-                userRepository.getUserProfile(uid)
-            } catch (e: Exception) {
-                null
-            }
-            val done = profile?.onboardingCompleted == true
+            val serverResult = userRepository.fetchUserProfileFromServer(uid)
+            val done = serverResult.fold(
+                onSuccess = { profile ->
+                    val dbDone = profile?.onboardingCompleted == true
+                    securityPreferences.setOnboardingCompleted(uid, dbDone)
+                    dbDone
+                },
+                onFailure = {
+                    securityPreferences.isOnboardingCompleted(uid)
+                }
+            )
             if (done) {
-                securityPreferences.setOnboardingCompleted(uid, true)
                 navController.navigate(Screen.Home.route) {
                     popUpTo(popRoute) { inclusive = true }
                 }
@@ -93,13 +94,78 @@ fun MedMateNavGraph(
         }
     }
 
+    val mainTabRoutes = remember {
+        setOf(
+            Screen.Home.route,
+            Screen.History.route,
+            Screen.MedicineList.route,
+            Screen.Wellness.route,
+            Screen.Profile.route
+        )
+    }
+
+    fun navigateToMainTab(route: String) {
+        if (navController.currentDestination?.route == route) return
+        navController.navigate(route) {
+            popUpTo(Screen.Home.route) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = Screen.Splash.route,
-        enterTransition = { fadeIn(animationSpec = tween(300)) },
-        exitTransition = { fadeOut(animationSpec = tween(300)) },
-        popEnterTransition = { fadeIn(animationSpec = tween(300)) },
-        popExitTransition = { fadeOut(animationSpec = tween(300)) }
+        enterTransition = {
+            val fromRoute = initialState.destination.route
+            val toRoute = targetState.destination.route
+            if (fromRoute == Screen.Splash.route || (fromRoute in mainTabRoutes && toRoute in mainTabRoutes)) {
+                fadeIn(animationSpec = tween(180, easing = FastOutSlowInEasing))
+            } else {
+                slideInHorizontally(
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    initialOffsetX = { fullWidth -> fullWidth / 8 }
+                ) + fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing))
+            }
+        },
+        exitTransition = {
+            val fromRoute = initialState.destination.route
+            val toRoute = targetState.destination.route
+            if (fromRoute == Screen.Splash.route || (fromRoute in mainTabRoutes && toRoute in mainTabRoutes)) {
+                fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing))
+            } else {
+                slideOutHorizontally(
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    targetOffsetX = { fullWidth -> -fullWidth / 12 }
+                ) + fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing))
+            }
+        },
+        popEnterTransition = {
+            val fromRoute = initialState.destination.route
+            val toRoute = targetState.destination.route
+            if (fromRoute in mainTabRoutes && toRoute in mainTabRoutes) {
+                fadeIn(animationSpec = tween(180, easing = FastOutSlowInEasing))
+            } else {
+                slideInHorizontally(
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    initialOffsetX = { fullWidth -> -fullWidth / 12 }
+                ) + fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing))
+            }
+        },
+        popExitTransition = {
+            val fromRoute = initialState.destination.route
+            val toRoute = targetState.destination.route
+            if (fromRoute in mainTabRoutes && toRoute in mainTabRoutes) {
+                fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing))
+            } else {
+                slideOutHorizontally(
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    targetOffsetX = { fullWidth -> fullWidth / 8 }
+                ) + fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing))
+            }
+        }
     ) {
         // Splash Screen
         composable(Screen.Splash.route) {
@@ -212,10 +278,10 @@ fun MedMateNavGraph(
             HomeScreen(
                 homeViewModel = homeViewModel,
                 onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
-                onNavigateToHistory = { navController.navigate(Screen.History.route) },
-                onNavigateToMedicineList = { navController.navigate(Screen.MedicineList.route) },
-                onNavigateToWellness = { navController.navigate(Screen.Wellness.route) },
-                onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
+                onNavigateToHistory = { navigateToMainTab(Screen.History.route) },
+                onNavigateToMedicineList = { navigateToMainTab(Screen.MedicineList.route) },
+                onNavigateToWellness = { navigateToMainTab(Screen.Wellness.route) },
+                onNavigateToProfile = { navigateToMainTab(Screen.Profile.route) },
                 onNavigateToNotifications = { navController.navigate(Screen.Notification.route) },
                 onAddMedicine = {
                     navController.navigate(Screen.MedicineDetails.createRoute("new"))
@@ -230,10 +296,10 @@ fun MedMateNavGraph(
             MedicineHistoryScreen(
                 historyViewModel = historyViewModel,
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToHome = { navController.navigate(Screen.Home.route) },
-                onNavigateToMedicines = { navController.navigate(Screen.MedicineList.route) },
-                onNavigateToWellness = { navController.navigate(Screen.Wellness.route) },
-                onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
+                onNavigateToHome = { navigateToMainTab(Screen.Home.route) },
+                onNavigateToMedicines = { navigateToMainTab(Screen.MedicineList.route) },
+                onNavigateToWellness = { navigateToMainTab(Screen.Wellness.route) },
+                onNavigateToProfile = { navigateToMainTab(Screen.Profile.route) },
                 onNavigateToNotifications = { navController.navigate(Screen.Notification.route) }
             )
         }
@@ -250,10 +316,10 @@ fun MedMateNavGraph(
                 onEditMedicine = { medId ->
                     navController.navigate(Screen.MedicineDetails.createRoute(medId))
                 },
-                onNavigateToHome = { navController.navigate(Screen.Home.route) },
-                onNavigateToHistory = { navController.navigate(Screen.History.route) },
-                onNavigateToWellness = { navController.navigate(Screen.Wellness.route) },
-                onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
+                onNavigateToHome = { navigateToMainTab(Screen.Home.route) },
+                onNavigateToHistory = { navigateToMainTab(Screen.History.route) },
+                onNavigateToWellness = { navigateToMainTab(Screen.Wellness.route) },
+                onNavigateToProfile = { navigateToMainTab(Screen.Profile.route) },
                 onNavigateToNotifications = { navController.navigate(Screen.Notification.route) }
             )
         }
@@ -280,10 +346,10 @@ fun MedMateNavGraph(
                 onRetakeQuestionnaire = {
                     navController.navigate(Screen.OnboardingQuiz.createRoute(retake = true))
                 },
-                onNavigateToHome = { navController.navigate(Screen.Home.route) },
-                onNavigateToHistory = { navController.navigate(Screen.History.route) },
-                onNavigateToMedicines = { navController.navigate(Screen.MedicineList.route) },
-                onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
+                onNavigateToHome = { navigateToMainTab(Screen.Home.route) },
+                onNavigateToHistory = { navigateToMainTab(Screen.History.route) },
+                onNavigateToMedicines = { navigateToMainTab(Screen.MedicineList.route) },
+                onNavigateToProfile = { navigateToMainTab(Screen.Profile.route) },
                 onNavigateToNotifications = { navController.navigate(Screen.Notification.route) }
             )
         }
@@ -298,10 +364,10 @@ fun MedMateNavGraph(
                 onRetakeQuestionnaire = {
                     navController.navigate(Screen.OnboardingQuiz.createRoute(retake = true))
                 },
-                onNavigateToHome = { navController.navigate(Screen.Home.route) },
-                onNavigateToHistory = { navController.navigate(Screen.History.route) },
-                onNavigateToMedicines = { navController.navigate(Screen.MedicineList.route) },
-                onNavigateToWellness = { navController.navigate(Screen.Wellness.route) }
+                onNavigateToHome = { navigateToMainTab(Screen.Home.route) },
+                onNavigateToHistory = { navigateToMainTab(Screen.History.route) },
+                onNavigateToMedicines = { navigateToMainTab(Screen.MedicineList.route) },
+                onNavigateToWellness = { navigateToMainTab(Screen.Wellness.route) }
             )
         }
 

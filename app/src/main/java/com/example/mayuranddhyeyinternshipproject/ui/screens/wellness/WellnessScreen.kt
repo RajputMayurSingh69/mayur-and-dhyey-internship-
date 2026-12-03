@@ -63,8 +63,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -350,18 +350,17 @@ fun WellnessScreen(
                             "Guided 60-second calm breathing for stress & BP relief"
                         }
                     ) {
-                        val infiniteTransition = rememberInfiniteTransition(label = "breath")
-                        val breathScale by infiniteTransition.animateFloat(
-                            initialValue = 0.86f,
-                            targetValue = 1.14f,
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(4000, easing = FastOutSlowInEasing),
-                                repeatMode = RepeatMode.Reverse
-                            ),
-                            label = "breath_scale"
-                        )
-
                         AnimatedVisibility(visible = isMeditating) {
+                            val infiniteTransition = rememberInfiniteTransition(label = "breath")
+                            val breathScaleState = infiniteTransition.animateFloat(
+                                initialValue = 0.86f,
+                                targetValue = 1.14f,
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(4000, easing = FastOutSlowInEasing),
+                                    repeatMode = RepeatMode.Reverse
+                                ),
+                                label = "breath_scale"
+                            )
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -371,7 +370,11 @@ fun WellnessScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(96.dp)
-                                        .scale(breathScale)
+                                        .graphicsLayer {
+                                            val s = breathScaleState.value
+                                            scaleX = s
+                                            scaleY = s
+                                        }
                                         .bioluminescentGlow(
                                             glowColor = palette.buttonGlow.copy(alpha = 0.45f),
                                             cornerRadius = 48.dp,
@@ -809,7 +812,12 @@ fun WellnessScreen(
                         }
                     }
                 } else {
-                    items(uiState.logs) { log ->
+                    items(
+                        items = uiState.logs,
+                        key = { log ->
+                            log.id.ifBlank { "${log.category}_${log.timestamp}_${log.value}" }
+                        }
+                    ) { log ->
                         WellnessLogRow(log)
                     }
                 }

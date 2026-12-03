@@ -32,7 +32,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,24 +82,27 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -123,6 +129,7 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmptyStateView
 import com.example.mayuranddhyeyinternshipproject.ui.components.ExitConfirmationDialog
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.components.TopNotificationBannerState
+import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
@@ -267,6 +274,10 @@ fun HomeScreen(
     }
 
     val palette = MedMateColors.current
+    val weekDays = remember { buildCurrentWeekDays() }
+    val todayDayKey = remember(weekDays) { weekDays.firstOrNull { it.isToday }?.key ?: weekDays.first().key }
+    var selectedDayKey by rememberSaveable { mutableStateOf(todayDayKey) }
+    val selectedDay = weekDays.firstOrNull { it.key == selectedDayKey } ?: weekDays.first()
 
     EmeraldScreenBackground {
         Scaffold(
@@ -278,7 +289,20 @@ fun HomeScreen(
                     showSettings = true,
                     onSettingsClick = onNavigateToSettings,
                     showNotificationIcon = true,
-                    onNotificationClick = onNavigateToNotifications
+                    onNotificationClick = onNavigateToNotifications,
+                    leadingContent = {
+                        Box(
+                            modifier = Modifier.size(44.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.medmate_header_logo),
+                                contentDescription = "MedMate Logo",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
                 )
             },
             floatingActionButton = {
@@ -381,6 +405,17 @@ fun HomeScreen(
                     }
                 }
 
+                // 0B. 7-Day Horizontal Date Selector
+                item {
+                    WeekDaySelectorRow(
+                        days = weekDays,
+                        selectedDayKey = selectedDayKey,
+                        onSelectDay = { day ->
+                            selectedDayKey = day.key
+                        }
+                    )
+                }
+
                 // 1. Today's Summary Progress Hero Card
                 item {
                     TodaySummaryCard(
@@ -481,7 +516,11 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Today's Schedule",
+                            text = if (selectedDay.isToday) {
+                                "Today's Schedule"
+                            } else {
+                                "${selectedDay.shortLabel}, ${selectedDay.monthShort} ${selectedDay.dayNumber} Schedule"
+                            },
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontFamily = PlusJakartaSansFamily,
                                 fontWeight = FontWeight.Bold
@@ -517,7 +556,7 @@ fun HomeScreen(
                     TimeSlot.entries.forEach { slot ->
                         val medsInSlot = uiState.slotMedicines[slot] ?: emptyList()
                         if (medsInSlot.isNotEmpty()) {
-                            item {
+                            item(key = "slot_${slot.name}") {
                                 val defaultSlotTime = uiState.userProfile?.defaultTimes?.get(slot.name)
                                 SlotCard(
                                     slot = slot,
@@ -560,7 +599,12 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    items(uiState.todayRecords) { record ->
+                    items(
+                        items = uiState.todayRecords,
+                        key = { record ->
+                            record.id.ifBlank { "${record.medicineId}_${record.slot}_${record.timestamp}" }
+                        }
+                    ) { record ->
                         RecentActivityItem(record = record)
                     }
                 }
@@ -580,7 +624,7 @@ fun TodaySummaryCard(
 ) {
     val palette = MedMateColors.current
     val targetProgress = if (totalDoses > 0) (takenDoses.toFloat() / totalDoses.toFloat()).coerceIn(0f, 1f) else 0f
-    val animatedProgress by animateFloatAsState(
+    val animatedProgressState = animateFloatAsState(
         targetValue = targetProgress,
         animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
         label = "heroRingProgress"
@@ -635,58 +679,71 @@ fun TodaySummaryCard(
                 )
             }
 
-            // 76dp Circular Progress Ring with Dark-Mode Green Glow
+            // 76dp Circular Progress Ring with Dark-Mode Green Glow (cached paint & draw-phase state read)
             Box(
                 modifier = Modifier.size(76.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokePx = 7.dp.toPx()
-                    drawArc(
-                        color = palette.ringTrack,
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                    )
-
-                    val sweep = 360f * animatedProgress
-                    if (sweep > 0f) {
-                        if (palette.ringGlowRadius > 0.dp) {
-                            val glowPx = palette.ringGlowRadius.toPx()
-                            drawIntoCanvas { canvas ->
-                                val glowPaint = Paint().apply {
+                val trackColor = palette.ringTrack
+                val barColor = palette.ringBar
+                val ringGlowRadius = palette.ringGlowRadius
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawWithCache {
+                            val strokePx = 7.dp.toPx()
+                            val ringStroke = Stroke(width = strokePx, cap = StrokeCap.Round)
+                            val glowPx = ringGlowRadius.toPx()
+                            val glowFrameworkPaint = if (glowPx > 0f) {
+                                Paint().asFrameworkPaint().apply {
                                     isAntiAlias = true
-                                }
-                                glowPaint.asFrameworkPaint().apply {
                                     style = android.graphics.Paint.Style.STROKE
                                     strokeWidth = strokePx
                                     strokeCap = android.graphics.Paint.Cap.ROUND
-                                    color = palette.ringBar.toArgb()
+                                    color = barColor.toArgb()
                                     maskFilter = BlurMaskFilter(glowPx, BlurMaskFilter.Blur.NORMAL)
                                 }
-                                canvas.nativeCanvas.drawArc(
-                                    0f,
-                                    0f,
-                                    size.width,
-                                    size.height,
-                                    -90f,
-                                    sweep,
-                                    false,
-                                    glowPaint.asFrameworkPaint()
+                            } else {
+                                null
+                            }
+
+                            onDrawBehind {
+                                drawArc(
+                                    color = trackColor,
+                                    startAngle = 0f,
+                                    sweepAngle = 360f,
+                                    useCenter = false,
+                                    style = ringStroke
                                 )
+
+                                val sweep = 360f * animatedProgressState.value
+                                if (sweep > 0f) {
+                                    if (glowFrameworkPaint != null) {
+                                        drawIntoCanvas { canvas ->
+                                            canvas.nativeCanvas.drawArc(
+                                                0f,
+                                                0f,
+                                                size.width,
+                                                size.height,
+                                                -90f,
+                                                sweep,
+                                                false,
+                                                glowFrameworkPaint
+                                            )
+                                        }
+                                    }
+
+                                    drawArc(
+                                        color = barColor,
+                                        startAngle = -90f,
+                                        sweepAngle = sweep,
+                                        useCenter = false,
+                                        style = ringStroke
+                                    )
+                                }
                             }
                         }
-
-                        drawArc(
-                            color = palette.ringBar,
-                            startAngle = -90f,
-                            sweepAngle = sweep,
-                            useCenter = false,
-                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                        )
-                    }
-                }
+                )
 
                 Text(
                     text = "$percent%",
@@ -758,8 +815,127 @@ fun TodaySummaryCard(
     }
 }
 
+private data class WeekDayItem(
+    val key: String,
+    val shortLabel: String,
+    val monthShort: String,
+    val dayNumber: Int,
+    val isToday: Boolean
+)
+
+private fun buildCurrentWeekDays(): List<WeekDayItem> {
+    val todayCal = java.util.Calendar.getInstance()
+    val todayKey = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(todayCal.time)
+
+    val cal = java.util.Calendar.getInstance().apply {
+        firstDayOfWeek = java.util.Calendar.MONDAY
+        set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.MONDAY)
+    }
+    val keyFmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+    val dayFmt = java.text.SimpleDateFormat("EEE", java.util.Locale.US)
+    val monthFmt = java.text.SimpleDateFormat("MMM", java.util.Locale.US)
+
+    return List(7) {
+        val key = keyFmt.format(cal.time)
+        val item = WeekDayItem(
+            key = key,
+            shortLabel = dayFmt.format(cal.time),
+            monthShort = monthFmt.format(cal.time),
+            dayNumber = cal.get(java.util.Calendar.DAY_OF_MONTH),
+            isToday = key == todayKey
+        )
+        cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
+        item
+    }
+}
+
 /**
- * Continuously flowing live ECG pulse wave matching a real cardiac rhythm monitor.
+ * 7-Day Horizontal Date Selector matching the interactive Emerald Bioluminescent preview.
+ */
+@Composable
+private fun WeekDaySelectorRow(
+    days: List<WeekDayItem>,
+    selectedDayKey: String,
+    onSelectDay: (WeekDayItem) -> Unit
+) {
+    val palette = MedMateColors.current
+    val dayShape = remember { RoundedCornerShape(16.dp) }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        days.forEach { day ->
+            val isSelected = day.key == selectedDayKey
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (isSelected) {
+                            Modifier.bioluminescentGlow(
+                                glowColor = palette.buttonGlow,
+                                cornerRadius = 16.dp,
+                                blurRadius = 12.dp,
+                                offsetY = 2.dp
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .clip(dayShape)
+                    .background(if (isSelected) palette.accent else palette.card, dayShape)
+                    .then(
+                        if (!isSelected) {
+                            Modifier.border(1.dp, palette.cardBorder, dayShape)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .clickable { onSelectDay(day) }
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = day.shortLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = if (isSelected) palette.primaryButtonText.copy(alpha = 0.85f) else palette.textSecondary,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${day.dayNumber}",
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = if (isSelected) palette.primaryButtonText else palette.textSecondary,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                val dotColor = when {
+                    isSelected -> palette.primaryButtonText
+                    day.isToday -> palette.accent
+                    else -> Color.Transparent
+                }
+                Box(
+                    modifier = Modifier
+                        .size(4.dp)
+                        .background(dotColor, CircleShape)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Animated Bioluminescent Wellness Rhythm ECG wave matching the pulseFlow animation
+ * (draw-in 0%->50% and wipe-out 50%->100% over 4.2s on top of a dim static ECG track).
  */
 @Composable
 private fun WellnessRhythmEcgWave(
@@ -768,88 +944,102 @@ private fun WellnessRhythmEcgWave(
     hasGlow: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "ecgFlow")
-    val scrollPhase by infiniteTransition.animateFloat(
+    val infiniteTransition = rememberInfiniteTransition(label = "pulseFlow")
+    val flowProgressState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            animation = tween(durationMillis = 4200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "ecgScrollPhase"
-    )
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.80f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "ecgPulseAlpha"
+        label = "pulseFlowProgress"
     )
 
     Spacer(
         modifier = modifier.drawWithCache {
             val w = size.width
             val h = size.height
-            val baseY = h * 0.54f
-            val periodWidth = (w * 0.52f).coerceAtLeast(1f)
+            val baseY = h * 0.50f
 
+            // Exact viewBox 0..300 x 0..34 proportions from the live HTML ECG SVG
             val ecgPath = Path().apply {
                 moveTo(0f, baseY)
-                var startX = 0f
-                val limitX = w + periodWidth * 1.2f
-                while (startX < limitX) {
-                    lineTo(startX + periodWidth * 0.34f, baseY)
-                    lineTo(startX + periodWidth * 0.39f, h * 0.42f)
-                    lineTo(startX + periodWidth * 0.44f, h * 0.68f)
-                    lineTo(startX + periodWidth * 0.51f, h * 0.14f)
-                    lineTo(startX + periodWidth * 0.58f, h * 0.88f)
-                    lineTo(startX + periodWidth * 0.64f, h * 0.46f)
-                    lineTo(startX + periodWidth * 0.69f, baseY)
-                    lineTo(startX + periodWidth, baseY)
-                    startX += periodWidth
-                }
+                lineTo(w * (78f / 300f), baseY)
+                lineTo(w * (92f / 300f), baseY)
+                lineTo(w * (102f / 300f), h * (6f / 34f))
+                lineTo(w * (114f / 300f), h * (28f / 34f))
+                lineTo(w * (124f / 300f), h * (10f / 34f))
+                lineTo(w * (132f / 300f), baseY)
+                lineTo(w * (198f / 300f), baseY)
+                lineTo(w * (208f / 300f), baseY)
+                lineTo(w * (216f / 300f), h * (9f / 34f))
+                lineTo(w * (226f / 300f), h * (25f / 34f))
+                lineTo(w * (234f / 300f), h * (13f / 34f))
+                lineTo(w * (241f / 300f), baseY)
+                lineTo(w, baseY)
             }
 
-            val strokePx = 2.dp.toPx()
-            val trackPx = 1.5.dp.toPx()
+            val pathMeasure = PathMeasure().apply { setPath(ecgPath, false) }
+            val totalLength = pathMeasure.length.coerceAtLeast(1f)
+            val segmentPath = Path()
+
+            val trackPx = 2.dp.toPx()
+            val strokePx = 2.3.dp.toPx()
             val glowPx = if (hasGlow) 5.dp.toPx() else 2.dp.toPx()
+            val trackStroke = Stroke(
+                width = trackPx,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+            val waveStroke = Stroke(
+                width = strokePx,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+            val glowFrameworkPaint = Paint().asFrameworkPaint().apply {
+                isAntiAlias = true
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = strokePx * 1.45f
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeJoin = android.graphics.Paint.Join.ROUND
+                maskFilter = BlurMaskFilter(glowPx, BlurMaskFilter.Blur.NORMAL)
+            }
+            val glowBaseAlpha = if (hasGlow) 0.55f else 0.25f
 
             onDrawBehind {
-                clipRect(left = 0f, top = 0f, right = w, bottom = h) {
-                    drawLine(
-                        color = trackColor,
-                        start = androidx.compose.ui.geometry.Offset(0f, baseY),
-                        end = androidx.compose.ui.geometry.Offset(w, baseY),
-                        strokeWidth = trackPx,
-                        cap = StrokeCap.Round
-                    )
+                // Static dim ECG baseline + pulse track behind
+                drawPath(
+                    path = ecgPath,
+                    color = trackColor,
+                    style = trackStroke
+                )
 
-                    translate(left = -scrollPhase * periodWidth) {
-                        drawIntoCanvas { canvas ->
-                            val glowPaint = Paint().apply { isAntiAlias = true }
-                            glowPaint.asFrameworkPaint().apply {
-                                style = android.graphics.Paint.Style.STROKE
-                                strokeWidth = strokePx * 1.45f
-                                strokeCap = android.graphics.Paint.Cap.ROUND
-                                strokeJoin = android.graphics.Paint.Join.ROUND
-                                color = waveColor.copy(alpha = (if (hasGlow) 0.58f else 0.25f) * pulseAlpha).toArgb()
-                                maskFilter = BlurMaskFilter(glowPx, BlurMaskFilter.Blur.NORMAL)
-                            }
-                            canvas.nativeCanvas.drawPath(ecgPath.asAndroidPath(), glowPaint.asFrameworkPaint())
-                        }
+                val p = flowProgressState.value
+                val eased = if (p <= 0.5f) {
+                    FastOutSlowInEasing.transform(p * 2f)
+                } else {
+                    FastOutSlowInEasing.transform((p - 0.5f) * 2f)
+                }
+                val startDist = if (p <= 0.5f) 0f else totalLength * eased
+                val stopDist = if (p <= 0.5f) totalLength * eased else totalLength
+                val alpha = if (p <= 0.5f) {
+                    0.35f + 0.65f * eased
+                } else {
+                    1.0f - 0.65f * eased
+                }
 
-                        drawPath(
-                            path = ecgPath,
-                            color = waveColor.copy(alpha = pulseAlpha),
-                            style = Stroke(
-                                width = strokePx,
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Round
-                            )
-                        )
+                segmentPath.reset()
+                if (stopDist > startDist && pathMeasure.getSegment(startDist, stopDist, segmentPath, true)) {
+                    glowFrameworkPaint.color = waveColor.copy(alpha = glowBaseAlpha * alpha).toArgb()
+                    drawIntoCanvas { canvas ->
+                        canvas.nativeCanvas.drawPath(segmentPath.asAndroidPath(), glowFrameworkPaint)
                     }
+
+                    drawPath(
+                        path = segmentPath,
+                        color = waveColor.copy(alpha = alpha),
+                        style = waveStroke
+                    )
                 }
             }
         }
