@@ -1,14 +1,21 @@
 package com.example.mayuranddhyeyinternshipproject
 
 import android.app.Application
+import android.content.Context
 import android.content.pm.ApplicationInfo
+import com.example.mayuranddhyeyinternshipproject.data.local.MedMateDatabase
 import com.example.mayuranddhyeyinternshipproject.reminder.NotificationHelper
+import com.example.mayuranddhyeyinternshipproject.widget.WidgetSyncScheduler
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.AppCheckProviderFactory
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Application class for MedMate.
@@ -16,8 +23,17 @@ import com.google.firebase.firestore.FirebaseFirestoreSettings
  */
 class MedMateApp : Application() {
 
+    companion object {
+        @Volatile
+        var appContext: Context? = null
+            private set
+    }
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onCreate() {
         super.onCreate()
+        appContext = applicationContext
 
         // 1. Initialize Firebase & App Check (Phase 3)
         try {
@@ -39,6 +55,15 @@ class MedMateApp : Application() {
                 .build()
             firestore.firestoreSettings = settings
         } catch (ignored: Exception) {}
+
+        // 4. Resume any pending offline widget syncs
+        appScope.launch {
+            try {
+                if (MedMateDatabase.getInstance(applicationContext).widgetDao().getAllPendingSyncs().isNotEmpty()) {
+                    WidgetSyncScheduler.enqueueSync(applicationContext)
+                }
+            } catch (ignored: Exception) {}
+        }
     }
 
     /**

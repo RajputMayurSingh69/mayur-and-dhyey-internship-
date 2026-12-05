@@ -25,19 +25,33 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -50,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -226,16 +241,45 @@ fun MedicineHistoryScreen(
 ) {
     val uiState by historyViewModel.uiState.collectAsState()
     val palette = MedMateColors.current
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
 
     val insights = remember(uiState.allRecords) { computeHistoryInsights(uiState.allRecords) }
     var selectedChartBarKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var showConsentDialog by rememberSaveable { mutableStateOf(false) }
+    var showRangeDialog by rememberSaveable { mutableStateOf(false) }
+    var selectedRangeDays by rememberSaveable { mutableStateOf(7) }
 
     LaunchedEffect(Unit) {
         historyViewModel.loadHistory()
     }
 
+    LaunchedEffect(historyViewModel) {
+        historyViewModel.eventFlow.collect { event ->
+            when (event) {
+                is HistoryUiEvent.ReportSaved -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = "Report save ho gayi",
+                        actionLabel = "Open",
+                        duration = SnackbarDuration.Long
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        val opened = DoctorPdfReportGenerator.openPdfUri(context, event.report.openUri)
+                        if (!opened) {
+                            snackbarHostState.showSnackbar("PDF open karne ke liye koi app nahi mila.")
+                        }
+                    }
+                }
+                is HistoryUiEvent.ReportError -> {
+                    snackbarHostState.showSnackbar(event.message)
+                }
+            }
+        }
+    }
+
     EmeraldScreenBackground {
         Scaffold(
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 MedMateTopAppBar(
                     title = "Medicine History",
@@ -530,6 +574,100 @@ fun MedicineHistoryScreen(
                     }
                 }
 
+                // Doctor-ready PDF Adherence Report export & share
+                item {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = { showConsentDialog = true },
+                            enabled = !uiState.isGeneratingReport,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.accent,
+                                contentColor = palette.primaryButtonText,
+                                disabledContainerColor = palette.accent.copy(alpha = 0.5f),
+                                disabledContentColor = palette.primaryButtonText
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                        ) {
+                            if (uiState.isGeneratingReport) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = palette.primaryButtonText
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "Generating PDF...",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.PictureAsPdf,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Doctor report (PDF)",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
+                        }
+
+                        val savedReport = uiState.lastGeneratedReport
+                        if (savedReport != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        DoctorPdfReportGenerator.openPdfUri(context, savedReport.openUri)
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, palette.cardBorder),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = palette.textPrimary
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = "Open PDF",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        DoctorPdfReportGenerator.sharePdfUri(context, savedReport.shareUri)
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.65f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = palette.accent
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Share,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Share",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // 4. Filters section
                 item {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -649,6 +787,105 @@ fun MedicineHistoryScreen(
                     }
                 }
             }
+        }
+
+        if (showConsentDialog) {
+            AlertDialog(
+                onDismissRequest = { showConsentDialog = false },
+                containerColor = palette.elevatedCard,
+                titleContentColor = palette.textPrimary,
+                textContentColor = palette.textSecondary,
+                title = {
+                    Text(
+                        text = "Doctor Report (PDF)",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Ye report health information hai. Sirf doctor ya bharosemand logon ke saath share karein.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showConsentDialog = false
+                            selectedRangeDays = 7
+                            showRangeDialog = true
+                        }
+                    ) {
+                        Text("Continue", color = palette.accent, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showConsentDialog = false }) {
+                        Text("Cancel", color = palette.textSecondary)
+                    }
+                }
+            )
+        }
+
+        if (showRangeDialog) {
+            AlertDialog(
+                onDismissRequest = { showRangeDialog = false },
+                containerColor = palette.elevatedCard,
+                titleContentColor = palette.textPrimary,
+                textContentColor = palette.textPrimary,
+                title = {
+                    Text(
+                        text = "Select Report Range",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            7 to "Last 7 days",
+                            30 to "Last 30 days"
+                        ).forEach { (days, label) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { selectedRangeDays = days }
+                                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = selectedRangeDays == days,
+                                    onClick = { selectedRangeDays = days },
+                                    colors = RadioButtonDefaults.colors(
+                                        selectedColor = palette.accent,
+                                        unselectedColor = palette.textMuted
+                                    )
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = palette.textPrimary
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showRangeDialog = false
+                            historyViewModel.generateDoctorReportPdf(context, selectedRangeDays)
+                        }
+                    ) {
+                        Text("Generate PDF", color = palette.accent, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showRangeDialog = false }) {
+                        Text("Cancel", color = palette.textSecondary)
+                    }
+                }
+            )
         }
     }
 }

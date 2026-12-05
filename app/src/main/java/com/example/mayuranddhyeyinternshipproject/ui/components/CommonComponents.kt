@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -688,6 +689,8 @@ fun MedMateTopAppBar(
     onSettingsClick: () -> Unit = {},
     showNotificationIcon: Boolean = false,
     onNotificationClick: () -> Unit = {},
+    showShareIcon: Boolean = false,
+    onShareClick: () -> Unit = {},
     subtitle: String? = null,
     leadingContent: (@Composable () -> Unit)? = null
 ) {
@@ -753,7 +756,28 @@ fun MedMateTopAppBar(
             }
         }
 
-        if (showNotificationIcon || showSettings) {
+        if (showShareIcon || showNotificationIcon || showSettings) {
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+
+        if (showShareIcon) {
+            EmeraldIconBox(
+                size = 42.dp,
+                cornerRadius = 14.dp,
+                containerColor = palette.card,
+                borderColor = palette.cardBorder,
+                onClick = onShareClick
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Share,
+                    contentDescription = "Share summary",
+                    tint = palette.textPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        if (showShareIcon && (showNotificationIcon || showSettings)) {
             Spacer(modifier = Modifier.width(8.dp))
         }
 

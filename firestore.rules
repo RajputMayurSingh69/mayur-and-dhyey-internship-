@@ -109,8 +109,8 @@ service cloud.firestore {
       let allowedFields = [
         'id', 'name', 'dosage', 'form', 'notes', 'reminderTimes',
         'pharmacy', 'prescriber', 'pharmacyName', 'pharmacyContact',
-        'doctorName', 'doctorContact', 'createdAt', 'updatedAt',
-        'userId', 'uid'
+        'doctorName', 'doctorContact', 'stockCount', 'refillAt',
+        'createdAt', 'updatedAt', 'userId', 'uid'
       ];
 
       return data.keys().hasAll(requiredFields) &&
@@ -152,6 +152,9 @@ service cloud.firestore {
              (!('pharmacyContact' in data) || (data.pharmacyContact is string && data.pharmacyContact.size() <= 50)) &&
              (!('doctorName' in data) || (data.doctorName is string && data.doctorName.size() <= 100)) &&
              (!('doctorContact' in data) || (data.doctorContact is string && data.doctorContact.size() <= 50)) &&
+             // optional inventory tracking fields
+             (!('stockCount' in data) || (data.stockCount is int && data.stockCount >= 0 && data.stockCount <= 10000)) &&
+             (!('refillAt' in data) || (data.refillAt is int && data.refillAt >= 0 && data.refillAt <= 10000)) &&
              // ownership scoping
              (!('userId' in data) || data.userId == userId) &&
              (!('uid' in data) || data.uid == userId);

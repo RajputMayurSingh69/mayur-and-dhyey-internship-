@@ -19,6 +19,9 @@ import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.functions.FirebaseFunctions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -438,9 +441,38 @@ class AuthRepository(
     fun signOut(context: Context? = null) {
         auth.signOut()
         if (context != null) {
+            val appContext = context.applicationContext
+            try {
+                val securityPreferences = SecurityPreferences(appContext)
+                securityPreferences.cachedUserId = null
+                securityPreferences.cachedUserName = null
+            } catch (ignored: Exception) {}
+            try {
+                com.example.mayuranddhyeyinternshipproject.reminder.AlarmStateManager.clearActiveAlarm()
+                appContext.stopService(
+                    android.content.Intent(
+                        appContext,
+                        com.example.mayuranddhyeyinternshipproject.reminder.ReminderAlarmService::class.java
+                    )
+                )
+            } catch (ignored: Exception) {}
+            try {
+                androidx.core.app.NotificationManagerCompat.from(appContext).cancelAll()
+            } catch (ignored: Exception) {}
+            try {
+                com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler(appContext)
+                    .cancelAllScheduledReminders()
+            } catch (ignored: Exception) {}
+            try {
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        com.example.mayuranddhyeyinternshipproject.widget.WidgetCacheSyncHelper.clearOnSignOut(appContext)
+                    } catch (ignored: Exception) {}
+                }
+            } catch (ignored: Exception) {}
             try {
                 GoogleSignIn.getClient(
-                    context,
+                    appContext,
                     GoogleSignInOptions.DEFAULT_SIGN_IN
                 ).signOut()
             } catch (ignored: Exception) {}

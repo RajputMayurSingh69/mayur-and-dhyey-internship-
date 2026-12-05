@@ -43,4 +43,7 @@
     <string name="notification_channel_desc">Reminders to take scheduled medicines on time</string>
     <string name="action_taken">Taken</string>
     <string name="action_snooze">Snooze (15m)</string>
+
+    <!-- Home Widget -->
+    <string name="widget_description">Aaj ki dawai aur next pending dose tracker</string>
 </resources>

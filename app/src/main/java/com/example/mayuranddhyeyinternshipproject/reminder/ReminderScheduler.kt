@@ -10,6 +10,8 @@ import com.example.mayuranddhyeyinternshipproject.MainActivity
 import com.example.mayuranddhyeyinternshipproject.data.model.Medicine
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
 import java.util.Calendar
 
 /**
@@ -20,6 +22,37 @@ import java.util.Calendar
 class ReminderScheduler(private val context: Context) {
 
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+    private val trackedAlarmsPrefs by lazy {
+        context.applicationContext.getSharedPreferences(TRACKED_ALARMS_PREFS, Context.MODE_PRIVATE)
+    }
+
+    private fun hasLoggedInUser(): Boolean {
+        return try {
+            if (FirebaseApp.getApps(context).isEmpty()) {
+                FirebaseApp.initializeApp(context)
+            }
+            FirebaseAuth.getInstance().currentUser != null
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun trackRequestCode(requestCode: Int) {
+        val current = trackedAlarmsPrefs.getStringSet(KEY_REQUEST_CODES, emptySet())?.toMutableSet()
+            ?: mutableSetOf()
+        if (current.add(requestCode.toString())) {
+            trackedAlarmsPrefs.edit().putStringSet(KEY_REQUEST_CODES, current).apply()
+        }
+    }
+
+    private fun untrackRequestCode(requestCode: Int) {
+        val current = trackedAlarmsPrefs.getStringSet(KEY_REQUEST_CODES, emptySet()) ?: return
+        val key = requestCode.toString()
+        if (key in current) {
+            val updated = current.toMutableSet().apply { remove(key) }
+            trackedAlarmsPrefs.edit().putStringSet(KEY_REQUEST_CODES, updated).apply()
+        }
+    }
 
     /**
      * Schedules daily reminders for all active slots of a medicine.
@@ -30,6 +63,7 @@ class ReminderScheduler(private val context: Context) {
         allowImmediateIfCurrentMinute: Boolean = false,
         clearFiredFlags: Boolean = false
     ) {
+        if (!hasLoggedInUser()) return
         medicine.reminderTimes.forEach { (slotName, timeStr) ->
             if (timeStr.isNotBlank()) {
                 val slot = TimeSlot.fromString(slotName)
@@ -60,7 +94,7 @@ class ReminderScheduler(private val context: Context) {
         forceTomorrow: Boolean = false,
         allowImmediateIfCurrentMinute: Boolean = false
     ) {
-        if (alarmManager == null) return
+        if (alarmManager == null || !hasLoggedInUser()) return
         val parts = timeStr.trim().split(":")
         if (parts.size != 2) return
         val hour = parts[0].toIntOrNull() ?: slot.defaultHour
@@ -111,6 +145,7 @@ class ReminderScheduler(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        trackRequestCode(requestCode)
         scheduleExactWithFallback(targetCal.timeInMillis, pendingIntent)
     }
 
@@ -119,6 +154,7 @@ class ReminderScheduler(private val context: Context) {
      * derived from the user's 10-question onboarding profile.
      */
     fun scheduleAllWellnessReminders(profile: UserProfile, clearFiredFlags: Boolean = false) {
+        if (!hasLoggedInUser()) return
         if (profile.meditationTime.isNotBlank()) {
             if (clearFiredFlags) {
                 AlarmStateManager.clearFiredToday(context, "wellness_meditation", "Meditation")
@@ -163,7 +199,7 @@ class ReminderScheduler(private val context: Context) {
         timeStr: String,
         forceTomorrow: Boolean = false
     ) {
-        if (alarmManager == null) return
+        if (alarmManager == null || !hasLoggedInUser()) return
         val parts = timeStr.trim().split(":")
         if (parts.size != 2) return
         val hour = parts[0].toIntOrNull() ?: return
@@ -198,30 +234,21 @@ class ReminderScheduler(private val context: Context) {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        trackRequestCode(requestCode)
         scheduleExactWithFallback(targetCal.timeInMillis, pendingIntent)
     }
 
     fun cancelWellnessReminder(wellnessId: String) {
         if (alarmManager == null) return
         val requestCode = 2000000 + ((wellnessId.hashCode() and 0x7FFFFFFF) % 500000)
-        val intent = Intent(context, AlarmReceiver::class.java).apply { action = ACTION_REMINDER }
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            requestCode,
-            intent,
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-        )
-        pendingIntent?.let {
-            alarmManager.cancel(it)
-            it.cancel()
-        }
+        cancelAlarmByRequestCode(requestCode)
     }
 
     /**
      * Schedules an immediate test alarm to ring in `seconds` seconds with Medusa phonk & pop-up.
      */
     fun scheduleTestAlarm(medicineName: String = "Paracetamol", dosage: String = "500 mg", seconds: Int = 5) {
-        if (alarmManager == null) return
+        if (alarmManager == null || !hasLoggedInUser()) return
         val triggerAtMillis = System.currentTimeMillis() + (seconds * 1000L)
 
         val now = Calendar.getInstance()
@@ -240,11 +267,12 @@ class ReminderScheduler(private val context: Context) {
 
         val pendingIntent = PendingIntent.getBroadcast(
             context,
-            999999,
+            TEST_ALARM_REQUEST_CODE,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        trackRequestCode(TEST_ALARM_REQUEST_CODE)
         scheduleExactWithFallback(triggerAtMillis, pendingIntent)
     }
 
@@ -260,7 +288,7 @@ class ReminderScheduler(private val context: Context) {
         scheduledTime: String,
         snoozeMinutes: Int = 15
     ) {
-        if (alarmManager == null) return
+        if (alarmManager == null || !hasLoggedInUser()) return
         val triggerAtMillis = System.currentTimeMillis() + (snoozeMinutes * 60 * 1000L)
         val slot = TimeSlot.fromString(slotName)
         val requestCode = generateSnoozeRequestCode(medicineId, slot)
@@ -283,6 +311,7 @@ class ReminderScheduler(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        trackRequestCode(requestCode)
         scheduleExactWithFallback(triggerAtMillis, pendingIntent)
     }
 
@@ -320,27 +349,65 @@ class ReminderScheduler(private val context: Context) {
     }
 
     /**
-     * Cancels reminders for all slots of a medicine.
+     * Cancels reminders for all slots of a medicine (both recurring and snooze).
      */
     fun cancelMedicineReminders(medicineId: String) {
         if (alarmManager == null) return
         TimeSlot.entries.forEach { slot ->
-            val requestCode = generateRequestCode(medicineId, slot)
-            val intent = Intent(context, AlarmReceiver::class.java).apply {
-                action = ACTION_REMINDER
-            }
-            val pendingIntent = PendingIntent.getBroadcast(
-                context,
-                requestCode,
-                intent,
-                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-            )
-            pendingIntent?.let {
-                alarmManager.cancel(it)
-                it.cancel()
-            }
+            cancelAlarmByRequestCode(generateRequestCode(medicineId, slot))
+            cancelAlarmByRequestCode(generateSnoozeRequestCode(medicineId, slot))
             AlarmStateManager.clearFiredToday(context, medicineId, slot.name)
         }
+    }
+
+    fun cancelAlarmByRequestCode(requestCode: Int) {
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = ACTION_REMINDER
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        pendingIntent?.let {
+            alarmManager?.cancel(it)
+            it.cancel()
+        }
+        untrackRequestCode(requestCode)
+    }
+
+    fun cancelAlarmByDetails(
+        medicineId: String,
+        slotName: String,
+        isOneShot: Boolean,
+        isWellnessReminder: Boolean
+    ) {
+        val requestCode = when {
+            medicineId.startsWith("test_") -> TEST_ALARM_REQUEST_CODE
+            isWellnessReminder -> 2000000 + ((medicineId.hashCode() and 0x7FFFFFFF) % 500000)
+            isOneShot -> generateSnoozeRequestCode(medicineId, TimeSlot.fromString(slotName))
+            else -> generateRequestCode(medicineId, TimeSlot.fromString(slotName))
+        }
+        cancelAlarmByRequestCode(requestCode)
+    }
+
+    /**
+     * Cancels every tracked medicine, wellness, snooze, and test alarm on logout.
+     */
+    fun cancelAllScheduledReminders() {
+        val codes = trackedAlarmsPrefs.getStringSet(KEY_REQUEST_CODES, emptySet())
+            ?.mapNotNull { it.toIntOrNull() }
+            ?: emptyList()
+        codes.forEach { cancelAlarmByRequestCode(it) }
+
+        // Ensure fixed wellness & test request codes are cancelled even if scheduled prior to tracking
+        cancelWellnessReminder("wellness_meditation")
+        cancelWellnessReminder("wellness_sleep")
+        cancelAlarmByRequestCode(TEST_ALARM_REQUEST_CODE)
+
+        trackedAlarmsPrefs.edit().clear().apply()
+        AlarmStateManager.clearAll(context)
     }
 
     private fun generateRequestCode(medicineId: String, slot: TimeSlot): Int {
@@ -353,6 +420,9 @@ class ReminderScheduler(private val context: Context) {
 
     companion object {
         const val ACTION_REMINDER = "com.example.mayuranddhyeyinternshipproject.ACTION_REMINDER"
+        private const val TRACKED_ALARMS_PREFS = "medmate_scheduled_alarms"
+        private const val KEY_REQUEST_CODES = "request_codes"
+        private const val TEST_ALARM_REQUEST_CODE = 999999
 
         /**
          * Formats stored "HH:mm" time according to the phone's 12-hour or 24-hour clock setting.

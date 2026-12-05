@@ -16,6 +16,8 @@ data class Medicine(
     val form: String = MedicineForm.TABLET.name,
     val notes: String = "",
     val reminderTimes: Map<String, String> = emptyMap(),
+    val stockCount: Int = 0,
+    val refillAt: Int = 5,
     val pharmacyName: String = "",
     val pharmacyContact: String = "",
     val doctorName: String = "",
@@ -29,5 +31,9 @@ data class Medicine(
 
     fun getTimeForSlot(slot: TimeSlot): String? {
         return reminderTimes[slot.name]
+    }
+
+    fun isLowStock(): Boolean {
+        return stockCount <= refillAt
     }
 }

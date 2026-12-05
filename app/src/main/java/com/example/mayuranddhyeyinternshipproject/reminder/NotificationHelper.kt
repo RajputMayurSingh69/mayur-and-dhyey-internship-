@@ -156,6 +156,47 @@ class NotificationHelper(private val context: Context) {
         recordInAppNotification(medicineName, dosage, slotName, scheduledTime)
     }
 
+    /**
+     * Shows a local refill alert notification on the existing MedMate notification channel.
+     */
+    fun showLowStockNotification(
+        medicineId: String,
+        medicineName: String,
+        stockCount: Int
+    ) {
+        val alertText = "$medicineName sirf $stockCount bachi hain! Nayi mangwa lijiye."
+        val safeId = ("low_stock_$medicineId".hashCode() and 0x7FFFFFFF).let {
+            if (it == 0) 8801 else it
+        }
+
+        val launchIntent = Intent(context, com.example.mayuranddhyeyinternshipproject.MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentIntent = PendingIntent.getActivity(
+            context,
+            safeId,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Low Stock Refill Alert")
+            .setContentText(alertText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(alertText))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(contentIntent)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(safeId, notification)
+        } catch (ignored: SecurityException) {
+        } catch (ignored: Exception) {}
+    }
+
     fun recordInAppNotification(
         medicineName: String,
         dosage: String,
@@ -163,6 +204,9 @@ class NotificationHelper(private val context: Context) {
         scheduledTime: String
     ) {
         try {
+            if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null) {
+                return
+            }
             val displayTime = if (scheduledTime.contains(":")) {
                 ReminderScheduler.formatDisplayTime(context, scheduledTime)
             } else {

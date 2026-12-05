@@ -71,6 +71,7 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
+import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateShareHelper
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
@@ -86,11 +87,24 @@ fun MedicineDetailsScreen(
     val context = LocalContext.current
     val palette = MedMateColors.current
 
+    fun validateStockInput(raw: String): String? {
+        val parsed = raw.toIntOrNull()
+        return when {
+            raw.isBlank() -> "Enter a number from 0 to 10000"
+            parsed == null || parsed !in 0..10000 -> "Value must be between 0 and 10000"
+            else -> null
+        }
+    }
+
     val isNew = medicineId.isBlank() || medicineId == "new"
 
     var name by rememberSaveable { mutableStateOf("") }
     var dosage by rememberSaveable { mutableStateOf("") }
     var selectedForm by rememberSaveable { mutableStateOf(MedicineForm.TABLET) }
+    var stockCountText by rememberSaveable { mutableStateOf("0") }
+    var refillAtText by rememberSaveable { mutableStateOf("5") }
+    var stockError by rememberSaveable { mutableStateOf<String?>(null) }
+    var refillError by rememberSaveable { mutableStateOf<String?>(null) }
     var notes by rememberSaveable { mutableStateOf("") }
 
     // Map of Slot -> "HH:mm" (or empty if disabled)
@@ -122,6 +136,10 @@ fun MedicineDetailsScreen(
             name = med.name
             dosage = med.dosage
             selectedForm = MedicineForm.fromString(med.form)
+            stockCountText = med.stockCount.coerceIn(0, 10000).toString()
+            refillAtText = med.refillAt.coerceIn(0, 10000).toString()
+            stockError = null
+            refillError = null
             notes = med.notes
             pharmacyName = med.pharmacyName
             pharmacyContact = med.pharmacyContact
@@ -285,6 +303,64 @@ fun MedicineDetailsScreen(
                             label = { Text("Dosage *") },
                             placeholder = { Text("e.g. 500 mg, 1 tablet, 5 ml") },
                             singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedTextField(
+                            value = stockCountText,
+                            onValueChange = { input ->
+                                val digitsOnly = input.filter { it.isDigit() }
+                                stockCountText = digitsOnly
+                                stockError = validateStockInput(digitsOnly)
+                                medicineViewModel.clearError()
+                            },
+                            label = { Text("Current stock") },
+                            placeholder = { Text("0") },
+                            singleLine = true,
+                            isError = stockError != null,
+                            supportingText = stockError?.let { err ->
+                                {
+                                    Text(
+                                        text = err,
+                                        color = if (palette.isDark) Color(0xFFFCA5A5) else StatusError,
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedTextField(
+                            value = refillAtText,
+                            onValueChange = { input ->
+                                val digitsOnly = input.filter { it.isDigit() }
+                                refillAtText = digitsOnly
+                                refillError = validateStockInput(digitsOnly)
+                                medicineViewModel.clearError()
+                            },
+                            label = { Text("Refill alert at") },
+                            placeholder = { Text("5") },
+                            singleLine = true,
+                            isError = refillError != null,
+                            supportingText = refillError?.let { err ->
+                                {
+                                    Text(
+                                        text = err,
+                                        color = if (palette.isDark) Color(0xFFFCA5A5) else StatusError,
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
                             modifier = Modifier.fillMaxWidth()
@@ -580,6 +656,53 @@ fun MedicineDetailsScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        val effectivePharmacyPhone = uiState.userProfile?.pharmacyContact
+                            ?.takeIf { it.isNotBlank() }
+                            ?: pharmacyContact
+                        val normalizedWhatsAppNumber = MedMateShareHelper.normalizePharmacyPhone(effectivePharmacyPhone)
+                        OutlinedButton(
+                            onClick = {
+                                if (normalizedWhatsAppNumber != null) {
+                                    MedMateShareHelper.openWhatsAppOrder(
+                                        context = context,
+                                        normalizedPhone = normalizedWhatsAppNumber,
+                                        medicineName = name
+                                    )
+                                }
+                            },
+                            enabled = normalizedWhatsAppNumber != null,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (normalizedWhatsAppNumber != null) palette.accent.copy(alpha = 0.65f) else palette.cardBorder
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (normalizedWhatsAppNumber != null) palette.accentSoft else palette.inputBackground,
+                                contentColor = if (normalizedWhatsAppNumber != null) palette.accent else palette.textMuted,
+                                disabledContainerColor = palette.inputBackground,
+                                disabledContentColor = palette.textMuted
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                        ) {
+                            Text(
+                                text = "Order on WhatsApp",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (normalizedWhatsAppNumber == null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Pharmacy number add karein",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textMuted
+                            )
+                        }
+
                         Spacer(modifier = Modifier.height(14.dp))
 
                         OutlinedTextField(
@@ -615,20 +738,28 @@ fun MedicineDetailsScreen(
                     EmeraldPrimaryButton(
                         text = if (isNew) "Save Medicine" else "Update Medicine",
                         onClick = {
-                            val activeTimes = slotTimes.filter { it.value.isNotBlank() }
-                            medicineViewModel.saveMedicine(
-                                context = context,
-                                id = if (isNew) "" else medicineId,
-                                name = name,
-                                dosage = dosage,
-                                form = selectedForm,
-                                notes = notes,
-                                reminderTimes = activeTimes,
-                                pharmacyName = pharmacyName,
-                                pharmacyContact = pharmacyContact,
-                                doctorName = doctorName,
-                                doctorContact = doctorContact
-                            )
+                            stockError = validateStockInput(stockCountText)
+                            refillError = validateStockInput(refillAtText)
+                            val parsedStock = stockCountText.toIntOrNull()
+                            val parsedRefill = refillAtText.toIntOrNull()
+                            if (stockError == null && refillError == null && parsedStock != null && parsedRefill != null) {
+                                val activeTimes = slotTimes.filter { it.value.isNotBlank() }
+                                medicineViewModel.saveMedicine(
+                                    context = context,
+                                    id = if (isNew) "" else medicineId,
+                                    name = name,
+                                    dosage = dosage,
+                                    form = selectedForm,
+                                    notes = notes,
+                                    reminderTimes = activeTimes,
+                                    stockCount = parsedStock,
+                                    refillAt = parsedRefill,
+                                    pharmacyName = pharmacyName,
+                                    pharmacyContact = pharmacyContact,
+                                    doctorName = doctorName,
+                                    doctorContact = doctorContact
+                                )
+                            }
                         },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !uiState.isSaving

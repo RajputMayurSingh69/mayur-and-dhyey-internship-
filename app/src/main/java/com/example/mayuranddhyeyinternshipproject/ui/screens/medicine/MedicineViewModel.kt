@@ -7,6 +7,7 @@ import com.example.mayuranddhyeyinternshipproject.data.model.Medicine
 import com.example.mayuranddhyeyinternshipproject.data.model.MedicineForm
 import com.example.mayuranddhyeyinternshipproject.data.model.PharmacyInfo
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.MedicineRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
@@ -21,6 +22,7 @@ data class MedicineUiState(
     val isLoading: Boolean = false,
     val medicines: List<Medicine> = emptyList(),
     val currentMedicine: Medicine? = null,
+    val userProfile: UserProfile? = null,
     val userDefaultTimes: Map<String, String> = mapOf(
         TimeSlot.MORNING.name to "08:00",
         TimeSlot.AFTERNOON.name to "13:00",
@@ -60,8 +62,17 @@ class MedicineViewModel(
         if (uid.isEmpty()) return
         viewModelScope.launch {
             val profile = userRepository.getUserProfile(uid)
-            if (profile != null && profile.defaultTimes.isNotEmpty()) {
-                _uiState.update { it.copy(userDefaultTimes = profile.defaultTimes) }
+            if (profile != null) {
+                _uiState.update {
+                    it.copy(
+                        userProfile = profile,
+                        userDefaultTimes = if (profile.defaultTimes.isNotEmpty()) {
+                            profile.defaultTimes
+                        } else {
+                            it.userDefaultTimes
+                        }
+                    )
+                }
             }
         }
     }
@@ -100,6 +111,8 @@ class MedicineViewModel(
         form: MedicineForm,
         notes: String,
         reminderTimes: Map<String, String>,
+        stockCount: Int = 0,
+        refillAt: Int = 5,
         pharmacyName: String,
         pharmacyContact: String,
         doctorName: String,
@@ -114,6 +127,14 @@ class MedicineViewModel(
         }
         if (dosage.isBlank()) {
             _uiState.update { it.copy(errorMessage = "Dosage is required (e.g., 500 mg, 1 tablet).") }
+            return
+        }
+        if (stockCount !in 0..10000) {
+            _uiState.update { it.copy(errorMessage = "Current stock must be between 0 and 10000.") }
+            return
+        }
+        if (refillAt !in 0..10000) {
+            _uiState.update { it.copy(errorMessage = "Refill alert threshold must be between 0 and 10000.") }
             return
         }
         if (reminderTimes.values.none { it.isNotBlank() }) {
@@ -138,6 +159,8 @@ class MedicineViewModel(
                 form = form.name,
                 notes = notes.trim(),
                 reminderTimes = reminderTimes,
+                stockCount = stockCount,
+                refillAt = refillAt,
                 pharmacyName = pharmacyName.trim(),
                 pharmacyContact = pharmacyContact.trim(),
                 doctorName = doctorName.trim(),

@@ -3,6 +3,9 @@ package com.example.mayuranddhyeyinternshipproject.ui.screens.home
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mayuranddhyeyinternshipproject.MedMateApp
+import com.example.mayuranddhyeyinternshipproject.data.local.MedMateDatabase
+import com.example.mayuranddhyeyinternshipproject.data.local.TodayDose
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseRecord
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
 import com.example.mayuranddhyeyinternshipproject.data.model.Medicine
@@ -10,9 +13,11 @@ import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.HistoryRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.LowStockAlertPreferences
 import com.example.mayuranddhyeyinternshipproject.data.repository.MedicineRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
+import com.example.mayuranddhyeyinternshipproject.widget.WidgetCacheSyncHelper
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -21,6 +26,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -87,18 +93,32 @@ class HomeViewModel(
 
     fun loadData() {
         val uid = currentUserId
+        val appContext = MedMateApp.appContext
         if (uid.isEmpty()) {
             _uiState.update { it.copy(isLoading = false) }
+            if (appContext != null) {
+                viewModelScope.launch {
+                    WidgetCacheSyncHelper.clearOnSignOut(appContext)
+                }
+            }
             return
         }
 
         viewModelScope.launch {
-            // ONE single Firestore snapshot listener on the user's records ordered by timestamp
+            val todayForStream = historyRepository.getTodayDateString()
+            val widgetTodayFlow = if (appContext != null) {
+                MedMateDatabase.getInstance(appContext).widgetDao().observeTodayDoses(todayForStream)
+            } else {
+                flowOf(emptyList())
+            }
+
+            // Observe Firestore profile, medicines, history, plus Room widget cache so offline widget actions reflect immediately in Home
             combine(
                 userRepository.getUserProfileStream(uid),
                 medicineRepository.getMedicinesStream(uid),
-                historyRepository.getHistoryStream(uid)
-            ) { profile, medicines, historyRecords ->
+                historyRepository.getHistoryStream(uid),
+                widgetTodayFlow
+            ) { profile, medicines, historyRecords, cachedWidgetDoses ->
                 val name = profile?.fullName?.takeIf { it.isNotBlank() } ?: "Friend"
 
                 // Filter today's records in memory for Home
@@ -113,6 +133,7 @@ class HomeViewModel(
 
                 var totalDoses = 0
                 var takenDoses = 0
+                val offlineTakenDoseIds = mutableSetOf<String>()
 
                 medicines.forEach { med ->
                     TimeSlot.entries.forEach { slot ->
@@ -120,15 +141,22 @@ class HomeViewModel(
                         if (!time.isNullOrBlank()) {
                             totalDoses++
                             val doseId = "${med.id}_${slot.name}"
+                            val roomDoseId = TodayDose.buildId(today, med.id, slot.name)
                             val isPending = currentPending.contains(doseId)
 
                             // Check if this medicine and slot has been recorded today in Firestore
                             val record = todayRecords.firstOrNull {
                                 it.medicineId == med.id && it.slot.equals(slot.name, ignoreCase = true)
                             }
+                            val isCachedTaken = cachedWidgetDoses.any {
+                                it.id == roomDoseId && it.status == TodayDose.STATUS_TAKEN
+                            }
+                            if (record == null && isCachedTaken) {
+                                offlineTakenDoseIds.add(doseId)
+                            }
 
-                            // Consider taken if recorded in Firestore or if optimistically marked taken while pending
-                            val isTaken = record != null || isPending
+                            // Consider taken if recorded in Firestore, pending in-app write, or marked taken offline via widget
+                            val isTaken = record != null || isPending || isCachedTaken
                             if (isTaken) takenDoses++
 
                             val status = when {
@@ -138,6 +166,7 @@ class HomeViewModel(
                                         ?.firstOrNull { it.id == doseId }?.status
                                         ?: DoseStatus.ON_TIME
                                 }
+                                isCachedTaken -> DoseStatus.ON_TIME
                                 else -> DoseStatus.PENDING
                             }
 
@@ -147,7 +176,7 @@ class HomeViewModel(
                                     slot = slot,
                                     scheduledTime = time,
                                     isTaken = isTaken,
-                                    isPendingWrite = isPending,
+                                    isPendingWrite = isPending || (record == null && isCachedTaken),
                                     doseRecord = record,
                                     status = status
                                 )
@@ -169,6 +198,16 @@ class HomeViewModel(
                         errorMessage = null
                     )
                 }
+
+                if (appContext != null) {
+                    WidgetCacheSyncHelper.syncFromHomeSnapshot(
+                        context = appContext,
+                        userId = uid,
+                        medicines = medicines,
+                        todayRecords = todayRecords,
+                        optimisticTakenIds = currentPending + offlineTakenDoseIds
+                    )
+                }
             }.collect()
         }
     }
@@ -177,7 +216,7 @@ class HomeViewModel(
      * Marks a dose as taken with immediate optimistic UI update and background Firestore sync.
      * Rolls back safely on failure and emits a one-time snackbar event.
      */
-    fun markAsTaken(item: DoseUiState) {
+    fun markAsTaken(item: DoseUiState, context: Context? = null) {
         val uid = currentUserId
         if (uid.isEmpty()) return
 
@@ -188,8 +227,9 @@ class HomeViewModel(
             return
         }
 
-        // 1. Save previous state of that dose only
-        val previousDose = item
+        // 1. Save previous state of medicines/doses before optimistic update
+        val previousSlotMap = _uiState.value.slotMedicines
+        val optimisticStock = (item.medicine.stockCount - 1).coerceAtLeast(0)
         val nowTime = historyRepository.getCurrentTimeString()
         val optimisticStatus = historyRepository.evaluateDoseStatus(item.scheduledTime, nowTime)
         val optimisticRecord = DoseRecord(
@@ -210,15 +250,18 @@ class HomeViewModel(
         _uiState.update { current ->
             val updatedSlotMap = current.slotMedicines.toMutableMap().mapValues { (_, list) ->
                 list.map { slotMed ->
-                    if (slotMed.id == doseId) {
-                        slotMed.copy(
+                    when {
+                        slotMed.id == doseId -> slotMed.copy(
+                            medicine = slotMed.medicine.copy(stockCount = optimisticStock),
                             isTaken = true,
                             isPendingWrite = true,
                             status = optimisticStatus,
                             doseRecord = optimisticRecord
                         )
-                    } else {
-                        slotMed
+                        slotMed.medicine.id == item.medicine.id -> slotMed.copy(
+                            medicine = slotMed.medicine.copy(stockCount = optimisticStock)
+                        )
+                        else -> slotMed
                     }
                 }
             }
@@ -235,9 +278,20 @@ class HomeViewModel(
             )
         }
 
-        // 3. Write to Firestore in the background
+        // 3. Atomically write history + decrement stock in Firestore transaction
         viewModelScope.launch {
-            val result = historyRepository.recordDoseTaken(
+            val syncContext = (context ?: MedMateApp.appContext)?.applicationContext
+            if (syncContext != null) {
+                WidgetCacheSyncHelper.syncFromHomeSnapshot(
+                    context = syncContext,
+                    userId = uid,
+                    medicines = _uiState.value.medicines,
+                    todayRecords = _uiState.value.todayRecords,
+                    optimisticTakenIds = _uiState.value.pendingDoseIds
+                )
+            }
+
+            val result = historyRepository.recordDoseTakenWithStock(
                 userId = uid,
                 medicine = item.medicine,
                 slot = item.slot,
@@ -245,20 +299,30 @@ class HomeViewModel(
             )
 
             result.fold(
-                onSuccess = { record ->
-                    // On success: keep the UI state; confirmed by Firestore snapshot listener
+                onSuccess = { doseResult ->
+                    val record = doseResult.record
+                    // On success: confirm record and authoritative stockCount; snapshot listener also syncs
                     _uiState.update { current ->
                         val updatedSlotMap = current.slotMedicines.toMutableMap().mapValues { (_, list) ->
                             list.map { slotMed ->
-                                if (slotMed.id == doseId) {
-                                    slotMed.copy(
+                                when {
+                                    slotMed.id == doseId -> slotMed.copy(
+                                        medicine = slotMed.medicine.copy(
+                                            stockCount = doseResult.updatedStockCount,
+                                            refillAt = doseResult.refillAt
+                                        ),
                                         isTaken = true,
                                         isPendingWrite = false,
                                         doseRecord = record,
                                         status = DoseStatus.fromString(record.status)
                                     )
-                                } else {
-                                    slotMed
+                                    slotMed.medicine.id == item.medicine.id -> slotMed.copy(
+                                        medicine = slotMed.medicine.copy(
+                                            stockCount = doseResult.updatedStockCount,
+                                            refillAt = doseResult.refillAt
+                                        )
+                                    )
+                                    else -> slotMed
                                 }
                             }
                         }
@@ -270,17 +334,31 @@ class HomeViewModel(
                             pendingDoseIds = current.pendingDoseIds - doseId
                         )
                     }
+
+                    if (context != null && doseResult.medicineExists) {
+                        LowStockAlertPreferences(context.applicationContext).notifyIfLowStock(
+                            medicineId = item.medicine.id,
+                            medicineName = item.medicine.name,
+                            stockCount = doseResult.updatedStockCount,
+                            refillAt = doseResult.refillAt
+                        )
+                    }
+                    if (syncContext != null) {
+                        WidgetCacheSyncHelper.syncFromHomeSnapshot(
+                            context = syncContext,
+                            userId = uid,
+                            medicines = _uiState.value.medicines,
+                            todayRecords = _uiState.value.todayRecords,
+                            optimisticTakenIds = _uiState.value.pendingDoseIds
+                        )
+                    }
                 },
                 onFailure = { error ->
-                    // On failure: restore the previous state for that dose only and emit one-time Snackbar event
+                    // On failure: restore previous state (both history and stock revert) and emit Snackbar event
                     _uiState.update { current ->
-                        val revertedSlotMap = current.slotMedicines.toMutableMap().mapValues { (_, list) ->
+                        val revertedSlotMap = previousSlotMap.mapValues { (_, list) ->
                             list.map { slotMed ->
-                                if (slotMed.id == doseId) {
-                                    previousDose.copy(isPendingWrite = false)
-                                } else {
-                                    slotMed
-                                }
+                                if (slotMed.id == doseId) slotMed.copy(isPendingWrite = false) else slotMed
                             }
                         }
                         val revertedTakenDoses = revertedSlotMap.values.flatten().count { it.isTaken }
@@ -293,6 +371,15 @@ class HomeViewModel(
                             pendingDoseIds = current.pendingDoseIds - doseId,
                             showFeedbackDialog = false,
                             lastRecordedStatus = null
+                        )
+                    }
+                    if (syncContext != null) {
+                        WidgetCacheSyncHelper.syncFromHomeSnapshot(
+                            context = syncContext,
+                            userId = uid,
+                            medicines = _uiState.value.medicines,
+                            todayRecords = _uiState.value.todayRecords,
+                            optimisticTakenIds = _uiState.value.pendingDoseIds
                         )
                     }
                     val snackbarMsg = if (error.message?.contains("Too many actions", ignoreCase = true) == true ||

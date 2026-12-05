@@ -39,6 +39,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -65,11 +67,13 @@ import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Vaccines
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -127,6 +131,7 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBac
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmptyStateView
 import com.example.mayuranddhyeyinternshipproject.ui.components.ExitConfirmationDialog
+import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateShareHelper
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.components.TopNotificationBannerState
 import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
@@ -165,6 +170,7 @@ fun HomeScreen(
     }
 
     var showExitDialog by remember { mutableStateOf(false) }
+    var showShareSummaryDialog by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
     fun hasNotificationPerm(): Boolean {
@@ -274,6 +280,52 @@ fun HomeScreen(
     }
 
     val palette = MedMateColors.current
+
+    if (showShareSummaryDialog) {
+        AlertDialog(
+            onDismissRequest = { showShareSummaryDialog = false },
+            title = {
+                Text(
+                    text = "Share summary",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = palette.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = "Ye summary health information hai. Sirf bharosemand logon ko bhejein.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary
+                )
+            },
+            confirmButton = {
+                EmeraldPillButton(
+                    text = "Share",
+                    onClick = {
+                        showShareSummaryDialog = false
+                        val summary = MedMateShareHelper.buildDailySummaryText(
+                            context = context,
+                            slotMedicines = uiState.slotMedicines
+                        )
+                        MedMateShareHelper.launchPlainTextShareChooser(context, summary)
+                    }
+                )
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { showShareSummaryDialog = false },
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, palette.cardBorder)
+                ) {
+                    Text("Cancel", color = palette.textPrimary)
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = palette.elevatedCard,
+            tonalElevation = 0.dp
+        )
+    }
+
     val weekDays = remember { buildCurrentWeekDays() }
     val todayDayKey = remember(weekDays) { weekDays.firstOrNull { it.isToday }?.key ?: weekDays.first().key }
     var selectedDayKey by rememberSaveable { mutableStateOf(todayDayKey) }
@@ -288,6 +340,8 @@ fun HomeScreen(
                     subtitle = "Stay consistent with your medicines",
                     showSettings = true,
                     onSettingsClick = onNavigateToSettings,
+                    showShareIcon = true,
+                    onShareClick = { showShareSummaryDialog = true },
                     showNotificationIcon = true,
                     onNotificationClick = onNavigateToNotifications,
                     leadingContent = {
@@ -567,7 +621,7 @@ fun HomeScreen(
                                         if (active != null && active.medicineId == item.medicine.id && active.slotName.equals(item.slot.name, ignoreCase = true)) {
                                             AlarmActionHandler.stopAlarmServiceAndClear(context, active.notificationId)
                                         }
-                                        homeViewModel.markAsTaken(item)
+                                        homeViewModel.markAsTaken(item, context)
                                     }
                                 )
                             }
@@ -1139,6 +1193,7 @@ private fun medicineIconForForm(formName: String): ImageVector {
 /**
  * Individual medicine row inside a slot.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SlotMedicineRow(
     item: ScheduledSlotMedicine,
@@ -1202,7 +1257,19 @@ fun SlotMedicineRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                DoseStatusChip(status = item.status)
+                val lowStock = item.medicine.isLowStock()
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    DoseStatusChip(status = item.status)
+                    EmeraldStatusBadge(
+                        text = "Stock: ${item.medicine.stockCount}",
+                        containerColor = if (lowStock) palette.refillWarningBg else palette.accentSoft,
+                        contentColor = if (lowStock) palette.refillWarningText else palette.accent,
+                        borderColor = if (lowStock) palette.refillWarningText.copy(alpha = 0.45f) else palette.cardBorder
+                    )
+                }
             }
 
             if (item.isTaken) {

@@ -294,6 +294,14 @@ fun MedicineCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    val lowStock = medicine.isLowStock()
+                    EmeraldStatusBadge(
+                        text = "Stock: ${medicine.stockCount}",
+                        containerColor = if (lowStock) palette.refillWarningBg else palette.accentSoft,
+                        contentColor = if (lowStock) palette.refillWarningText else palette.accent,
+                        borderColor = if (lowStock) palette.refillWarningText.copy(alpha = 0.45f) else palette.cardBorder
+                    )
                 }
             }
 

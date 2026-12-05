@@ -22,17 +22,18 @@ class NotificationActionReceiver : BroadcastReceiver() {
             }
         } catch (ignored: Exception) {}
 
-        val notificationId = intent.getIntExtra(NotificationHelper.EXTRA_NOTIFICATION_ID, 7701)
-        val rawUserId = intent.getStringExtra(NotificationHelper.EXTRA_USER_ID) ?: ""
-        val userId = rawUserId.ifBlank {
-            try {
-                SecurityPreferences(context).cachedUserId
-                    ?: FirebaseAuth.getInstance().currentUser?.uid
-                    ?: ""
-            } catch (e: Exception) {
-                ""
-            }
+        val currentUser = try {
+            FirebaseAuth.getInstance().currentUser
+        } catch (_: Exception) {
+            null
         }
+        val notificationId = intent.getIntExtra(NotificationHelper.EXTRA_NOTIFICATION_ID, 7701)
+        if (currentUser == null) {
+            AlarmActionHandler.stopAlarmServiceAndClear(context, notificationId)
+            return
+        }
+        val rawUserId = intent.getStringExtra(NotificationHelper.EXTRA_USER_ID) ?: ""
+        val userId = rawUserId.ifBlank { currentUser.uid }
         val medicineId = intent.getStringExtra(NotificationHelper.EXTRA_MEDICINE_ID) ?: ""
         val medicineName = intent.getStringExtra(NotificationHelper.EXTRA_MEDICINE_NAME) ?: "Medicine"
         val dosage = intent.getStringExtra(NotificationHelper.EXTRA_DOSAGE) ?: ""

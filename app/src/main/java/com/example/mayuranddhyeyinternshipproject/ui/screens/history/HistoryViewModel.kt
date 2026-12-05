@@ -1,15 +1,25 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.history
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseRecord
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.HistoryRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.MedicineRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -22,22 +32,36 @@ enum class HistoryDateFilter(val label: String) {
     LAST_30_DAYS("Last 30 Days")
 }
 
+sealed interface HistoryUiEvent {
+    data class ReportSaved(val report: SavedPdfReport) : HistoryUiEvent
+    data class ReportError(val message: String) : HistoryUiEvent
+}
+
 data class HistoryUiState(
     val isLoading: Boolean = true,
     val allRecords: List<DoseRecord> = emptyList(),
     val filteredRecords: List<DoseRecord> = emptyList(),
     val availableMedicines: List<String> = emptyList(),
     val selectedMedicineFilter: String = "All",
-    val selectedDateFilter: HistoryDateFilter = HistoryDateFilter.ALL
+    val selectedDateFilter: HistoryDateFilter = HistoryDateFilter.ALL,
+    val isGeneratingReport: Boolean = false,
+    val lastGeneratedReport: SavedPdfReport? = null
 )
 
 class HistoryViewModel(
     private val authRepository: AuthRepository = AuthRepository(),
-    private val historyRepository: HistoryRepository = HistoryRepository()
+    private val historyRepository: HistoryRepository = HistoryRepository(),
+    private val medicineRepository: MedicineRepository = MedicineRepository(),
+    private val userRepository: UserRepository = UserRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HistoryUiState())
     val uiState: StateFlow<HistoryUiState> = _uiState.asStateFlow()
+
+    private val _eventFlow = MutableSharedFlow<HistoryUiEvent>()
+    val eventFlow: SharedFlow<HistoryUiEvent> = _eventFlow.asSharedFlow()
+
+    private var loadJob: Job? = null
 
     init {
         loadHistory()
@@ -50,7 +74,8 @@ class HistoryViewModel(
             return
         }
 
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             historyRepository.getHistoryStream(uid).collect { records ->
                 val medNames = listOf("All") + records.map { it.medicineName }.distinct().sorted()
                 _uiState.update { state ->
@@ -62,6 +87,44 @@ class HistoryViewModel(
                         availableMedicines = medNames
                     )
                 }
+            }
+        }
+    }
+
+    fun generateDoctorReportPdf(context: Context, rangeDays: Int) {
+        if (_uiState.value.isGeneratingReport) return
+        val uid = authRepository.getCurrentUserId()
+        if (uid.isNullOrBlank()) {
+            viewModelScope.launch {
+                _eventFlow.emit(HistoryUiEvent.ReportError("Please sign in to export your report."))
+            }
+            return
+        }
+
+        val appContext = context.applicationContext
+        _uiState.update { it.copy(isGeneratingReport = true) }
+
+        viewModelScope.launch {
+            try {
+                val saved = withContext(Dispatchers.IO) {
+                    val userProfile = userRepository.getUserProfile(uid)
+                    val medicines = medicineRepository.getMedicinesStream(uid).first()
+                    val records = _uiState.value.allRecords.ifEmpty {
+                        historyRepository.getHistoryStream(uid).first()
+                    }
+                    val reportData = DoctorPdfReportGenerator.buildReportData(
+                        userProfile = userProfile,
+                        medicines = medicines,
+                        records = records,
+                        rangeDays = rangeDays
+                    )
+                    DoctorPdfReportGenerator.generateAndSaveReport(appContext, reportData)
+                }
+                _uiState.update { it.copy(isGeneratingReport = false, lastGeneratedReport = saved) }
+                _eventFlow.emit(HistoryUiEvent.ReportSaved(saved))
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isGeneratingReport = false) }
+                _eventFlow.emit(HistoryUiEvent.ReportError("Report generate nahi ho payi. Dobara try karein."))
             }
         }
     }

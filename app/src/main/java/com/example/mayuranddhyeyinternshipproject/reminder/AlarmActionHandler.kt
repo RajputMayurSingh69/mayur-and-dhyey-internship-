@@ -80,12 +80,37 @@ object AlarmActionHandler {
                             name = alarm.medicineName,
                             dosage = alarm.dosage
                         )
-                        HistoryRepository().recordDoseTaken(
+                        val result = HistoryRepository().recordDoseTakenWithStock(
                             userId = resolvedUid,
                             medicine = medicine,
                             slot = slot,
                             scheduledTime = alarm.scheduledTime
                         )
+                        result.onSuccess { doseResult ->
+                            val todayKey = com.example.mayuranddhyeyinternshipproject.widget.WidgetCacheSyncHelper.currentDateKey()
+                            val roomDoseId = com.example.mayuranddhyeyinternshipproject.data.local.TodayDose.buildId(
+                                todayKey,
+                                alarm.medicineId,
+                                slot.name
+                            )
+                            com.example.mayuranddhyeyinternshipproject.data.local.MedMateDatabase
+                                .getInstance(appContext)
+                                .widgetDao()
+                                .markDoseStatus(
+                                    roomDoseId,
+                                    com.example.mayuranddhyeyinternshipproject.data.local.TodayDose.STATUS_TAKEN
+                                )
+                            com.example.mayuranddhyeyinternshipproject.widget.WidgetCacheSyncHelper.refreshWidgetOnly(appContext)
+                            if (doseResult.medicineExists) {
+                                com.example.mayuranddhyeyinternshipproject.data.repository.LowStockAlertPreferences(appContext)
+                                    .notifyIfLowStock(
+                                        medicineId = alarm.medicineId,
+                                        medicineName = alarm.medicineName,
+                                        stockCount = doseResult.updatedStockCount,
+                                        refillAt = doseResult.refillAt
+                                    )
+                            }
+                        }
                     }
                 }
             } catch (ignored: Exception) {

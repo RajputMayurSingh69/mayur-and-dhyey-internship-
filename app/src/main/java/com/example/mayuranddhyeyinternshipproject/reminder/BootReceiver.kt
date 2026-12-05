@@ -40,10 +40,9 @@ class BootReceiver : BroadcastReceiver() {
                         FirebaseApp.initializeApp(context)
                     }
 
-                    // Read user session data through the encrypted repository (never plaintext prefs)
+                    // Only reschedule alarms on boot when a Firebase Auth session is actively logged in
                     val securityPreferences = SecurityPreferences(context)
-                    val userId = securityPreferences.cachedUserId
-                        ?: AuthRepository().getCurrentUserId()
+                    val userId = AuthRepository().getCurrentUserId()
 
                     if (!userId.isNullOrBlank()) {
                         val medicineRepo = MedicineRepository()
@@ -59,6 +58,10 @@ class BootReceiver : BroadcastReceiver() {
                         if (profile != null) {
                             scheduler.scheduleAllWellnessReminders(profile)
                         }
+                    } else {
+                        securityPreferences.cachedUserId = null
+                        securityPreferences.cachedUserName = null
+                        ReminderScheduler(context).cancelAllScheduledReminders()
                     }
                 } catch (e: Exception) {
                     // Suppress and protect from crash

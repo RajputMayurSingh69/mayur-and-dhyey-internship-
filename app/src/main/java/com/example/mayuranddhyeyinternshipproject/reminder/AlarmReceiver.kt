@@ -24,17 +24,6 @@ class AlarmReceiver : BroadcastReceiver() {
             }
         } catch (ignored: Exception) {}
 
-        val rawUserId = intent.getStringExtra(NotificationHelper.EXTRA_USER_ID) ?: ""
-        val userId = rawUserId.ifBlank {
-            try {
-                SecurityPreferences(context).cachedUserId
-                    ?: FirebaseAuth.getInstance().currentUser?.uid
-                    ?: ""
-            } catch (e: Exception) {
-                ""
-            }
-        }
-
         val medicineId = intent.getStringExtra(NotificationHelper.EXTRA_MEDICINE_ID) ?: return
         val medicineName = intent.getStringExtra(NotificationHelper.EXTRA_MEDICINE_NAME) ?: "Medicine"
         val dosage = intent.getStringExtra(NotificationHelper.EXTRA_DOSAGE) ?: "1 dose"
@@ -42,6 +31,26 @@ class AlarmReceiver : BroadcastReceiver() {
         val scheduledTime = intent.getStringExtra(NotificationHelper.EXTRA_SCHEDULED_TIME) ?: ""
         val isOneShot = intent.getBooleanExtra(NotificationHelper.EXTRA_IS_ONE_SHOT, false)
         val isWellnessReminder = intent.getBooleanExtra(NotificationHelper.EXTRA_IS_WELLNESS_REMINDER, false)
+
+        val currentUser = try {
+            FirebaseAuth.getInstance().currentUser
+        } catch (_: Exception) {
+            null
+        }
+        val rawUserId = intent.getStringExtra(NotificationHelper.EXTRA_USER_ID) ?: ""
+
+        // Never fire or reschedule reminders when logged out or when the alarm belongs to a different user
+        if (currentUser == null || (rawUserId.isNotBlank() && rawUserId != currentUser.uid)) {
+            ReminderScheduler(context).cancelAlarmByDetails(
+                medicineId = medicineId,
+                slotName = slotName,
+                isOneShot = isOneShot,
+                isWellnessReminder = isWellnessReminder
+            )
+            return
+        }
+
+        val userId = rawUserId.ifBlank { currentUser.uid }
 
         val notificationId = ((medicineId.hashCode().toLong() * 31 + slotName.hashCode()) and 0x7FFFFFFF).toInt()
             .let { if (it == 0) 7701 else it }
