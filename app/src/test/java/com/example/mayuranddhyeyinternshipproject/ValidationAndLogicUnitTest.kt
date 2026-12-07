@@ -156,4 +156,54 @@ class ValidationAndLogicUnitTest {
         // Midnight wrap-around: 30 minutes before 00:15 is 23:45
         assertEquals("23:45", HealthQuestionnaireCatalog.computeSleepWindDownTime("00:15", "sleep_irregular"))
     }
+
+    @Test
+    fun testMinimumAgeThirteenRestriction() {
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        val exact13Cal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.YEAR, -13) }
+        val age12Cal = java.util.Calendar.getInstance().apply {
+            add(java.util.Calendar.YEAR, -13)
+            add(java.util.Calendar.DAY_OF_MONTH, 1) // 1 day younger than 13
+        }
+        val childCal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.YEAR, -10) }
+
+        assertNull(ValidationUtils.validateDateOfBirth(fmt.format(exact13Cal.time)))
+        assertEquals(
+            ValidationUtils.AGE_RESTRICTION_MESSAGE,
+            ValidationUtils.validateDateOfBirth(fmt.format(age12Cal.time))
+        )
+        assertEquals(
+            ValidationUtils.AGE_RESTRICTION_MESSAGE,
+            ValidationUtils.validateDateOfBirth(fmt.format(childCal.time))
+        )
+    }
+
+    @Test
+    fun testOptionalContactPhoneStrictlyTenDigits() {
+        assertNull(ValidationUtils.validateOptionalContactPhone(""))
+        assertNull(ValidationUtils.validateOptionalContactPhone("   "))
+        assertNull(ValidationUtils.validateOptionalContactPhone("9876543210"))
+        assertEquals(
+            ValidationUtils.INVALID_PHONE_MESSAGE,
+            ValidationUtils.validateOptionalContactPhone("987654321")
+        )
+        assertEquals(
+            ValidationUtils.INVALID_PHONE_MESSAGE,
+            ValidationUtils.validateOptionalContactPhone("98765432101")
+        )
+        assertEquals(
+            ValidationUtils.INVALID_PHONE_MESSAGE,
+            ValidationUtils.validateOptionalContactPhone("98765abc10")
+        )
+    }
+
+    @Test
+    fun testMedicineStockMaxCapHundredDoses() {
+        assertNull(ValidationUtils.validateMedicineStock(0))
+        assertNull(ValidationUtils.validateMedicineStock(30))
+        assertNull(ValidationUtils.validateMedicineStock(100))
+        assertNotNull(ValidationUtils.validateMedicineStock(-1))
+        assertNotNull(ValidationUtils.validateMedicineStock(101))
+        assertNotNull(ValidationUtils.validateMedicineStock(500))
+    }
 }

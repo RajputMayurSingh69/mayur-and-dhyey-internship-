@@ -19,6 +19,7 @@ class WidgetCacheSyncHelperTest {
             id = "med_123",
             name = "Aspirin",
             dosage = "75mg",
+            stockCount = 5,
             reminderTimes = mapOf(
                 TimeSlot.MORNING.name to "08:00",
                 TimeSlot.EVENING.name to "18:30",
@@ -86,5 +87,24 @@ class WidgetCacheSyncHelperTest {
         assertEquals("2", MedMateWidget.selectNextPendingDose(doses, noonCal)?.id)
         assertEquals("1", MedMateWidget.selectNextPendingDose(doses, lateNightCal)?.id)
         assertNull(MedMateWidget.selectNextPendingDose(emptyList(), noonCal))
+    }
+
+    @Test
+    fun `buildTodayDoses excludes zero stock doses from pending reminders`() {
+        val outOfStockMed = Medicine(
+            id = "med_zero",
+            name = "ZeroStockMed",
+            dosage = "1 tab",
+            stockCount = 0,
+            reminderTimes = mapOf(TimeSlot.MORNING.name to "08:00")
+        )
+        val result = WidgetCacheSyncHelper.buildTodayDoses(
+            userId = "u1",
+            dateKey = "2026-12-07",
+            medicines = listOf(outOfStockMed),
+            todayRecords = emptyList()
+        )
+        assertEquals(1, result.size)
+        assertEquals(TodayDose.STATUS_MISSED, result[0].status)
     }
 }

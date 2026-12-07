@@ -223,6 +223,9 @@ class AuthRepository(
         val cleanDob = dob.trim()
         val cleanEmail = email.trim().lowercase(Locale.ROOT)
 
+        validateDateOfBirth(cleanDob)?.let { return Result.failure(IllegalArgumentException(it)) }
+        validatePhone(cleanPhone)?.let { return Result.failure(IllegalArgumentException(it)) }
+
         return try {
             val completeSignUpCallable = functions.getHttpsCallable("completeSignUp")
             val data = mapOf(
@@ -438,6 +441,35 @@ class AuthRepository(
         }
     }
 
+    /**
+     * Saves verified DOB (13+) onto an authenticated user's profile when DOB was missing.
+     */
+    suspend fun updateUserDob(userId: String, dob: String, email: String = ""): Result<Unit> {
+        val cleanDob = dob.trim()
+        validateDateOfBirth(cleanDob)?.let { return Result.failure(IllegalArgumentException(it)) }
+        return try {
+            firestore.collection("users").document(userId)
+                .update(
+                    mapOf(
+                        "dob" to cleanDob,
+                        "updatedAt" to System.currentTimeMillis()
+                    )
+                )
+                .await()
+            val cleanEmail = email.trim().lowercase(Locale.ROOT)
+            if (cleanEmail.isNotBlank()) {
+                try {
+                    firestore.collection("users_by_email").document(cleanEmail)
+                        .update(mapOf("dob" to cleanDob, "updatedAt" to System.currentTimeMillis()))
+                        .await()
+                } catch (ignored: Exception) {}
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     fun signOut(context: Context? = null) {
         auth.signOut()
         if (context != null) {
@@ -462,6 +494,7 @@ class AuthRepository(
             try {
                 com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler(appContext)
                     .cancelAllScheduledReminders()
+                MedicineStockStatePrefs.clearAll(appContext)
             } catch (ignored: Exception) {}
             try {
                 CoroutineScope(Dispatchers.IO).launch {

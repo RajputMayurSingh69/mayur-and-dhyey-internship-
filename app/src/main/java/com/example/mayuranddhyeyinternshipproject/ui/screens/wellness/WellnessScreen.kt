@@ -79,6 +79,7 @@ import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.data.model.WellnessLog
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
@@ -126,6 +127,11 @@ fun WellnessScreen(
     var oncologyNote by rememberSaveable { mutableStateOf("") }
     var sleepHours by rememberSaveable { mutableStateOf("") }
     var sleepQuality by rememberSaveable { mutableStateOf("Rested") }
+    var expandedSectionKey by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun toggleSection(key: String) {
+        expandedSectionKey = if (expandedSectionKey == key) null else key
+    }
 
     // Interactive Guided Meditation Breathing Timer
     var isMeditating by remember { mutableStateOf(false) }
@@ -188,46 +194,18 @@ fun WellnessScreen(
             ) {
                 // 1. Personalized Daily Schedule Summary Card (Q1-Q4 + Q7 + Q10)
                 item {
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        elevated = true,
-                        cornerRadius = 22.dp,
-                        contentPadding = PaddingValues(18.dp)
+                    EmeraldExpandableFeatureCard(
+                        icon = Icons.Default.AccessTime,
+                        title = "Your Daily Schedule",
+                        subtitle = "Morning, Afternoon, Evening & Night care plan",
+                        expanded = expandedSectionKey == "schedule",
+                        onToggle = { toggleSection("schedule") },
+                        elevated = true
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.End
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f).padding(end = 6.dp)
-                            ) {
-                                EmeraldIconBox(
-                                    size = 36.dp,
-                                    cornerRadius = 11.dp,
-                                    containerColor = palette.accentSoft,
-                                    borderColor = palette.cardBorder
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.AccessTime,
-                                        contentDescription = null,
-                                        tint = palette.accent,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "Your Daily Schedule",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = PlusJakartaSansFamily,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = palette.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
                             TextButton(onClick = onRetakeQuestionnaire) {
                                 Icon(
                                     imageVector = Icons.Default.Edit,
@@ -246,7 +224,6 @@ fun WellnessScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
                         val times = uiState.profile?.defaultTimes ?: emptyMap()
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -348,7 +325,9 @@ fun WellnessScreen(
                             "Scheduled daily at ${ReminderScheduler.formatDisplayTime(context, uiState.profile!!.meditationTime)}"
                         } else {
                             "Guided 60-second calm breathing for stress & BP relief"
-                        }
+                        },
+                        expanded = expandedSectionKey == "meditation",
+                        onToggle = { toggleSection("meditation") }
                     ) {
                         AnimatedVisibility(visible = isMeditating) {
                             val infiniteTransition = rememberInfiniteTransition(label = "breath")
@@ -452,7 +431,9 @@ fun WellnessScreen(
                         icon = Icons.Default.Favorite,
                         accentColor = bpAccent,
                         title = "Blood Pressure Monitor",
-                        subtitle = "Profile: $bpLabel"
+                        subtitle = "Profile: $bpLabel",
+                        expanded = expandedSectionKey == "bp",
+                        onToggle = { toggleSection("bp") }
                     ) {
                         Text(
                             text = if (uiState.bpStatus == "bp_low") {
@@ -511,7 +492,9 @@ fun WellnessScreen(
                             icon = Icons.Default.Bloodtype,
                             accentColor = palette.refillWarningText,
                             title = "Diabetes & Glucose Care",
-                            subtitle = "Profile: $diabLabel"
+                            subtitle = "Profile: $diabLabel",
+                            expanded = expandedSectionKey == "diabetes",
+                            onToggle = { toggleSection("diabetes") }
                         ) {
                             Text(
                                 text = "Log fasting or post-meal glucose regularly and keep meal-time meds consistent.",
@@ -586,7 +569,9 @@ fun WellnessScreen(
                             icon = Icons.Default.HealthAndSafety,
                             accentColor = palette.accent2,
                             title = "Oncology Supportive Care",
-                            subtitle = cancerLabel
+                            subtitle = cancerLabel,
+                            expanded = expandedSectionKey == "cancer",
+                            onToggle = { toggleSection("cancer") }
                         ) {
                             Text(
                                 text = "Track daily hydration and note any fatigue, nausea, or pain symptoms for your oncologist visit.",
@@ -650,7 +635,9 @@ fun WellnessScreen(
                             icon = Icons.Default.Spa,
                             accentColor = palette.takenBadgeText,
                             title = "Habit & Recovery Companion",
-                            subtitle = habitLabel
+                            subtitle = "${uiState.recoveryDaysClean} Days Clean • $habitLabel",
+                            expanded = expandedSectionKey == "habit",
+                            onToggle = { toggleSection("habit") }
                         ) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
@@ -713,7 +700,9 @@ fun WellnessScreen(
                         icon = Icons.Default.Bedtime,
                         accentColor = palette.accent2,
                         title = "Sleep Care & Wind-Down",
-                        subtitle = sleepLabel
+                        subtitle = sleepLabel,
+                        expanded = expandedSectionKey == "sleep",
+                        onToggle = { toggleSection("sleep") }
                     ) {
                         Text(
                             text = when (uiState.sleepStatus) {
@@ -784,41 +773,32 @@ fun WellnessScreen(
                     }
                 }
 
-                // 8. Recent Wellness Activity Logs
+                // 8. Recent Wellness Activity Logs (Compact Box)
                 item {
-                    Text(
-                        text = "Recent Wellness Check-Ins",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = PlusJakartaSansFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = palette.textPrimary
-                    )
-                }
-
-                if (uiState.logs.isEmpty()) {
-                    item {
-                        EmeraldCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = 18.dp,
-                            showGlow = false,
-                            contentPadding = PaddingValues(16.dp)
-                        ) {
+                    EmeraldExpandableFeatureCard(
+                        icon = Icons.Default.CheckCircle,
+                        title = "Recent Wellness Check-Ins",
+                        subtitle = if (uiState.logs.isEmpty()) {
+                            "No check-ins logged yet"
+                        } else {
+                            "${uiState.logs.size} check-in(s) logged"
+                        },
+                        expanded = expandedSectionKey == "logs",
+                        onToggle = { toggleSection("logs") }
+                    ) {
+                        if (uiState.logs.isEmpty()) {
                             Text(
-                                text = "No wellness check-ins logged yet. Use any tracker above to save your readings.",
+                                text = "No wellness check-ins logged yet. Open any tracker above to save your readings.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = palette.textSecondary
                             )
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                uiState.logs.forEach { log ->
+                                    WellnessLogRow(log)
+                                }
+                            }
                         }
-                    }
-                } else {
-                    items(
-                        items = uiState.logs,
-                        key = { log ->
-                            log.id.ifBlank { "${log.category}_${log.timestamp}_${log.value}" }
-                        }
-                    ) { log ->
-                        WellnessLogRow(log)
                     }
                 }
             }
@@ -832,52 +812,19 @@ private fun WellnessSectionCard(
     accentColor: Color,
     title: String,
     subtitle: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    val palette = MedMateColors.current
-    EmeraldCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 22.dp,
-        contentPadding = PaddingValues(18.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            EmeraldIconBox(
-                size = 42.dp,
-                cornerRadius = 14.dp,
-                containerColor = accentColor.copy(alpha = 0.14f),
-                borderColor = accentColor.copy(alpha = 0.30f)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = PlusJakartaSansFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                    color = palette.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(14.dp))
-        content()
-    }
+    EmeraldExpandableFeatureCard(
+        icon = icon,
+        accentColor = accentColor,
+        title = title,
+        subtitle = subtitle,
+        expanded = expanded,
+        onToggle = onToggle,
+        content = { content() }
+    )
 }
 
 @Composable

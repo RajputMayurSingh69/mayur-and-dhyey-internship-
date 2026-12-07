@@ -87,6 +87,17 @@ object AlarmActionHandler {
                             scheduledTime = alarm.scheduledTime
                         )
                         result.onSuccess { doseResult ->
+                            if (doseResult.medicineExists) {
+                                com.example.mayuranddhyeyinternshipproject.data.repository.MedicineStockStatePrefs
+                                    .setMedicineStock(appContext, alarm.medicineId, doseResult.updatedStockCount)
+                                com.example.mayuranddhyeyinternshipproject.data.repository.LowStockAlertPreferences(appContext)
+                                    .notifyIfLowStock(
+                                        medicineId = alarm.medicineId,
+                                        medicineName = alarm.medicineName,
+                                        stockCount = doseResult.updatedStockCount,
+                                        refillAt = doseResult.refillAt
+                                    )
+                            }
                             val todayKey = com.example.mayuranddhyeyinternshipproject.widget.WidgetCacheSyncHelper.currentDateKey()
                             val roomDoseId = com.example.mayuranddhyeyinternshipproject.data.local.TodayDose.buildId(
                                 todayKey,
@@ -101,15 +112,6 @@ object AlarmActionHandler {
                                     com.example.mayuranddhyeyinternshipproject.data.local.TodayDose.STATUS_TAKEN
                                 )
                             com.example.mayuranddhyeyinternshipproject.widget.WidgetCacheSyncHelper.refreshWidgetOnly(appContext)
-                            if (doseResult.medicineExists) {
-                                com.example.mayuranddhyeyinternshipproject.data.repository.LowStockAlertPreferences(appContext)
-                                    .notifyIfLowStock(
-                                        medicineId = alarm.medicineId,
-                                        medicineName = alarm.medicineName,
-                                        stockCount = doseResult.updatedStockCount,
-                                        refillAt = doseResult.refillAt
-                                    )
-                            }
                         }
                     }
                 }

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import com.google.firebase.auth.PhoneAuthProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,15 +75,48 @@ class ProfileViewModel(
             _uiState.update { it.copy(errorMessage = "Full name cannot be empty.") }
             return
         }
+        if (dob.isNotBlank()) {
+            ValidationUtils.validateDateOfBirth(dob)?.let { dobErr ->
+                _uiState.update { it.copy(errorMessage = dobErr) }
+                return
+            }
+        }
 
-        val cleanPhone = phone.filter { it.isDigit() }
+        val isLegacyUntouchedMasked = phone.trim() == current.phone &&
+            current.phone.startsWith("******") &&
+            current.fullPhone.isBlank()
+
+        val cleanPhone = if (isLegacyUntouchedMasked) {
+            current.phone
+        } else {
+            val digits = phone.filter { it.isDigit() }
+            ValidationUtils.validatePhone(digits)?.let { phoneErr ->
+                _uiState.update { it.copy(errorMessage = phoneErr) }
+                return
+            }
+            digits
+        }
+
+        ValidationUtils.validateOptionalContactPhone(pharmacyContact)?.let { err ->
+            _uiState.update { it.copy(errorMessage = err) }
+            return
+        }
+        ValidationUtils.validateOptionalContactPhone(doctorContact)?.let { err ->
+            _uiState.update { it.copy(errorMessage = err) }
+            return
+        }
+
         val currentCleanPhone = (current.fullPhone.ifBlank { current.phone }).filter { it.isDigit() }
 
         val updated = current.copy(
             fullName = fullName.trim(),
             dob = dob.trim(),
-            phone = if (cleanPhone == currentCleanPhone) current.phone else "******" + cleanPhone.takeLast(4),
-            fullPhone = cleanPhone,
+            phone = when {
+                isLegacyUntouchedMasked -> current.phone
+                cleanPhone == currentCleanPhone -> current.phone.ifBlank { "******" + cleanPhone.takeLast(4) }
+                else -> "******" + cleanPhone.takeLast(4)
+            },
+            fullPhone = if (isLegacyUntouchedMasked) current.fullPhone else cleanPhone,
             defaultTimes = defaultTimes,
             pharmacyName = pharmacyName.trim(),
             pharmacyContact = pharmacyContact.trim(),
@@ -91,7 +125,7 @@ class ProfileViewModel(
         )
 
         // Check if phone has changed and needs OTP verification
-        if (cleanPhone.length == 10 && cleanPhone != currentCleanPhone && activity != null) {
+        if (!isLegacyUntouchedMasked && cleanPhone.length == 10 && cleanPhone != currentCleanPhone && activity != null) {
             _uiState.update { it.copy(isSaving = true, errorMessage = null) }
             authRepository.sendPhoneOtp(
                 activity = activity,

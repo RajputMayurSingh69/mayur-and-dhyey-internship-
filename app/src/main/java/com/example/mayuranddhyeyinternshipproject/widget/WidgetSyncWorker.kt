@@ -16,8 +16,11 @@ import com.example.mayuranddhyeyinternshipproject.data.model.Medicine
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.data.repository.HistoryRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.LowStockAlertPreferences
+import com.example.mayuranddhyeyinternshipproject.data.repository.MedicineStockStatePrefs
+import com.example.mayuranddhyeyinternshipproject.data.repository.OutOfStockException
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
 import com.example.mayuranddhyeyinternshipproject.reminder.AlarmStateManager
+import com.example.mayuranddhyeyinternshipproject.reminder.NotificationHelper
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import java.text.SimpleDateFormat
@@ -139,6 +142,11 @@ class WidgetSyncWorker(
                         )
                     }
                     if (doseResult.medicineExists) {
+                        MedicineStockStatePrefs.setMedicineStock(
+                            applicationContext,
+                            dose.medicineId,
+                            doseResult.updatedStockCount
+                        )
                         lowStockPrefs.notifyIfLowStock(
                             medicineId = dose.medicineId,
                             medicineName = dose.medicineName,
@@ -147,9 +155,18 @@ class WidgetSyncWorker(
                         )
                     }
                 },
-                onFailure = {
-                    // Keep the row queued so WorkManager retries with exponential backoff
-                    anyFailure = true
+                onFailure = { error ->
+                    if (error is OutOfStockException) {
+                        dao.deletePendingSyncById(syncRow.id)
+                        MedicineStockStatePrefs.setMedicineStock(applicationContext, dose.medicineId, 0)
+                        NotificationHelper(applicationContext).showUpdateStockReminderNotification(
+                            medicineId = dose.medicineId,
+                            medicineName = dose.medicineName
+                        )
+                    } else {
+                        // Keep the row queued so WorkManager retries with exponential backoff
+                        anyFailure = true
+                    }
                 }
             )
         }

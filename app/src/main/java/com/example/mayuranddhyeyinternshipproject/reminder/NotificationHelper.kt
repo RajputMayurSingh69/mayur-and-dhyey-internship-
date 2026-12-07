@@ -164,7 +164,11 @@ class NotificationHelper(private val context: Context) {
         medicineName: String,
         stockCount: Int
     ) {
-        val alertText = "$medicineName sirf $stockCount bachi hain! Nayi mangwa lijiye."
+        val alertText = if (stockCount == 1) {
+            "Only 1 unit left of $medicineName! Please order a refill soon."
+        } else {
+            "Only $stockCount left of $medicineName! Please order a refill soon."
+        }
         val safeId = ("low_stock_$medicineId".hashCode() and 0x7FFFFFFF).let {
             if (it == 0) 8801 else it
         }
@@ -194,6 +198,63 @@ class NotificationHelper(private val context: Context) {
         try {
             NotificationManagerCompat.from(context).notify(safeId, notification)
         } catch (ignored: SecurityException) {
+        } catch (ignored: Exception) {}
+    }
+
+    /**
+     * Shown at scheduled reminder time when a medicine's stock is 0 instead of ringing the alarm.
+     */
+    fun showUpdateStockReminderNotification(
+        medicineId: String,
+        medicineName: String
+    ) {
+        val alertText =
+            "Please update the stock details for $medicineName. Stock is 0, so the reminder alarm is paused until you refill it."
+        val safeId = ("out_of_stock_$medicineId".hashCode() and 0x7FFFFFFF).let {
+            if (it == 0) 8802 else it
+        }
+
+        val launchIntent = Intent(context, com.example.mayuranddhyeyinternshipproject.MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentIntent = PendingIntent.getActivity(
+            context,
+            safeId,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Update Stock for $medicineName")
+            .setContentText(alertText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(alertText))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(contentIntent)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(safeId, notification)
+        } catch (ignored: SecurityException) {
+        } catch (ignored: Exception) {}
+
+        try {
+            if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null) {
+                CoroutineScope(Dispatchers.IO).launch {
+                    com.example.mayuranddhyeyinternshipproject.data.repository.NotificationRepository(context)
+                        .addNotification(
+                            title = "Update Stock for $medicineName",
+                            message = alertText,
+                            medicineName = medicineName,
+                            dosage = "Stock: 0",
+                            slotName = "Stock Update",
+                            scheduledTime = ""
+                        )
+                }
+            }
         } catch (ignored: Exception) {}
     }
 
@@ -239,5 +300,6 @@ class NotificationHelper(private val context: Context) {
         const val EXTRA_SCHEDULED_TIME = "extra_scheduled_time"
         const val EXTRA_IS_ONE_SHOT = "extra_is_one_shot"
         const val EXTRA_IS_WELLNESS_REMINDER = "extra_is_wellness_reminder"
+        const val EXTRA_STOCK_COUNT = "extra_stock_count"
     }
 }

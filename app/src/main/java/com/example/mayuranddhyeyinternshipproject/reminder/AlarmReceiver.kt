@@ -31,6 +31,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val scheduledTime = intent.getStringExtra(NotificationHelper.EXTRA_SCHEDULED_TIME) ?: ""
         val isOneShot = intent.getBooleanExtra(NotificationHelper.EXTRA_IS_ONE_SHOT, false)
         val isWellnessReminder = intent.getBooleanExtra(NotificationHelper.EXTRA_IS_WELLNESS_REMINDER, false)
+        val intentStockCount = intent.getIntExtra(NotificationHelper.EXTRA_STOCK_COUNT, 1)
 
         val currentUser = try {
             FirebaseAuth.getInstance().currentUser
@@ -51,6 +52,40 @@ class AlarmReceiver : BroadcastReceiver() {
         }
 
         val userId = rawUserId.ifBlank { currentUser.uid }
+
+        // If medicine stock is 0, do NOT ring the alarm; notify the user in English to update stock first.
+        val resolvedStockCount = if (!isWellnessReminder && !medicineId.startsWith("test_")) {
+            com.example.mayuranddhyeyinternshipproject.data.repository.MedicineStockStatePrefs
+                .getMedicineStock(context, medicineId, intentStockCount)
+        } else {
+            intentStockCount
+        }
+
+        if (!isWellnessReminder && !medicineId.startsWith("test_") && resolvedStockCount <= 0) {
+            if (!isOneShot && scheduledTime.contains(":")) {
+                AlarmStateManager.markFiredToday(context, medicineId, slotName)
+                val slot = TimeSlot.fromString(slotName)
+                val outOfStockMed = Medicine(
+                    id = medicineId,
+                    userId = userId,
+                    name = medicineName,
+                    dosage = dosage,
+                    stockCount = 0,
+                    reminderTimes = mapOf(slot.name to scheduledTime)
+                )
+                ReminderScheduler(context).scheduleExactSlotAlarm(
+                    medicine = outOfStockMed,
+                    slot = slot,
+                    timeStr = scheduledTime,
+                    forceTomorrow = true
+                )
+            }
+            NotificationHelper(context).showUpdateStockReminderNotification(
+                medicineId = medicineId,
+                medicineName = medicineName
+            )
+            return
+        }
 
         val notificationId = ((medicineId.hashCode().toLong() * 31 + slotName.hashCode()) and 0x7FFFFFFF).toInt()
             .let { if (it == 0) 7701 else it }
@@ -75,6 +110,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     userId = userId,
                     name = medicineName,
                     dosage = dosage,
+                    stockCount = resolvedStockCount,
                     reminderTimes = mapOf(slot.name to scheduledTime)
                 )
                 ReminderScheduler(context).scheduleExactSlotAlarm(

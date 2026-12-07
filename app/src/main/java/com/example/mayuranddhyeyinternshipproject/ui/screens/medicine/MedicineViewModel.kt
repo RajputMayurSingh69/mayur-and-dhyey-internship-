@@ -11,6 +11,7 @@ import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.MedicineRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -129,16 +130,24 @@ class MedicineViewModel(
             _uiState.update { it.copy(errorMessage = "Dosage is required (e.g., 500 mg, 1 tablet).") }
             return
         }
-        if (stockCount !in 0..10000) {
-            _uiState.update { it.copy(errorMessage = "Current stock must be between 0 and 10000.") }
+        if (stockCount !in 0..100) {
+            _uiState.update { it.copy(errorMessage = "Current stock must be between 0 and 100 doses.") }
             return
         }
-        if (refillAt !in 0..10000) {
-            _uiState.update { it.copy(errorMessage = "Refill alert threshold must be between 0 and 10000.") }
+        if (refillAt !in 0..100) {
+            _uiState.update { it.copy(errorMessage = "Refill alert threshold must be between 0 and 100 doses.") }
             return
         }
         if (reminderTimes.values.none { it.isNotBlank() }) {
             _uiState.update { it.copy(errorMessage = "Please enable at least one reminder time slot.") }
+            return
+        }
+        ValidationUtils.validateOptionalContactPhone(pharmacyContact)?.let { err ->
+            _uiState.update { it.copy(errorMessage = err) }
+            return
+        }
+        ValidationUtils.validateOptionalContactPhone(doctorContact)?.let { err ->
+            _uiState.update { it.copy(errorMessage = err) }
             return
         }
 
@@ -178,6 +187,8 @@ class MedicineViewModel(
             result.fold(
                 onSuccess = { savedId ->
                     val fullMedicine = medicineToSave.copy(id = savedId)
+                    com.example.mayuranddhyeyinternshipproject.data.repository.MedicineStockStatePrefs
+                        .setMedicineStock(context, savedId, stockCount)
                     scheduler.scheduleMedicineReminders(
                         medicine = fullMedicine,
                         allowImmediateIfCurrentMinute = true,
@@ -200,6 +211,8 @@ class MedicineViewModel(
         viewModelScope.launch {
             val scheduler = ReminderScheduler(context)
             scheduler.cancelMedicineReminders(medicineId)
+            com.example.mayuranddhyeyinternshipproject.data.repository.MedicineStockStatePrefs
+                .removeMedicine(context, medicineId)
 
             medicineRepository.deleteMedicine(uid, medicineId)
         }

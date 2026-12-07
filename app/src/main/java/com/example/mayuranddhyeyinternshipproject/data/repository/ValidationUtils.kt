@@ -11,6 +11,22 @@ import java.util.Locale
  */
 object ValidationUtils {
 
+    const val MINIMUM_AGE_YEARS = 13
+    const val MAX_MEDICINE_STOCK_DOSES = 100
+    const val AGE_RESTRICTION_MESSAGE = "Minimum age 13 honi chahiye app use karne ke liye."
+    const val INVALID_PHONE_MESSAGE = "Invalid number! Contact number strictly 10 digits ka hona chahiye."
+
+    /**
+     * Validates medicine stock / refill threshold: must be between 0 and 100 doses.
+     */
+    fun validateMedicineStock(count: Int): String? {
+        return if (count !in 0..MAX_MEDICINE_STOCK_DOSES) {
+            "Stock must be between 0 and $MAX_MEDICINE_STOCK_DOSES doses."
+        } else {
+            null
+        }
+    }
+
     /**
      * Validates full name: required, letters and spaces only.
      */
@@ -25,7 +41,34 @@ object ValidationUtils {
     }
 
     /**
-     * Validates date of birth: required, valid past date (YYYY-MM-DD), user must be at least 1 year old.
+     * Calculates age in completed years from YYYY-MM-DD, or null if invalid/future.
+     */
+    fun calculateAgeYears(dob: String, today: Calendar = Calendar.getInstance()): Int? {
+        val trimmed = dob.trim()
+        if (trimmed.isEmpty()) return null
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
+        val date = try {
+            sdf.parse(trimmed)
+        } catch (_: Exception) {
+            return null
+        } ?: return null
+
+        val dobCal = Calendar.getInstance().apply { time = date }
+        if (dobCal.after(today)) return null
+
+        var age = today.get(Calendar.YEAR) - dobCal.get(Calendar.YEAR)
+        val todayMonth = today.get(Calendar.MONTH)
+        val dobMonth = dobCal.get(Calendar.MONTH)
+        if (todayMonth < dobMonth ||
+            (todayMonth == dobMonth && today.get(Calendar.DAY_OF_MONTH) < dobCal.get(Calendar.DAY_OF_MONTH))
+        ) {
+            age--
+        }
+        return age
+    }
+
+    /**
+     * Validates date of birth: required, valid past date (YYYY-MM-DD), user must be at least 13 years old.
      */
     fun validateDateOfBirth(dob: String): String? {
         val trimmed = dob.trim()
@@ -44,25 +87,33 @@ object ValidationUtils {
             return "Date of birth cannot be in the future."
         }
 
-        var age = today.get(Calendar.YEAR) - dobCal.get(Calendar.YEAR)
-        if (today.get(Calendar.DAY_OF_YEAR) < dobCal.get(Calendar.DAY_OF_YEAR)) {
-            age--
-        }
-
-        if (age < 1) {
-            return "User must be at least 1 year old."
+        val age = calculateAgeYears(trimmed, today) ?: return "Invalid date."
+        if (age < MINIMUM_AGE_YEARS) {
+            return AGE_RESTRICTION_MESSAGE
         }
         return null
     }
 
     /**
-     * Validates phone: exactly 10 digits, digits only. Reject letters and symbols.
+     * Validates phone: strictly 10 digits, digits only. Reject letters, symbols, < 10, or > 10 digits.
      */
     fun validatePhone(phone: String): String? {
         val trimmed = phone.trim()
         if (trimmed.isEmpty()) return "Phone number is required."
         if (!trimmed.matches(Regex("^[0-9]{10}$"))) {
-            return "Phone number must be exactly 10 digits without symbols."
+            return INVALID_PHONE_MESSAGE
+        }
+        return null
+    }
+
+    /**
+     * Validates optional contact phone fields: allows blank, otherwise must be strictly 10 digits.
+     */
+    fun validateOptionalContactPhone(phone: String): String? {
+        val trimmed = phone.trim()
+        if (trimmed.isEmpty()) return null
+        if (!trimmed.matches(Regex("^[0-9]{10}$"))) {
+            return INVALID_PHONE_MESSAGE
         }
         return null
     }

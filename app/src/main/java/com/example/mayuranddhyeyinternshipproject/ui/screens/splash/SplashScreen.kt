@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
@@ -115,17 +116,28 @@ fun SplashScreen(
                         SplashDestination.VERIFY_EMAIL
                     } else {
                         val serverResult = userRepository.fetchUserProfileFromServer(uid)
+                        var ageBlocked = false
                         val onboardingDone = serverResult.fold(
                             onSuccess = { profile ->
-                                val done = profile?.onboardingCompleted == true
-                                securityPreferences.setOnboardingCompleted(uid, done)
-                                done
+                                val dobInvalid = profile?.dob?.isNotBlank() == true &&
+                                    ValidationUtils.validateDateOfBirth(profile.dob) != null
+                                if (dobInvalid) {
+                                    ageBlocked = true
+                                    false
+                                } else {
+                                    val done = profile?.onboardingCompleted == true
+                                    securityPreferences.setOnboardingCompleted(uid, done)
+                                    done
+                                }
                             },
                             onFailure = {
                                 securityPreferences.isOnboardingCompleted(uid)
                             }
                         )
-                        if (onboardingDone) {
+                        if (ageBlocked) {
+                            authRepository.signOut(context)
+                            SplashDestination.LOGIN
+                        } else if (onboardingDone) {
                             SplashDestination.HOME
                         } else {
                             authRepository.signOut(context)

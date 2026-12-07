@@ -26,7 +26,6 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.PrivacyTip
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -297,7 +296,7 @@ fun SettingsScreen(
 
                     // 3. Legal & Policies Card
                     Text(
-                        text = "Legal & Security",
+                        text = "Legal",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = palette.textSecondary
                     )
@@ -323,18 +322,6 @@ fun SettingsScreen(
                             title = "Privacy Policy",
                             subtitle = "How personal health data is protected and encrypted",
                             onClick = onNavigateToPrivacy
-                        )
-
-                        HorizontalDivider(
-                            color = palette.cardBorder,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-
-                        SettingsRow(
-                            icon = Icons.Default.Shield,
-                            title = "Security & Encryption",
-                            subtitle = "AES-256 local encryption & Firestore tenant rules",
-                            onClick = {}
                         )
                     }
 

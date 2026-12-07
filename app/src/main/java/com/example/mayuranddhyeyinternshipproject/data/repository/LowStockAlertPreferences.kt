@@ -63,3 +63,50 @@ class LowStockAlertPreferences(private val context: Context) {
         }
     }
 }
+
+/**
+ * Synchronous SharedPreferences cache storing each medicine's latest stockCount so AlarmReceiver
+ * can instantly skip alarm ringing when stock is 0 and instead show an English update-stock message.
+ */
+object MedicineStockStatePrefs {
+
+    private const val PREFS_NAME = "medmate_medicine_stock_cache"
+    private const val KEY_PREFIX = "stock_"
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun setMedicineStock(context: Context, medicineId: String, stockCount: Int) {
+        if (medicineId.isBlank()) return
+        prefs(context).edit().putInt(KEY_PREFIX + medicineId, stockCount.coerceAtLeast(0)).apply()
+    }
+
+    fun saveMedicineStocks(
+        context: Context,
+        medicines: List<com.example.mayuranddhyeyinternshipproject.data.model.Medicine>
+    ) {
+        val editor = prefs(context).edit()
+        medicines.forEach { med ->
+            if (med.id.isNotBlank()) {
+                editor.putInt(KEY_PREFIX + med.id, med.stockCount.coerceAtLeast(0))
+            }
+        }
+        editor.apply()
+    }
+
+    fun getMedicineStock(context: Context, medicineId: String, fallback: Int): Int {
+        if (medicineId.isBlank()) return fallback
+        val p = prefs(context)
+        val key = KEY_PREFIX + medicineId
+        return if (p.contains(key)) p.getInt(key, fallback) else fallback
+    }
+
+    fun removeMedicine(context: Context, medicineId: String) {
+        if (medicineId.isBlank()) return
+        prefs(context).edit().remove(KEY_PREFIX + medicineId).apply()
+    }
+
+    fun clearAll(context: Context) {
+        prefs(context).edit().clear().apply()
+    }
+}

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
+import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import com.google.firebase.auth.PhoneAuthCredential
 import com.google.firebase.auth.PhoneAuthProvider
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +39,9 @@ data class AuthUiState(
     val switchToTab: AuthTab? = null,
     val prefillEmail: String? = null,
     val prefillName: String? = null,
-    val pendingGoogleCredential: com.google.firebase.auth.AuthCredential? = null
+    val pendingGoogleCredential: com.google.firebase.auth.AuthCredential? = null,
+    val ageRestrictionPopupMessage: String? = null,
+    val pendingAgeVerificationProfile: UserProfile? = null
 )
 
 class AuthViewModel(
@@ -59,43 +62,33 @@ class AuthViewModel(
 
     /**
      * Signs in with email and password.
-     * If user is unverified, marks isEmailVerificationPending = true.
+     * Enforces minimum age 13 check on entered/stored DOB before allowing entry.
      */
-    fun signIn(email: String, pass: String) {
+    fun signIn(
+        email: String,
+        pass: String,
+        enteredDob: String = "",
+        context: Context? = null
+    ) {
+        if (enteredDob.isNotBlank()) {
+            val dobErr = ValidationUtils.validateDateOfBirth(enteredDob)
+            if (dobErr != null) {
+                _uiState.update { it.copy(isLoading = false, ageRestrictionPopupMessage = dobErr, errorMessage = dobErr) }
+                return
+            }
+        }
         val pendingCred = _uiState.value.pendingGoogleCredential
         _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
         viewModelScope.launch {
             val result = authRepository.signIn(email, pass, pendingCred)
             result.fold(
                 onSuccess = { profile ->
-                    securityPreferences?.cachedUserId = profile.uid
-                    securityPreferences?.cachedUserName = profile.fullName
-
-                    if (authRepository.isEmailVerified()) {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                isSuccess = true,
-                                isEmailVerificationPending = false,
-                                userProfile = profile,
-                                pendingGoogleCredential = null,
-                                errorMessage = null,
-                                infoMessage = null
-                            )
-                        }
-                    } else {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                isSuccess = false,
-                                isEmailVerificationPending = true,
-                                userProfile = profile,
-                                pendingGoogleCredential = null,
-                                errorMessage = null,
-                                infoMessage = null
-                            )
-                        }
-                    }
+                    handleSignedInProfileWithAgeCheck(
+                        profile = profile,
+                        enteredDob = enteredDob,
+                        needsEmailVerification = !authRepository.isEmailVerified(),
+                        context = context
+                    )
                 },
                 onFailure = { error ->
                     val msg = error.localizedMessage ?: "Sign in failed"
@@ -155,6 +148,14 @@ class AuthViewModel(
         pass: String,
         activity: Activity? = null
     ) {
+        ValidationUtils.validateDateOfBirth(dob)?.let { dobErr ->
+            _uiState.update { it.copy(isLoading = false, ageRestrictionPopupMessage = dobErr, errorMessage = dobErr) }
+            return
+        }
+        ValidationUtils.validatePhone(phone)?.let { phoneErr ->
+            _uiState.update { it.copy(isLoading = false, errorMessage = phoneErr) }
+            return
+        }
         if (activity != null) {
             startSignUpWithPhoneOtp(activity, fullName, dob, phone, email, pass)
         } else {
@@ -213,6 +214,14 @@ class AuthViewModel(
         email: String,
         pass: String
     ) {
+        ValidationUtils.validateDateOfBirth(dob)?.let { dobErr ->
+            _uiState.update { it.copy(isLoading = false, ageRestrictionPopupMessage = dobErr, errorMessage = dobErr) }
+            return
+        }
+        ValidationUtils.validatePhone(phone)?.let { phoneErr ->
+            _uiState.update { it.copy(isLoading = false, errorMessage = phoneErr) }
+            return
+        }
         _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
         viewModelScope.launch {
             val createResult = authRepository.createAuthUser(email, pass)
@@ -504,28 +513,33 @@ class AuthViewModel(
 
     /**
      * Signs in with Google credential.
+     * Enforces minimum age 13 check on entered/stored DOB before allowing entry.
      */
     fun signInWithGoogle(
         credential: com.google.firebase.auth.AuthCredential,
         googleEmail: String = "",
-        googleName: String = ""
+        googleName: String = "",
+        enteredDob: String = "",
+        context: Context? = null
     ) {
+        if (enteredDob.isNotBlank()) {
+            val dobErr = ValidationUtils.validateDateOfBirth(enteredDob)
+            if (dobErr != null) {
+                _uiState.update { it.copy(isLoading = false, ageRestrictionPopupMessage = dobErr, errorMessage = dobErr) }
+                return
+            }
+        }
         _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
         viewModelScope.launch {
             val result = authRepository.signInWithGoogleCredential(credential, googleEmail, googleName)
             result.fold(
                 onSuccess = { profile ->
-                    securityPreferences?.cachedUserId = profile.uid
-                    securityPreferences?.cachedUserName = profile.fullName
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            isSuccess = true,
-                            userProfile = profile,
-                            errorMessage = null,
-                            infoMessage = null
-                        )
-                    }
+                    handleSignedInProfileWithAgeCheck(
+                        profile = profile,
+                        enteredDob = enteredDob,
+                        needsEmailVerification = false,
+                        context = context
+                    )
                 },
                 onFailure = { error ->
                     val msg = error.localizedMessage ?: "Google sign in failed"
@@ -599,6 +613,132 @@ class AuthViewModel(
     fun signOut(context: Context? = null) {
         authRepository.signOut(context)
         _uiState.value = AuthUiState()
+    }
+
+    private suspend fun handleSignedInProfileWithAgeCheck(
+        profile: UserProfile,
+        enteredDob: String,
+        needsEmailVerification: Boolean,
+        context: Context?
+    ) {
+        val cleanEnteredDob = enteredDob.trim()
+        val storedDob = profile.dob.trim()
+
+        if (cleanEnteredDob.isNotBlank()) {
+            val enteredErr = ValidationUtils.validateDateOfBirth(cleanEnteredDob)
+            if (enteredErr != null) {
+                authRepository.signOut(context)
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isSuccess = false,
+                        pendingAgeVerificationProfile = null,
+                        pendingGoogleCredential = null,
+                        ageRestrictionPopupMessage = ValidationUtils.AGE_RESTRICTION_MESSAGE,
+                        errorMessage = ValidationUtils.AGE_RESTRICTION_MESSAGE
+                    )
+                }
+                return
+            }
+        }
+
+        val resolvedProfile = if (storedDob.isNotBlank()) {
+            val storedErr = ValidationUtils.validateDateOfBirth(storedDob)
+            if (storedErr != null) {
+                authRepository.signOut(context)
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isSuccess = false,
+                        pendingAgeVerificationProfile = null,
+                        pendingGoogleCredential = null,
+                        ageRestrictionPopupMessage = ValidationUtils.AGE_RESTRICTION_MESSAGE,
+                        errorMessage = ValidationUtils.AGE_RESTRICTION_MESSAGE
+                    )
+                }
+                return
+            }
+            profile
+        } else if (cleanEnteredDob.isNotBlank()) {
+            authRepository.updateUserDob(profile.uid, cleanEnteredDob, profile.email)
+            profile.copy(dob = cleanEnteredDob)
+        } else {
+            // Existing/Google account missing DOB -> ask user to verify DOB (13+) before entering app
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    isSuccess = false,
+                    pendingAgeVerificationProfile = profile,
+                    pendingGoogleCredential = null
+                )
+            }
+            return
+        }
+
+        securityPreferences?.cachedUserId = resolvedProfile.uid
+        securityPreferences?.cachedUserName = resolvedProfile.fullName
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                isSuccess = !needsEmailVerification,
+                isEmailVerificationPending = needsEmailVerification,
+                userProfile = resolvedProfile,
+                pendingGoogleCredential = null,
+                pendingAgeVerificationProfile = null,
+                errorMessage = null,
+                infoMessage = null
+            )
+        }
+    }
+
+    fun submitPendingAgeVerification(dob: String, context: Context?) {
+        val pendingProfile = _uiState.value.pendingAgeVerificationProfile ?: return
+        val dobErr = ValidationUtils.validateDateOfBirth(dob)
+        if (dobErr != null) {
+            authRepository.signOut(context)
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    isSuccess = false,
+                    pendingAgeVerificationProfile = null,
+                    ageRestrictionPopupMessage = dobErr,
+                    errorMessage = dobErr
+                )
+            }
+            return
+        }
+
+        _uiState.update { it.copy(isLoading = true) }
+        viewModelScope.launch {
+            authRepository.updateUserDob(pendingProfile.uid, dob.trim(), pendingProfile.email)
+            val updated = pendingProfile.copy(dob = dob.trim())
+            val needsVerify = !isGoogleUser() && !authRepository.isEmailVerified()
+            securityPreferences?.cachedUserId = updated.uid
+            securityPreferences?.cachedUserName = updated.fullName
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    isSuccess = !needsVerify,
+                    isEmailVerificationPending = needsVerify,
+                    userProfile = updated,
+                    pendingAgeVerificationProfile = null,
+                    errorMessage = null
+                )
+            }
+        }
+    }
+
+    fun cancelPendingAgeVerification(context: Context?) {
+        authRepository.signOut(context)
+        _uiState.update { it.copy(pendingAgeVerificationProfile = null, isLoading = false) }
+    }
+
+    fun dismissAgeRestrictionPopup() {
+        _uiState.update { it.copy(ageRestrictionPopupMessage = null) }
+    }
+
+    fun showAgeRestrictionPopup(message: String = ValidationUtils.AGE_RESTRICTION_MESSAGE) {
+        _uiState.update { it.copy(ageRestrictionPopupMessage = message, isLoading = false) }
     }
 
     fun clearTabSwitch() {

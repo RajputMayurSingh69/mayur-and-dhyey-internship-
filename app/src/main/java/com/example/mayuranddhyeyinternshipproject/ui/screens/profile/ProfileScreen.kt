@@ -56,8 +56,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
@@ -100,13 +102,21 @@ fun ProfileScreen(
 
     var showSuccessToast by remember { mutableStateOf(false) }
     var enteredPhoneOtp by rememberSaveable { mutableStateOf("") }
+    var phoneError by rememberSaveable { mutableStateOf<String?>(null) }
+    var invalidPhonePopupMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var expandedProfileSection by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun toggleProfileSection(key: String) {
+        expandedProfileSection = if (expandedProfileSection == key) null else key
+    }
 
     LaunchedEffect(uiState.profile) {
         uiState.profile?.let { prof ->
             fullName = prof.fullName
             email = prof.email
-            phone = prof.phone
+            phone = prof.fullPhone.ifBlank { prof.phone }
             dob = prof.dob
+            phoneError = null
 
             TimeSlot.entries.forEach { slot ->
                 prof.defaultTimes[slot.name]?.let { defaultTimes[slot.name] = it }
@@ -264,23 +274,15 @@ fun ProfileScreen(
                         }
                     }
 
-                    // 1. Personal Details Card
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 22.dp,
-                        contentPadding = PaddingValues(18.dp)
+                    // 1. Personal Details Card (1-tap expandable box)
+                    val profileErrorText = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
+                    EmeraldExpandableFeatureCard(
+                        icon = Icons.Default.Person,
+                        title = "Personal Details",
+                        subtitle = "${fullName.ifBlank { "User" }} • ${phone.ifBlank { "Add phone number" }}",
+                        expanded = expandedProfileSection == "personal" || phoneError != null,
+                        onToggle = { toggleProfileSection("personal") }
                     ) {
-                        Text(
-                            text = "Personal Details",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = PlusJakartaSansFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = palette.textPrimary
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
                         OutlinedTextField(
                             value = fullName,
                             onValueChange = { fullName = it },
@@ -309,9 +311,27 @@ fun ProfileScreen(
 
                         OutlinedTextField(
                             value = phone,
-                            onValueChange = { if (it.length <= 10 && it.all { c -> c.isDigit() }) phone = it },
-                            label = { Text("Phone Number") },
+                            onValueChange = { raw ->
+                                val digitsOnly = raw.filter { it.isDigit() }
+                                if (digitsOnly.length > 10) {
+                                    phone = digitsOnly.take(10)
+                                    phoneError = ValidationUtils.INVALID_PHONE_MESSAGE
+                                    invalidPhonePopupMessage = ValidationUtils.INVALID_PHONE_MESSAGE
+                                } else {
+                                    phone = digitsOnly
+                                    phoneError = if (digitsOnly.length in 1..9) {
+                                        "Phone must be 10 digits (${digitsOnly.length}/10)"
+                                    } else {
+                                        null
+                                    }
+                                }
+                            },
+                            label = { Text("Phone Number (10 digits)") },
                             leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = palette.accent) },
+                            isError = phoneError != null,
+                            supportingText = phoneError?.let { { Text(it, color = profileErrorText) } },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                             shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
                             modifier = Modifier.fillMaxWidth()
@@ -331,31 +351,16 @@ fun ProfileScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    // 2. Default App Reminder Times Card
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 22.dp,
-                        contentPadding = PaddingValues(18.dp)
+                    // 2. Default App Reminder Times Card (1-tap expandable box)
+                    EmeraldExpandableFeatureCard(
+                        icon = Icons.Default.AccessTime,
+                        title = "Default Reminder Times",
+                        subtitle = "Global notification hours for 4 daily slots",
+                        expanded = expandedProfileSection == "times",
+                        onToggle = { toggleProfileSection("times") }
                     ) {
-                        Text(
-                            text = "Default Reminder Times",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = PlusJakartaSansFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = palette.textPrimary
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Global default notification hours for medicine slots",
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                            color = palette.textSecondary
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
                         TimeSlot.entries.forEach { slot ->
                             Row(
                                 modifier = Modifier
@@ -401,67 +406,70 @@ fun ProfileScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // 3. Health Q&A Assessment Card
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 22.dp,
-                        contentPadding = PaddingValues(18.dp)
-                    ) {
-                        Text(
-                            text = "10-Question Health & Care Profile",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = PlusJakartaSansFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = palette.textPrimary
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Update your answers for schedule times, BP, diabetes, meditation, cancer support, habit recovery, or sleep.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = palette.textSecondary
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-                        OutlinedButton(
-                            onClick = onRetakeQuestionnaire,
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.55f)),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = palette.accentSoft,
-                                contentColor = palette.accent
-                            )
-                        ) {
-                            Text(
-                                text = "Update 10-Question Care Plan",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.accent
-                            )
-                        }
-                    }
-
                     Spacer(modifier = Modifier.height(22.dp))
 
                     // Save Changes Button
                     EmeraldPrimaryButton(
                         text = "Save Profile & Preferences",
                         onClick = {
-                            profileViewModel.updateProfile(
-                                activity = context as? Activity,
-                                fullName = fullName,
-                                dob = dob,
-                                phone = phone,
-                                defaultTimes = defaultTimes.toMap()
-                            )
+                            val currentProf = uiState.profile
+                            val isUntouchedMasked = currentProf != null &&
+                                phone == currentProf.phone &&
+                                currentProf.phone.startsWith("******") &&
+                                currentProf.fullPhone.isBlank()
+                            val phoneCheck = if (isUntouchedMasked) null else ValidationUtils.validatePhone(phone)
+                            if (phoneCheck != null) {
+                                phoneError = phoneCheck
+                                invalidPhonePopupMessage = phoneCheck
+                            } else {
+                                phoneError = null
+                                profileViewModel.updateProfile(
+                                    activity = context as? Activity,
+                                    fullName = fullName,
+                                    dob = dob,
+                                    phone = phone,
+                                    defaultTimes = defaultTimes.toMap()
+                                )
+                            }
                         },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !uiState.isSaving
                     )
 
                     Spacer(modifier = Modifier.height(32.dp))
+                }
+
+                // Invalid 10-digit Contact Number Popup
+                if (invalidPhonePopupMessage != null) {
+                    AlertDialog(
+                        onDismissRequest = { invalidPhonePopupMessage = null },
+                        title = {
+                            Text(
+                                text = "Invalid Number",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textPrimary
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = invalidPhonePopupMessage ?: "",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.textSecondary
+                            )
+                        },
+                        confirmButton = {
+                            EmeraldPrimaryButton(
+                                text = "OK",
+                                onClick = { invalidPhonePopupMessage = null },
+                                height = 42.dp,
+                                cornerRadius = 12.dp
+                            )
+                        },
+                        shape = RoundedCornerShape(22.dp),
+                        containerColor = palette.elevatedCard,
+                        tonalElevation = 0.dp
+                    )
                 }
 
                 // Phone Change OTP Verification Dialog

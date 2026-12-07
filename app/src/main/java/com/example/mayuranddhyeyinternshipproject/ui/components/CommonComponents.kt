@@ -2,9 +2,12 @@ package com.example.mayuranddhyeyinternshipproject.ui.components
 
 import android.graphics.BlurMaskFilter
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
@@ -1201,3 +1204,126 @@ fun EmeraldFloatingNotificationPill(
 }
 
 private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+/**
+ * Clean, uncluttered Emerald Bioluminescent feature card showing Feature Name, 1-line status,
+ * and an inline "Open" / "Hide" pill button. Tapping either the card row or button opens the
+ * feature right inside the box without crowding the screen.
+ */
+@Composable
+fun EmeraldExpandableFeatureCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    accentColor: Color? = null,
+    openButtonLabel: String = "Open",
+    closeButtonLabel: String = "Hide",
+    cornerRadius: Dp = 22.dp,
+    elevated: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val palette = MedMateColors.current
+    val resolvedAccent = accentColor ?: palette.accent
+
+    EmeraldCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize(animationSpec = tween(durationMillis = 220)),
+        elevated = elevated,
+        cornerRadius = cornerRadius,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggle),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 10.dp)
+            ) {
+                EmeraldIconBox(
+                    size = 42.dp,
+                    cornerRadius = 13.dp,
+                    containerColor = if (accentColor != null) resolvedAccent.copy(alpha = 0.14f) else palette.accentSoft,
+                    borderColor = if (accentColor != null) resolvedAccent.copy(alpha = 0.30f) else palette.cardBorder
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = resolvedAccent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (subtitle.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                            color = palette.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onToggle),
+                shape = RoundedCornerShape(12.dp),
+                color = if (expanded) palette.inputBackground else palette.accentSoft,
+                border = BorderStroke(
+                    1.dp,
+                    if (expanded) palette.cardBorder else resolvedAccent.copy(alpha = 0.45f)
+                )
+            ) {
+                Text(
+                    text = if (expanded) closeButtonLabel else openButtonLabel,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    ),
+                    color = if (expanded) palette.textSecondary else resolvedAccent,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+            exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(modifier = Modifier.height(14.dp))
+                HorizontalDivider(thickness = 1.dp, color = palette.cardBorder)
+                Spacer(modifier = Modifier.height(14.dp))
+                content()
+            }
+        }
+    }
+}

@@ -27,7 +27,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lightbulb
@@ -73,6 +75,7 @@ import com.example.mayuranddhyeyinternshipproject.data.model.DoseRecord
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
@@ -249,6 +252,11 @@ fun MedicineHistoryScreen(
     var showConsentDialog by rememberSaveable { mutableStateOf(false) }
     var showRangeDialog by rememberSaveable { mutableStateOf(false) }
     var selectedRangeDays by rememberSaveable { mutableStateOf(7) }
+    var expandedToolKey by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun toggleTool(key: String) {
+        expandedToolKey = if (expandedToolKey == key) null else key
+    }
 
     LaunchedEffect(Unit) {
         historyViewModel.loadHistory()
@@ -401,50 +409,22 @@ fun MedicineHistoryScreen(
                     }
                 }
 
-                // 2. Insights: 7-Day Adherence Interactive Bar Chart Card
+                // 2. Insights: 7-Day Adherence Chart & Consistency Tip (1-tap expandable box)
                 item {
                     val selectedBar = insights.weeklyBars.firstOrNull { it.dateKey == selectedChartBarKey }
-                    val badgeLabel = if (selectedBar != null) {
-                        "${selectedBar.label}: ${selectedBar.percentage}%"
+                    val chartSummary = if (selectedBar != null) {
+                        "${selectedBar.label}: ${selectedBar.percentage}% • Score: ${insights.weeklyScorePct}%"
                     } else {
-                        "Today"
+                        "Weekly score: ${insights.weeklyScorePct}% • ${insights.weekComparisonLabel}"
                     }
 
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 26.dp,
-                        contentPadding = PaddingValues(18.dp)
+                    EmeraldExpandableFeatureCard(
+                        icon = Icons.Default.BarChart,
+                        title = "7-Day Adherence & Insights",
+                        subtitle = chartSummary,
+                        expanded = expandedToolKey == "chart",
+                        onToggle = { toggleTool("chart") }
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(
-                                    text = "7-Day Adherence",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = PlusJakartaSansFamily,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = palette.textPrimary
-                                )
-                                Text(
-                                    text = "Tap any day bar for details",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                                    color = palette.textSecondary
-                                )
-                            }
-                            EmeraldStatusBadge(
-                                text = badgeLabel,
-                                containerColor = palette.accentSoft,
-                                contentColor = palette.accent,
-                                borderColor = palette.cardBorder
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -523,23 +503,16 @@ fun MedicineHistoryScreen(
                                 }
                             }
                         }
-                    }
-                }
 
-                // 3. Insights: Gentle Habit Tip Card
-                item {
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 22.dp,
-                        contentPadding = PaddingValues(16.dp)
-                    ) {
+                        Spacer(modifier = Modifier.height(14.dp))
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.Top
                         ) {
                             EmeraldIconBox(
-                                size = 40.dp,
-                                cornerRadius = 13.dp,
+                                size = 36.dp,
+                                cornerRadius = 11.dp,
                                 containerColor = palette.accentSoft,
                                 borderColor = palette.cardBorder
                             ) {
@@ -547,10 +520,10 @@ fun MedicineHistoryScreen(
                                     imageVector = Icons.Default.Lightbulb,
                                     contentDescription = null,
                                     tint = palette.accent,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Evening Consistency",
@@ -560,7 +533,7 @@ fun MedicineHistoryScreen(
                                     ),
                                     color = palette.textPrimary
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = insights.consistencyTipBody,
                                     style = MaterialTheme.typography.labelMedium.copy(
@@ -574,148 +547,121 @@ fun MedicineHistoryScreen(
                     }
                 }
 
-                // Doctor-ready PDF Adherence Report export & share
+                // 3. Doctor-ready PDF Adherence Report export & share (1-tap expandable box)
                 item {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    val savedReport = uiState.lastGeneratedReport
+                    EmeraldExpandableFeatureCard(
+                        icon = Icons.Default.PictureAsPdf,
+                        title = "Doctor report (PDF)",
+                        subtitle = savedReport?.let { "Saved: ${it.fileName}" }
+                            ?: "Export 7 or 30 day adherence summary",
+                        expanded = expandedToolKey == "pdf" || savedReport != null || uiState.isGeneratingReport,
+                        onToggle = { toggleTool("pdf") }
                     ) {
-                        Button(
-                            onClick = { showConsentDialog = true },
-                            enabled = !uiState.isGeneratingReport,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = palette.accent,
-                                contentColor = palette.primaryButtonText,
-                                disabledContainerColor = palette.accent.copy(alpha = 0.5f),
-                                disabledContentColor = palette.primaryButtonText
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            if (uiState.isGeneratingReport) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = palette.primaryButtonText
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "Generating PDF...",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.PictureAsPdf,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Doctor report (PDF)",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                                )
-                            }
-                        }
-
-                        val savedReport = uiState.lastGeneratedReport
-                        if (savedReport != null) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            Button(
+                                onClick = { showConsentDialog = true },
+                                enabled = !uiState.isGeneratingReport,
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.accent,
+                                    contentColor = palette.primaryButtonText,
+                                    disabledContainerColor = palette.accent.copy(alpha = 0.5f),
+                                    disabledContentColor = palette.primaryButtonText
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
                             ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        DoctorPdfReportGenerator.openPdfUri(context, savedReport.openUri)
-                                    },
-                                    shape = RoundedCornerShape(14.dp),
-                                    border = BorderStroke(1.dp, palette.cardBorder),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = palette.textPrimary
-                                    ),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(
-                                        text = "Open PDF",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                if (uiState.isGeneratingReport) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = palette.primaryButtonText
                                     )
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        DoctorPdfReportGenerator.sharePdfUri(context, savedReport.shareUri)
-                                    },
-                                    shape = RoundedCornerShape(14.dp),
-                                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.65f)),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = palette.accent
-                                    ),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Share,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
                                     Text(
-                                        text = "Share",
+                                        text = "Generating PDF...",
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                                     )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.PictureAsPdf,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Doctor report (PDF)",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                }
+                            }
+
+                            if (savedReport != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            DoctorPdfReportGenerator.openPdfUri(context, savedReport.openUri)
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.dp, palette.cardBorder),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            contentColor = palette.textPrimary
+                                        ),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = "Open PDF",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            DoctorPdfReportGenerator.sharePdfUri(context, savedReport.shareUri)
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.65f)),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            contentColor = palette.accent
+                                        ),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Share,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Share",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // 4. Filters section
+                // 4. Filters section (1-tap expandable box)
                 item {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = "Timeframe",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = palette.textSecondary
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            HistoryDateFilter.entries.forEach { filter ->
-                                val selected = uiState.selectedDateFilter == filter
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = { historyViewModel.setDateFilter(filter) },
-                                    shape = CircleShape,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (selected) palette.accent else palette.cardBorder
-                                    ),
-                                    label = {
-                                        Text(
-                                            text = filter.label,
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontSize = 13.sp,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                            )
-                                        )
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = palette.card,
-                                        labelColor = palette.textSecondary,
-                                        selectedContainerColor = palette.accent,
-                                        selectedLabelColor = palette.primaryButtonText
-                                    )
-                                )
-                            }
-                        }
-
-                        if (uiState.availableMedicines.size > 2) {
-                            Spacer(modifier = Modifier.height(10.dp))
+                    EmeraldExpandableFeatureCard(
+                        icon = Icons.Default.FilterList,
+                        title = "Filter History",
+                        subtitle = "${uiState.selectedDateFilter.label} • ${uiState.selectedMedicineFilter}",
+                        expanded = expandedToolKey == "filter",
+                        onToggle = { toggleTool("filter") }
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = "Medicine",
+                                text = "Timeframe",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = palette.textSecondary
                             )
@@ -726,11 +672,11 @@ fun MedicineHistoryScreen(
                                     .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                uiState.availableMedicines.forEach { medName ->
-                                    val selected = uiState.selectedMedicineFilter == medName
+                                HistoryDateFilter.entries.forEach { filter ->
+                                    val selected = uiState.selectedDateFilter == filter
                                     FilterChip(
                                         selected = selected,
-                                        onClick = { historyViewModel.setMedicineFilter(medName) },
+                                        onClick = { historyViewModel.setDateFilter(filter) },
                                         shape = CircleShape,
                                         border = BorderStroke(
                                             1.dp,
@@ -738,7 +684,7 @@ fun MedicineHistoryScreen(
                                         ),
                                         label = {
                                             Text(
-                                                text = medName,
+                                                text = filter.label,
                                                 style = MaterialTheme.typography.labelMedium.copy(
                                                     fontSize = 13.sp,
                                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
@@ -752,6 +698,50 @@ fun MedicineHistoryScreen(
                                             selectedLabelColor = palette.primaryButtonText
                                         )
                                     )
+                                }
+                            }
+
+                            if (uiState.availableMedicines.size > 2) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = "Medicine",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.textSecondary
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    uiState.availableMedicines.forEach { medName ->
+                                        val selected = uiState.selectedMedicineFilter == medName
+                                        FilterChip(
+                                            selected = selected,
+                                            onClick = { historyViewModel.setMedicineFilter(medName) },
+                                            shape = CircleShape,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (selected) palette.accent else palette.cardBorder
+                                            ),
+                                            label = {
+                                                Text(
+                                                    text = medName,
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontSize = 13.sp,
+                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                    )
+                                                )
+                                            },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                containerColor = palette.card,
+                                                labelColor = palette.textSecondary,
+                                                selectedContainerColor = palette.accent,
+                                                selectedLabelColor = palette.primaryButtonText
+                                            )
+                                        )
+                                    }
                                 }
                             }
                         }

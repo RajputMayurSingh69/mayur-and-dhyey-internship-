@@ -15,6 +15,8 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.HistoryRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.LowStockAlertPreferences
 import com.example.mayuranddhyeyinternshipproject.data.repository.MedicineRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.MedicineStockStatePrefs
+import com.example.mayuranddhyeyinternshipproject.data.repository.OutOfStockException
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.widget.WidgetCacheSyncHelper
@@ -52,6 +54,7 @@ typealias ScheduledSlotMedicine = DoseUiState
  */
 sealed interface HomeUiEvent {
     data class ShowSnackbar(val message: String) : HomeUiEvent
+    data class OutOfStockAlert(val medicineName: String) : HomeUiEvent
 }
 
 /**
@@ -200,6 +203,7 @@ class HomeViewModel(
                 }
 
                 if (appContext != null) {
+                    MedicineStockStatePrefs.saveMedicineStocks(appContext, medicines)
                     WidgetCacheSyncHelper.syncFromHomeSnapshot(
                         context = appContext,
                         userId = uid,
@@ -224,6 +228,14 @@ class HomeViewModel(
 
         // Prevent duplicate records: if already taken or a write is currently pending, ignore tap
         if (item.isTaken || _uiState.value.pendingDoseIds.contains(doseId)) {
+            return
+        }
+
+        // Prevent marking a dose as taken when its stock is already 0
+        if (item.medicine.stockCount <= 0) {
+            viewModelScope.launch {
+                _eventFlow.emit(HomeUiEvent.OutOfStockAlert(item.medicine.name))
+            }
             return
         }
 
@@ -344,6 +356,13 @@ class HomeViewModel(
                         )
                     }
                     if (syncContext != null) {
+                        if (doseResult.medicineExists) {
+                            MedicineStockStatePrefs.setMedicineStock(
+                                syncContext,
+                                item.medicine.id,
+                                doseResult.updatedStockCount
+                            )
+                        }
                         WidgetCacheSyncHelper.syncFromHomeSnapshot(
                             context = syncContext,
                             userId = uid,
@@ -382,15 +401,22 @@ class HomeViewModel(
                             optimisticTakenIds = _uiState.value.pendingDoseIds
                         )
                     }
-                    val snackbarMsg = if (error.message?.contains("Too many actions", ignoreCase = true) == true ||
-                        error.message?.contains("permission", ignoreCase = true) == true ||
-                        error.message?.contains("rate", ignoreCase = true) == true
-                    ) {
-                        "Too many actions today. Please try again later."
+                    if (error is OutOfStockException) {
+                        if (syncContext != null) {
+                            MedicineStockStatePrefs.setMedicineStock(syncContext, item.medicine.id, 0)
+                        }
+                        _eventFlow.emit(HomeUiEvent.OutOfStockAlert(item.medicine.name))
                     } else {
-                        "Could not save, please try again"
+                        val snackbarMsg = if (error.message?.contains("Too many actions", ignoreCase = true) == true ||
+                            error.message?.contains("permission", ignoreCase = true) == true ||
+                            error.message?.contains("rate", ignoreCase = true) == true
+                        ) {
+                            "Too many actions today. Please try again later."
+                        } else {
+                            "Could not save, please try again"
+                        }
+                        _eventFlow.emit(HomeUiEvent.ShowSnackbar(snackbarMsg))
                     }
-                    _eventFlow.emit(HomeUiEvent.ShowSnackbar(snackbarMsg))
                 }
             )
         }

@@ -64,6 +64,11 @@ class ReminderScheduler(private val context: Context) {
         clearFiredFlags: Boolean = false
     ) {
         if (!hasLoggedInUser()) return
+        com.example.mayuranddhyeyinternshipproject.data.repository.MedicineStockStatePrefs.setMedicineStock(
+            context,
+            medicine.id,
+            medicine.stockCount
+        )
         medicine.reminderTimes.forEach { (slotName, timeStr) ->
             if (timeStr.isNotBlank()) {
                 val slot = TimeSlot.fromString(slotName)
@@ -136,6 +141,7 @@ class ReminderScheduler(private val context: Context) {
             putExtra(NotificationHelper.EXTRA_SLOT_NAME, slot.name)
             putExtra(NotificationHelper.EXTRA_SCHEDULED_TIME, timeStr)
             putExtra(NotificationHelper.EXTRA_IS_ONE_SHOT, false)
+            putExtra(NotificationHelper.EXTRA_STOCK_COUNT, medicine.stockCount)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(

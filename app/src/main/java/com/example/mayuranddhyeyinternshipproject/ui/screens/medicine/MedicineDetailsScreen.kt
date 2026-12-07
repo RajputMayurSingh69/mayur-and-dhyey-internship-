@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.LocalPharmacy
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -66,8 +67,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.model.MedicineForm
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
@@ -76,6 +79,11 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
+
+private enum class StockSupplyType(val label: String) {
+    DAYS_15_TO_30("15–30 Days"),
+    MONTHS_2_TO_3("2–3 Months")
+}
 
 @Composable
 fun MedicineDetailsScreen(
@@ -90,8 +98,8 @@ fun MedicineDetailsScreen(
     fun validateStockInput(raw: String): String? {
         val parsed = raw.toIntOrNull()
         return when {
-            raw.isBlank() -> "Enter a number from 0 to 10000"
-            parsed == null || parsed !in 0..10000 -> "Value must be between 0 and 10000"
+            raw.isBlank() -> "Enter a number from 0 to 100"
+            parsed == null || parsed < 0 || parsed > 100 -> "Maximum stock limit is 100 doses (0–100)"
             else -> null
         }
     }
@@ -103,6 +111,7 @@ fun MedicineDetailsScreen(
     var selectedForm by rememberSaveable { mutableStateOf(MedicineForm.TABLET) }
     var stockCountText by rememberSaveable { mutableStateOf("0") }
     var refillAtText by rememberSaveable { mutableStateOf("5") }
+    var selectedStockTypeName by rememberSaveable { mutableStateOf<String?>(null) }
     var stockError by rememberSaveable { mutableStateOf<String?>(null) }
     var refillError by rememberSaveable { mutableStateOf<String?>(null) }
     var notes by rememberSaveable { mutableStateOf("") }
@@ -119,10 +128,18 @@ fun MedicineDetailsScreen(
 
     var pharmacyName by rememberSaveable { mutableStateOf("") }
     var pharmacyContact by rememberSaveable { mutableStateOf("") }
+    var pharmacyPhoneError by rememberSaveable { mutableStateOf<String?>(null) }
     var doctorName by rememberSaveable { mutableStateOf("") }
     var doctorContact by rememberSaveable { mutableStateOf("") }
+    var doctorPhoneError by rememberSaveable { mutableStateOf<String?>(null) }
+    var invalidPhonePopupMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
     var showPharmacyPicker by remember { mutableStateOf(false) }
+    var expandedMedSection by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun toggleMedSection(key: String) {
+        expandedMedSection = if (expandedMedSection == key) null else key
+    }
 
     // Load initial medicine if editing
     LaunchedEffect(medicineId) {
@@ -136,15 +153,26 @@ fun MedicineDetailsScreen(
             name = med.name
             dosage = med.dosage
             selectedForm = MedicineForm.fromString(med.form)
-            stockCountText = med.stockCount.coerceIn(0, 10000).toString()
-            refillAtText = med.refillAt.coerceIn(0, 10000).toString()
+            stockCountText = med.stockCount.coerceIn(0, 100).toString()
+            refillAtText = med.refillAt.coerceIn(0, 100).toString()
+            selectedStockTypeName = when {
+                med.stockCount in 15..59 -> StockSupplyType.DAYS_15_TO_30.name
+                med.stockCount >= 60 -> StockSupplyType.MONTHS_2_TO_3.name
+                else -> null
+            }
             stockError = null
             refillError = null
             notes = med.notes
             pharmacyName = med.pharmacyName
-            pharmacyContact = med.pharmacyContact
+            pharmacyContact = med.pharmacyContact.filter { it.isDigit() }.let {
+                if (it.length == 12 && it.startsWith("91")) it.takeLast(10) else it
+            }
             doctorName = med.doctorName
-            doctorContact = med.doctorContact
+            doctorContact = med.doctorContact.filter { it.isDigit() }.let {
+                if (it.length == 12 && it.startsWith("91")) it.takeLast(10) else it
+            }
+            pharmacyPhoneError = null
+            doctorPhoneError = null
 
             TimeSlot.entries.forEach { slot ->
                 slotTimes[slot.name] = med.reminderTimes[slot.name] ?: ""
@@ -310,26 +338,83 @@ fun MedicineDetailsScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
+                        Text(
+                            text = "Stock Supply Plan (Max 100 doses)",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.textSecondary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val activeSlotCount = slotTimes.values.count { it.isNotBlank() }.coerceAtLeast(1)
+                            StockSupplyType.entries.forEach { supplyType ->
+                                val selected = selectedStockTypeName == supplyType.name
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        selectedStockTypeName = supplyType.name
+                                        val suggestedStock = when (supplyType) {
+                                            StockSupplyType.DAYS_15_TO_30 -> (30 * activeSlotCount).coerceIn(15, 100)
+                                            StockSupplyType.MONTHS_2_TO_3 -> (90 * activeSlotCount).coerceIn(60, 100)
+                                        }
+                                        stockCountText = suggestedStock.toString()
+                                        stockError = validateStockInput(stockCountText)
+                                        medicineViewModel.clearError()
+                                    },
+                                    shape = CircleShape,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) palette.accent else palette.cardBorder
+                                    ),
+                                    label = {
+                                        Text(
+                                            text = supplyType.label,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = palette.accentSoft,
+                                        selectedLabelColor = palette.accent,
+                                        containerColor = palette.inputBackground,
+                                        labelColor = palette.textSecondary
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
                         OutlinedTextField(
                             value = stockCountText,
                             onValueChange = { input ->
                                 val digitsOnly = input.filter { it.isDigit() }
                                 stockCountText = digitsOnly
                                 stockError = validateStockInput(digitsOnly)
+                                val parsed = digitsOnly.toIntOrNull()
+                                selectedStockTypeName = when {
+                                    parsed != null && parsed in 15..59 -> StockSupplyType.DAYS_15_TO_30.name
+                                    parsed != null && parsed in 60..100 -> StockSupplyType.MONTHS_2_TO_3.name
+                                    else -> null
+                                }
                                 medicineViewModel.clearError()
                             },
-                            label = { Text("Current stock") },
-                            placeholder = { Text("0") },
+                            label = { Text("Current stock (Max 100 doses)") },
+                            placeholder = { Text("0 - 100") },
                             singleLine = true,
                             isError = stockError != null,
-                            supportingText = stockError?.let { err ->
-                                {
-                                    Text(
-                                        text = err,
-                                        color = if (palette.isDark) Color(0xFFFCA5A5) else StatusError,
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
+                            supportingText = {
+                                Text(
+                                    text = stockError ?: "15–30 Days or 2–3 Months supply (Max 100 doses)",
+                                    color = if (stockError != null) {
+                                        if (palette.isDark) Color(0xFFFCA5A5) else StatusError
+                                    } else {
+                                        palette.textSecondary
+                                    },
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                             },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             shape = RoundedCornerShape(14.dp),
@@ -337,8 +422,18 @@ fun MedicineDetailsScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                    }
 
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Optional Details Card (Refill Alert, Formulation & Notes)
+                    EmeraldExpandableFeatureCard(
+                        icon = Icons.Default.Medication,
+                        title = "Refill Alert, Form & Notes",
+                        subtitle = "${selectedForm.displayName} • Refill alert at ${refillAtText.ifBlank { "5" }}",
+                        expanded = expandedMedSection == "options" || refillError != null,
+                        onToggle = { toggleMedSection("options") }
+                    ) {
                         OutlinedTextField(
                             value = refillAtText,
                             onValueChange = { input ->
@@ -423,30 +518,24 @@ fun MedicineDetailsScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    // 2. Reminder Time Slots Card
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 22.dp,
-                        contentPadding = PaddingValues(18.dp)
+                    // 2. Reminder Time Slots Card (1-tap expandable box)
+                    val activeSlotCountSummary = slotTimes.values.count { it.isNotBlank() }
+                    EmeraldExpandableFeatureCard(
+                        icon = Icons.Default.AccessTime,
+                        title = "Reminder Schedule",
+                        subtitle = "$activeSlotCountSummary reminder slot(s) enabled",
+                        expanded = expandedMedSection == "schedule",
+                        onToggle = { toggleMedSection("schedule") }
                     ) {
-                        Text(
-                            text = "Reminder Schedule",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = PlusJakartaSansFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = palette.textPrimary
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Enable slots and adjust reminder times for this medicine",
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                             color = palette.textSecondary
                         )
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         TimeSlot.entries.forEach { slot ->
                             val currentSlotTime = slotTimes[slot.name]
@@ -518,13 +607,19 @@ fun MedicineDetailsScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    // 3. Linked Medical Facility & Doctor Info Card
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 22.dp,
-                        contentPadding = PaddingValues(18.dp)
+                    // 3. Linked Medical Facility & Doctor Info Card (1-tap expandable box)
+                    EmeraldExpandableFeatureCard(
+                        icon = Icons.Default.LocalPharmacy,
+                        title = "Pharmacy & Doctor Info",
+                        subtitle = pharmacyName.ifBlank {
+                            doctorName.ifBlank { "Optional pharmacy, WhatsApp & doctor contact" }
+                        },
+                        expanded = expandedMedSection == "facility" ||
+                            pharmacyPhoneError != null ||
+                            doctorPhoneError != null,
+                        onToggle = { toggleMedSection("facility") }
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -532,12 +627,9 @@ fun MedicineDetailsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Medical Facility & Doctor",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = palette.textPrimary,
+                                text = "Nearby Pharmacies",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.textSecondary,
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -592,7 +684,8 @@ fun MedicineDetailsScreen(
                                             .fillMaxWidth()
                                             .clickable {
                                                 pharmacyName = p.name
-                                                pharmacyContact = p.phone
+                                                pharmacyContact = p.phone.filter { it.isDigit() }.takeLast(10)
+                                                pharmacyPhoneError = null
                                                 showPharmacyPicker = false
                                             },
                                         shape = RoundedCornerShape(14.dp),
@@ -644,13 +737,30 @@ fun MedicineDetailsScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
+                        val medPhoneErrText = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
                         OutlinedTextField(
                             value = pharmacyContact,
-                            onValueChange = { pharmacyContact = it },
-                            label = { Text("Pharmacy Phone") },
+                            onValueChange = { raw ->
+                                val digitsOnly = raw.filter { it.isDigit() }
+                                if (digitsOnly.length > 10) {
+                                    pharmacyContact = digitsOnly.take(10)
+                                    pharmacyPhoneError = ValidationUtils.INVALID_PHONE_MESSAGE
+                                    invalidPhonePopupMessage = ValidationUtils.INVALID_PHONE_MESSAGE
+                                } else {
+                                    pharmacyContact = digitsOnly
+                                    pharmacyPhoneError = if (digitsOnly.length in 1..9) {
+                                        "Must be 10 digits (${digitsOnly.length}/10)"
+                                    } else {
+                                        null
+                                    }
+                                }
+                            },
+                            label = { Text("Pharmacy Phone (10 digits)") },
                             leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = palette.accent) },
+                            isError = pharmacyPhoneError != null,
+                            supportingText = pharmacyPhoneError?.let { { Text(it, color = medPhoneErrText) } },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
                             modifier = Modifier.fillMaxWidth()
@@ -721,11 +831,27 @@ fun MedicineDetailsScreen(
 
                         OutlinedTextField(
                             value = doctorContact,
-                            onValueChange = { doctorContact = it },
-                            label = { Text("Doctor Phone / Clinic Contact") },
+                            onValueChange = { raw ->
+                                val digitsOnly = raw.filter { it.isDigit() }
+                                if (digitsOnly.length > 10) {
+                                    doctorContact = digitsOnly.take(10)
+                                    doctorPhoneError = ValidationUtils.INVALID_PHONE_MESSAGE
+                                    invalidPhonePopupMessage = ValidationUtils.INVALID_PHONE_MESSAGE
+                                } else {
+                                    doctorContact = digitsOnly
+                                    doctorPhoneError = if (digitsOnly.length in 1..9) {
+                                        "Must be 10 digits (${digitsOnly.length}/10)"
+                                    } else {
+                                        null
+                                    }
+                                }
+                            },
+                            label = { Text("Doctor Phone / Clinic Contact (10 digits)") },
                             leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = palette.accent) },
+                            isError = doctorPhoneError != null,
+                            supportingText = doctorPhoneError?.let { { Text(it, color = medPhoneErrText) } },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
                             modifier = Modifier.fillMaxWidth()
@@ -740,6 +866,13 @@ fun MedicineDetailsScreen(
                         onClick = {
                             stockError = validateStockInput(stockCountText)
                             refillError = validateStockInput(refillAtText)
+                            pharmacyPhoneError = ValidationUtils.validateOptionalContactPhone(pharmacyContact)
+                            doctorPhoneError = ValidationUtils.validateOptionalContactPhone(doctorContact)
+                            val firstPhoneErr = pharmacyPhoneError ?: doctorPhoneError
+                            if (firstPhoneErr != null) {
+                                invalidPhonePopupMessage = firstPhoneErr
+                                return@EmeraldPrimaryButton
+                            }
                             val parsedStock = stockCountText.toIntOrNull()
                             val parsedRefill = refillAtText.toIntOrNull()
                             if (stockError == null && refillError == null && parsedStock != null && parsedRefill != null) {
@@ -793,6 +926,38 @@ fun MedicineDetailsScreen(
                 }
 
                 LoadingOverlay(isLoading = uiState.isSaving)
+
+                if (invalidPhonePopupMessage != null) {
+                    AlertDialog(
+                        onDismissRequest = { invalidPhonePopupMessage = null },
+                        title = {
+                            Text(
+                                text = "Invalid Number",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textPrimary
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = invalidPhonePopupMessage ?: "",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.textSecondary
+                            )
+                        },
+                        confirmButton = {
+                            EmeraldPrimaryButton(
+                                text = "OK",
+                                onClick = { invalidPhonePopupMessage = null },
+                                height = 42.dp,
+                                cornerRadius = 12.dp
+                            )
+                        },
+                        shape = RoundedCornerShape(22.dp),
+                        containerColor = palette.elevatedCard,
+                        tonalElevation = 0.dp
+                    )
+                }
             }
         }
     }

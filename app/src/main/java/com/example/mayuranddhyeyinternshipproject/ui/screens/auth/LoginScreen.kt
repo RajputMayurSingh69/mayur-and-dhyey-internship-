@@ -81,6 +81,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.R
+import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
@@ -123,6 +124,14 @@ fun LoginScreen(
     var signInEmail by rememberSaveable { mutableStateOf("") }
     var signInPassword by rememberSaveable { mutableStateOf("") }
     var signInPasswordVisible by rememberSaveable { mutableStateOf(false) }
+    var signInDob by rememberSaveable { mutableStateOf("") }
+    var signInDobError by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingVerifyDob by rememberSaveable { mutableStateOf("") }
+
+    // Reusable Popup Dialog (Age Restriction / Invalid Contact Number)
+    var popupTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    var popupMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeDatePickerTarget by rememberSaveable { mutableStateOf<String?>(null) } // "SIGN_IN" | "SIGN_UP" | "PENDING_AGE"
 
     // Forgot Password Dialog State (Phase 2C)
     var showForgotPasswordDialog by rememberSaveable { mutableStateOf(false) }
@@ -217,7 +226,13 @@ fun LoginScreen(
                 // On Sign In tab, sign in with Google credential
                 if (idToken != null) {
                     val credential = GoogleAuthProvider.getCredential(idToken, null)
-                    authViewModel.signInWithGoogle(credential, googleEmail = email, googleName = name)
+                    authViewModel.signInWithGoogle(
+                        credential = credential,
+                        googleEmail = email,
+                        googleName = name,
+                        enteredDob = signInDob,
+                        context = context
+                    )
                 } else {
                     account?.email?.let { unverifiedEmail ->
                         authViewModel.setErrorMessage("Google account ($unverifiedEmail) selected. Please ensure Google Provider & Web Client ID are enabled in Firebase Console.")
@@ -241,6 +256,15 @@ fun LoginScreen(
     fun startGoogleSignIn() {
         authViewModel.clearError()
         authViewModel.clearInfo()
+        if (signInDob.isNotBlank()) {
+            val dobCheck = ValidationUtils.validateDateOfBirth(signInDob)
+            if (dobCheck != null) {
+                signInDobError = dobCheck
+                popupTitle = "Age Restriction"
+                popupMessage = ValidationUtils.AGE_RESTRICTION_MESSAGE
+                return
+            }
+        }
         try {
             val webClientId = try {
                 val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
@@ -281,30 +305,181 @@ fun LoginScreen(
         cursorColor = palette.accent
     )
 
-    // DatePicker Dialog for DOB
-    if (showDatePicker) {
+    // DatePicker Dialog for DOB (Sign In, Create Account, or Pending Age Verification)
+    if (showDatePicker || activeDatePickerTarget != null) {
+        val target = activeDatePickerTarget ?: "SIGN_UP"
         DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
+            onDismissRequest = {
+                showDatePicker = false
+                activeDatePickerTarget = null
+            },
             confirmButton = {
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let { millis ->
                         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-                        signUpDob = sdf.format(Date(millis))
-                        dobError = null
+                        val formattedDob = sdf.format(Date(millis))
+                        val dobErr = ValidationUtils.validateDateOfBirth(formattedDob)
+                        when (target) {
+                            "SIGN_IN" -> {
+                                signInDob = formattedDob
+                                signInDobError = dobErr
+                                if (dobErr != null) {
+                                    popupTitle = "Age Restriction"
+                                    popupMessage = dobErr
+                                }
+                            }
+                            "PENDING_AGE" -> {
+                                pendingVerifyDob = formattedDob
+                            }
+                            else -> {
+                                signUpDob = formattedDob
+                                dobError = dobErr
+                                if (dobErr != null) {
+                                    popupTitle = "Age Restriction"
+                                    popupMessage = dobErr
+                                }
+                            }
+                        }
                     }
                     showDatePicker = false
+                    activeDatePickerTarget = null
                 }) {
                     Text("OK", color = palette.accent, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
+                TextButton(onClick = {
+                    showDatePicker = false
+                    activeDatePickerTarget = null
+                }) {
                     Text("Cancel", color = palette.textSecondary)
                 }
             }
         ) {
             DatePicker(state = datePickerState)
         }
+    }
+
+    // Pop-up AlertDialog for Age Restriction (min age 13) or Invalid 10-digit Contact Number
+    val activePopupMessage = uiState.ageRestrictionPopupMessage ?: popupMessage
+    val activePopupTitle = if (uiState.ageRestrictionPopupMessage != null) {
+        "Age Restriction (13+ Required)"
+    } else {
+        popupTitle ?: "Notice"
+    }
+    if (activePopupMessage != null) {
+        AlertDialog(
+            onDismissRequest = {
+                popupTitle = null
+                popupMessage = null
+                authViewModel.dismissAgeRestrictionPopup()
+            },
+            title = {
+                Text(
+                    text = activePopupTitle,
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = activePopupMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary
+                )
+            },
+            confirmButton = {
+                EmeraldPrimaryButton(
+                    text = "OK",
+                    onClick = {
+                        popupTitle = null
+                        popupMessage = null
+                        authViewModel.dismissAgeRestrictionPopup()
+                    },
+                    height = 42.dp,
+                    cornerRadius = 12.dp
+                )
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = palette.elevatedCard,
+            tonalElevation = 0.dp
+        )
+    }
+
+    // Age Verification Dialog when a Google/legacy account has no DOB saved yet
+    if (uiState.pendingAgeVerificationProfile != null) {
+        AlertDialog(
+            onDismissRequest = {
+                pendingVerifyDob = ""
+                authViewModel.cancelPendingAgeVerification(context)
+            },
+            title = {
+                Text(
+                    text = "Verify Your Age (13+)",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "MedMate app use karne ke liye minimum age 13 honi chahiye. Kripya apni Date of Birth select karein:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = pendingVerifyDob,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.dob_hint)) },
+                        placeholder = { Text("YYYY-MM-DD") },
+                        leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = palette.accent) },
+                        trailingIcon = {
+                            IconButton(onClick = { activeDatePickerTarget = "PENDING_AGE" }) {
+                                Icon(Icons.Default.CalendarMonth, contentDescription = "Pick Date", tint = palette.accent)
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = fieldColors,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { activeDatePickerTarget = "PENDING_AGE" }
+                    )
+                }
+            },
+            confirmButton = {
+                EmeraldPrimaryButton(
+                    text = "Continue",
+                    onClick = {
+                        if (pendingVerifyDob.isBlank()) {
+                            popupTitle = "Age Restriction"
+                            popupMessage = ValidationUtils.AGE_RESTRICTION_MESSAGE
+                        } else {
+                            val dobToCheck = pendingVerifyDob
+                            pendingVerifyDob = ""
+                            authViewModel.submitPendingAgeVerification(dobToCheck, context)
+                        }
+                    },
+                    enabled = !uiState.isLoading,
+                    height = 44.dp,
+                    cornerRadius = 12.dp
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    pendingVerifyDob = ""
+                    authViewModel.cancelPendingAgeVerification(context)
+                }) {
+                    Text("Cancel", color = palette.textSecondary)
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = palette.elevatedCard,
+            tonalElevation = 0.dp
+        )
     }
 
     // 2C: Forgot Password Dialog
@@ -705,14 +880,43 @@ fun LoginScreen(
                     keyboardActions = KeyboardActions(
                         onDone = {
                             focusManager.clearFocus()
-                            if (signInEmail.isNotBlank() && signInPassword.isNotBlank()) {
-                                authViewModel.signIn(signInEmail, signInPassword)
+                            val dobCheck = ValidationUtils.validateDateOfBirth(signInDob)
+                            if (signInDob.isBlank() || dobCheck != null) {
+                                signInDobError = dobCheck ?: "Please select your Date of Birth (minimum age 13)."
+                                popupTitle = "Age Restriction"
+                                popupMessage = ValidationUtils.AGE_RESTRICTION_MESSAGE
+                            } else if (signInEmail.isNotBlank() && signInPassword.isNotBlank()) {
+                                authViewModel.signIn(signInEmail, signInPassword, enteredDob = signInDob, context = context)
                             }
                         }
                     ),
                     shape = RoundedCornerShape(14.dp),
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Date of Birth (Age verification >= 13 required at login)
+                OutlinedTextField(
+                    value = signInDob,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.dob_hint)) },
+                    placeholder = { Text("Select DOB (Minimum age 13)") },
+                    leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = palette.accent) },
+                    trailingIcon = {
+                        IconButton(onClick = { activeDatePickerTarget = "SIGN_IN" }) {
+                            Icon(Icons.Default.CalendarMonth, contentDescription = "Pick Date", tint = palette.accent)
+                        }
+                    },
+                    isError = signInDobError != null,
+                    supportingText = signInDobError?.let { { Text(it, color = errorText) } },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { activeDatePickerTarget = "SIGN_IN" }
                 )
 
                 // 2C: Forgot Password Link
@@ -741,7 +945,15 @@ fun LoginScreen(
                     text = stringResource(R.string.sign_in),
                     onClick = {
                         focusManager.clearFocus()
-                        authViewModel.signIn(signInEmail, signInPassword)
+                        val dobCheck = ValidationUtils.validateDateOfBirth(signInDob)
+                        if (signInDob.isBlank() || dobCheck != null) {
+                            signInDobError = dobCheck ?: "Please select your Date of Birth (minimum age 13)."
+                            popupTitle = "Age Restriction"
+                            popupMessage = ValidationUtils.AGE_RESTRICTION_MESSAGE
+                        } else {
+                            signInDobError = null
+                            authViewModel.signIn(signInEmail, signInPassword, enteredDob = signInDob, context = context)
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = signInEmail.isNotBlank() && signInPassword.isNotBlank() && !uiState.isLoading
@@ -781,7 +993,7 @@ fun LoginScreen(
                     placeholder = { Text("YYYY-MM-DD") },
                     leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = palette.accent) },
                     trailingIcon = {
-                        IconButton(onClick = { showDatePicker = true }) {
+                        IconButton(onClick = { activeDatePickerTarget = "SIGN_UP" }) {
                             Icon(Icons.Default.CalendarMonth, contentDescription = "Pick Date", tint = palette.accent)
                         }
                     },
@@ -791,21 +1003,31 @@ fun LoginScreen(
                     colors = fieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { showDatePicker = true }
+                        .clickable { activeDatePickerTarget = "SIGN_UP" }
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Phone Number
+                // Phone Number (strictly 10 digits)
                 OutlinedTextField(
                     value = signUpPhone,
-                    onValueChange = {
-                        if (it.length <= 10 && it.all { char -> char.isDigit() }) {
-                            signUpPhone = it
-                            phoneError = null
-                            authViewModel.clearError()
-                            authViewModel.clearInfo()
+                    onValueChange = { rawInput ->
+                        val digitsOnly = rawInput.filter { char -> char.isDigit() }
+                        if (digitsOnly.length > 10) {
+                            signUpPhone = digitsOnly.take(10)
+                            phoneError = ValidationUtils.INVALID_PHONE_MESSAGE
+                            popupTitle = "Invalid Number"
+                            popupMessage = ValidationUtils.INVALID_PHONE_MESSAGE
+                        } else {
+                            signUpPhone = digitsOnly
+                            phoneError = if (digitsOnly.length in 1..9) {
+                                "Phone number must be 10 digits (${digitsOnly.length}/10)"
+                            } else {
+                                null
+                            }
                         }
+                        authViewModel.clearError()
+                        authViewModel.clearInfo()
                     },
                     label = { Text(stringResource(R.string.phone_hint)) },
                     placeholder = { Text("10 digit mobile number") },
@@ -894,12 +1116,20 @@ fun LoginScreen(
                             nameError = "Letters and spaces only."
                             valid = false
                         }
-                        if (signUpDob.isBlank()) {
-                            dobError = "Please select your date of birth."
+                        val dobValidationErr = ValidationUtils.validateDateOfBirth(signUpDob)
+                        if (dobValidationErr != null) {
+                            dobError = dobValidationErr
+                            popupTitle = "Age Restriction"
+                            popupMessage = dobValidationErr
                             valid = false
                         }
-                        if (signUpPhone.length != 10) {
-                            phoneError = "Phone must be exactly 10 digits."
+                        val phoneValidationErr = ValidationUtils.validatePhone(signUpPhone)
+                        if (phoneValidationErr != null) {
+                            phoneError = phoneValidationErr
+                            if (popupMessage == null) {
+                                popupTitle = "Invalid Number"
+                                popupMessage = phoneValidationErr
+                            }
                             valid = false
                         }
                         if (!signUpEmail.matches(Regex("^[a-zA-Z0-9._%+-]+@gmail\\.com$"))) {

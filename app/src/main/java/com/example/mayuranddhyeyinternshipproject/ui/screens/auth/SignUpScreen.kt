@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.R
+import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusErrorBg
@@ -97,6 +99,8 @@ fun SignUpScreen(
     var phoneError by rememberSaveable { mutableStateOf<String?>(null) }
     var emailError by rememberSaveable { mutableStateOf<String?>(null) }
     var passwordError by rememberSaveable { mutableStateOf<String?>(null) }
+    var popupTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    var popupMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess) {
@@ -112,8 +116,14 @@ fun SignUpScreen(
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let { millis ->
                         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-                        dob = sdf.format(Date(millis))
-                        dobError = null
+                        val pickedDob = sdf.format(Date(millis))
+                        dob = pickedDob
+                        val dobErr = ValidationUtils.validateDateOfBirth(pickedDob)
+                        dobError = dobErr
+                        if (dobErr != null) {
+                            popupTitle = "Age Restriction"
+                            popupMessage = dobErr
+                        }
                     }
                     showDatePicker = false
                 }) {
@@ -128,6 +138,25 @@ fun SignUpScreen(
         ) {
             DatePicker(state = datePickerState)
         }
+    }
+
+    if (popupMessage != null) {
+        AlertDialog(
+            onDismissRequest = {
+                popupTitle = null
+                popupMessage = null
+            },
+            title = { Text(popupTitle ?: "Notice", fontWeight = FontWeight.Bold) },
+            text = { Text(popupMessage ?: "") },
+            confirmButton = {
+                TextButton(onClick = {
+                    popupTitle = null
+                    popupMessage = null
+                }) {
+                    Text("OK", color = TealPrimary, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
     }
 
     Box(
@@ -241,15 +270,25 @@ fun SignUpScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 3. Phone Number (exactly 10 digits, digits only)
+            // 3. Phone Number (strictly 10 digits, digits only)
             OutlinedTextField(
                 value = phone,
                 onValueChange = { input ->
-                    if (input.length <= 10 && input.all { it.isDigit() }) {
-                        phone = input
-                        phoneError = if (input.length in 1..9) "Phone must be exactly 10 digits" else null
-                        authViewModel.clearError()
+                    val digitsOnly = input.filter { it.isDigit() }
+                    if (digitsOnly.length > 10) {
+                        phone = digitsOnly.take(10)
+                        phoneError = ValidationUtils.INVALID_PHONE_MESSAGE
+                        popupTitle = "Invalid Number"
+                        popupMessage = ValidationUtils.INVALID_PHONE_MESSAGE
+                    } else {
+                        phone = digitsOnly
+                        phoneError = if (digitsOnly.length in 1..9) {
+                            "Phone must be 10 digits (${digitsOnly.length}/10)"
+                        } else {
+                            null
+                        }
                     }
+                    authViewModel.clearError()
                 },
                 label = { Text("Phone Number (10 digits)") },
                 placeholder = { Text("9876543210") },
@@ -349,12 +388,20 @@ fun SignUpScreen(
                         nameError = "Letters and spaces only."
                         valid = false
                     }
-                    if (dob.isBlank()) {
-                        dobError = "Please select your date of birth."
+                    val dobValidationErr = ValidationUtils.validateDateOfBirth(dob)
+                    if (dobValidationErr != null) {
+                        dobError = dobValidationErr
+                        popupTitle = "Age Restriction"
+                        popupMessage = dobValidationErr
                         valid = false
                     }
-                    if (phone.length != 10) {
-                        phoneError = "Phone must be exactly 10 digits."
+                    val phoneValidationErr = ValidationUtils.validatePhone(phone)
+                    if (phoneValidationErr != null) {
+                        phoneError = phoneValidationErr
+                        if (popupMessage == null) {
+                            popupTitle = "Invalid Number"
+                            popupMessage = phoneValidationErr
+                        }
                         valid = false
                     }
                     if (!email.matches(Regex("^[a-zA-Z0-9._%+-]+@gmail\\.com$"))) {

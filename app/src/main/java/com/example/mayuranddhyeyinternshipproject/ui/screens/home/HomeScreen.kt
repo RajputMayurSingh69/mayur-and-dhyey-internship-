@@ -123,6 +123,7 @@ import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.DoseFeedbackDialog
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldBottomBar
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldFloatingAddButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldNavItem
@@ -154,12 +155,16 @@ fun HomeScreen(
     val uiState by homeViewModel.uiState.collectAsState()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    var outOfStockMedicineAlertName by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(homeViewModel) {
         homeViewModel.eventFlow.collect { event ->
             when (event) {
                 is HomeUiEvent.ShowSnackbar -> {
                     snackbarHostState.showSnackbar(event.message)
+                }
+                is HomeUiEvent.OutOfStockAlert -> {
+                    outOfStockMedicineAlertName = event.medicineName
                 }
             }
         }
@@ -171,6 +176,7 @@ fun HomeScreen(
 
     var showExitDialog by remember { mutableStateOf(false) }
     var showShareSummaryDialog by remember { mutableStateOf(false) }
+    var showRecentActivityLog by rememberSaveable { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
     fun hasNotificationPerm(): Boolean {
@@ -281,6 +287,44 @@ fun HomeScreen(
 
     val palette = MedMateColors.current
 
+    if (outOfStockMedicineAlertName != null) {
+        val medName = outOfStockMedicineAlertName ?: ""
+        AlertDialog(
+            onDismissRequest = { outOfStockMedicineAlertName = null },
+            title = {
+                Text(
+                    text = "Update Stock Details",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = palette.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = "Please update the stock details for $medName. Stock is currently 0, so it cannot be marked as taken and reminders are paused until refilled.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary
+                )
+            },
+            confirmButton = {
+                EmeraldPillButton(
+                    text = "Update Stock",
+                    onClick = {
+                        outOfStockMedicineAlertName = null
+                        onNavigateToMedicineList()
+                    }
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { outOfStockMedicineAlertName = null }) {
+                    Text("OK", color = palette.textSecondary)
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = palette.elevatedCard,
+            tonalElevation = 0.dp
+        )
+    }
+
     if (showShareSummaryDialog) {
         AlertDialog(
             onDismissRequest = { showShareSummaryDialog = false },
@@ -293,7 +337,7 @@ fun HomeScreen(
             },
             text = {
                 Text(
-                    text = "Ye summary health information hai. Sirf bharosemand logon ko bhejein.",
+                    text = "This summary contains health information. Please share it only with trusted people.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textSecondary
                 )
@@ -629,37 +673,32 @@ fun HomeScreen(
                     }
                 }
 
-                // 3. Recent Activity Records Section
+                // 3. Recent Activity Records Section (1-tap compact feature box)
                 item {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Recent Activity Log",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = PlusJakartaSansFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = palette.textPrimary
-                    )
-                }
-
-                if (uiState.todayRecords.isEmpty()) {
-                    item {
-                        EmeraldCard(modifier = Modifier.fillMaxWidth()) {
+                    EmeraldExpandableFeatureCard(
+                        icon = Icons.Default.History,
+                        title = "Recent Activity Log",
+                        subtitle = if (uiState.todayRecords.isEmpty()) {
+                            "No doses taken yet today"
+                        } else {
+                            "${uiState.todayRecords.size} dose(s) logged today"
+                        },
+                        expanded = showRecentActivityLog,
+                        onToggle = { showRecentActivityLog = !showRecentActivityLog }
+                    ) {
+                        if (uiState.todayRecords.isEmpty()) {
                             Text(
                                 text = "No doses taken yet today. Tap 'Mark as Taken' once you take your dose.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = palette.textSecondary
                             )
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                uiState.todayRecords.forEach { record ->
+                                    RecentActivityItem(record = record)
+                                }
+                            }
                         }
-                    }
-                } else {
-                    items(
-                        items = uiState.todayRecords,
-                        key = { record ->
-                            record.id.ifBlank { "${record.medicineId}_${record.slot}_${record.timestamp}" }
-                        }
-                    ) { record ->
-                        RecentActivityItem(record = record)
                     }
                 }
             }
@@ -1112,6 +1151,8 @@ fun SlotCard(
 ) {
     val context = LocalContext.current
     val palette = MedMateColors.current
+    val hasPending = items.any { !it.isTaken }
+    var isExpanded by rememberSaveable(slot.name, hasPending) { mutableStateOf(hasPending) }
     val slotTitleWithTime = if (!preferredTime24.isNullOrBlank()) {
         "${slot.title} (${ReminderScheduler.formatDisplayTime(context, preferredTime24)})"
     } else {
@@ -1125,7 +1166,9 @@ fun SlotCard(
         contentPadding = PaddingValues(16.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { isExpanded = !isExpanded },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1147,35 +1190,64 @@ fun SlotCard(
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = slotTitleWithTime,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = PlusJakartaSansFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = slotTitleWithTime,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${items.count { it.isTaken }}/${items.size} Taken",
+                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                        color = palette.textSecondary,
+                        maxLines = 1
+                    )
+                }
             }
 
-            EmeraldStatusBadge(
-                text = "${items.count { it.isTaken }}/${items.size} Taken",
-                containerColor = palette.accentSoft,
-                contentColor = palette.accent,
-                borderColor = palette.cardBorder
-            )
+            Surface(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { isExpanded = !isExpanded },
+                shape = RoundedCornerShape(12.dp),
+                color = if (isExpanded) palette.inputBackground else palette.accentSoft,
+                border = BorderStroke(
+                    1.dp,
+                    if (isExpanded) palette.cardBorder else palette.accent.copy(alpha = 0.45f)
+                )
+            ) {
+                Text(
+                    text = if (isExpanded) "Hide" else "Open",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    ),
+                    color = if (isExpanded) palette.textSecondary else palette.accent,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        items.forEachIndexed { index, item ->
-            SlotMedicineRow(
-                item = item,
-                onMarkAsTaken = { onMarkAsTaken(item) }
-            )
-            if (index < items.size - 1) {
-                Spacer(modifier = Modifier.height(10.dp))
+        AnimatedVisibility(visible = isExpanded) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                items.forEachIndexed { index, item ->
+                    SlotMedicineRow(
+                        item = item,
+                        onMarkAsTaken = { onMarkAsTaken(item) }
+                    )
+                    if (index < items.size - 1) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+                }
             }
         }
     }
@@ -1257,7 +1329,6 @@ fun SlotMedicineRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                val lowStock = item.medicine.isLowStock()
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1265,9 +1336,9 @@ fun SlotMedicineRow(
                     DoseStatusChip(status = item.status)
                     EmeraldStatusBadge(
                         text = "Stock: ${item.medicine.stockCount}",
-                        containerColor = if (lowStock) palette.refillWarningBg else palette.accentSoft,
-                        contentColor = if (lowStock) palette.refillWarningText else palette.accent,
-                        borderColor = if (lowStock) palette.refillWarningText.copy(alpha = 0.45f) else palette.cardBorder
+                        containerColor = palette.accentSoft,
+                        contentColor = palette.accent,
+                        borderColor = palette.cardBorder
                     )
                 }
             }

@@ -88,6 +88,7 @@ object WidgetCacheSyncHelper {
                         }
                         optimisticTakenIds.contains("${med.id}_${slot.name}") ||
                             optimisticTakenIds.contains(id) -> TodayDose.STATUS_TAKEN
+                        med.stockCount <= 0 -> TodayDose.STATUS_MISSED
                         else -> TodayDose.STATUS_PENDING
                     }
 

@@ -25,6 +25,9 @@ data class DoseTakenResult(
     val medicineExists: Boolean
 )
 
+class OutOfStockException(val medicineName: String) :
+    IllegalStateException("Please update the stock details for $medicineName. Stock is 0.")
+
 /**
  * Handles dose intake records, dose evaluation (On Time, Slightly Late, Very Late),
  * and history queries with filters.
@@ -140,6 +143,10 @@ class HistoryRepository(
                             refillAt = refillAt,
                             medicineExists = medicineExists
                         )
+                    }
+
+                    if (medicineExists && currentStock <= 0) {
+                        throw OutOfStockException(medicine.name)
                     }
 
                     val newStock = (currentStock - 1).coerceAtLeast(0)
