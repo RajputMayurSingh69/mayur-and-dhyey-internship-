@@ -124,14 +124,12 @@ fun LoginScreen(
     var signInEmail by rememberSaveable { mutableStateOf("") }
     var signInPassword by rememberSaveable { mutableStateOf("") }
     var signInPasswordVisible by rememberSaveable { mutableStateOf(false) }
-    var signInDob by rememberSaveable { mutableStateOf("") }
-    var signInDobError by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingVerifyDob by rememberSaveable { mutableStateOf("") }
 
     // Reusable Popup Dialog (Age Restriction / Invalid Contact Number)
     var popupTitle by rememberSaveable { mutableStateOf<String?>(null) }
     var popupMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    var activeDatePickerTarget by rememberSaveable { mutableStateOf<String?>(null) } // "SIGN_IN" | "SIGN_UP" | "PENDING_AGE"
+    var activeDatePickerTarget by rememberSaveable { mutableStateOf<String?>(null) } // "SIGN_UP" | "PENDING_AGE"
 
     // Forgot Password Dialog State (Phase 2C)
     var showForgotPasswordDialog by rememberSaveable { mutableStateOf(false) }
@@ -230,7 +228,6 @@ fun LoginScreen(
                         credential = credential,
                         googleEmail = email,
                         googleName = name,
-                        enteredDob = signInDob,
                         context = context
                     )
                 } else {
@@ -256,15 +253,6 @@ fun LoginScreen(
     fun startGoogleSignIn() {
         authViewModel.clearError()
         authViewModel.clearInfo()
-        if (signInDob.isNotBlank()) {
-            val dobCheck = ValidationUtils.validateDateOfBirth(signInDob)
-            if (dobCheck != null) {
-                signInDobError = dobCheck
-                popupTitle = "Age Restriction"
-                popupMessage = ValidationUtils.AGE_RESTRICTION_MESSAGE
-                return
-            }
-        }
         try {
             val webClientId = try {
                 val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
@@ -305,7 +293,7 @@ fun LoginScreen(
         cursorColor = palette.accent
     )
 
-    // DatePicker Dialog for DOB (Sign In, Create Account, or Pending Age Verification)
+    // DatePicker Dialog for DOB (Create Account or Pending Age Verification)
     if (showDatePicker || activeDatePickerTarget != null) {
         val target = activeDatePickerTarget ?: "SIGN_UP"
         DatePickerDialog(
@@ -320,14 +308,6 @@ fun LoginScreen(
                         val formattedDob = sdf.format(Date(millis))
                         val dobErr = ValidationUtils.validateDateOfBirth(formattedDob)
                         when (target) {
-                            "SIGN_IN" -> {
-                                signInDob = formattedDob
-                                signInDobError = dobErr
-                                if (dobErr != null) {
-                                    popupTitle = "Age Restriction"
-                                    popupMessage = dobErr
-                                }
-                            }
                             "PENDING_AGE" -> {
                                 pendingVerifyDob = formattedDob
                             }
@@ -880,43 +860,14 @@ fun LoginScreen(
                     keyboardActions = KeyboardActions(
                         onDone = {
                             focusManager.clearFocus()
-                            val dobCheck = ValidationUtils.validateDateOfBirth(signInDob)
-                            if (signInDob.isBlank() || dobCheck != null) {
-                                signInDobError = dobCheck ?: "Please select your Date of Birth (minimum age 13)."
-                                popupTitle = "Age Restriction"
-                                popupMessage = ValidationUtils.AGE_RESTRICTION_MESSAGE
-                            } else if (signInEmail.isNotBlank() && signInPassword.isNotBlank()) {
-                                authViewModel.signIn(signInEmail, signInPassword, enteredDob = signInDob, context = context)
+                            if (signInEmail.isNotBlank() && signInPassword.isNotBlank()) {
+                                authViewModel.signIn(signInEmail, signInPassword, context = context)
                             }
                         }
                     ),
                     shape = RoundedCornerShape(14.dp),
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Date of Birth (Age verification >= 13 required at login)
-                OutlinedTextField(
-                    value = signInDob,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(stringResource(R.string.dob_hint)) },
-                    placeholder = { Text("Select DOB (Minimum age 13)") },
-                    leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = palette.accent) },
-                    trailingIcon = {
-                        IconButton(onClick = { activeDatePickerTarget = "SIGN_IN" }) {
-                            Icon(Icons.Default.CalendarMonth, contentDescription = "Pick Date", tint = palette.accent)
-                        }
-                    },
-                    isError = signInDobError != null,
-                    supportingText = signInDobError?.let { { Text(it, color = errorText) } },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = fieldColors,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { activeDatePickerTarget = "SIGN_IN" }
                 )
 
                 // 2C: Forgot Password Link
@@ -945,15 +896,7 @@ fun LoginScreen(
                     text = stringResource(R.string.sign_in),
                     onClick = {
                         focusManager.clearFocus()
-                        val dobCheck = ValidationUtils.validateDateOfBirth(signInDob)
-                        if (signInDob.isBlank() || dobCheck != null) {
-                            signInDobError = dobCheck ?: "Please select your Date of Birth (minimum age 13)."
-                            popupTitle = "Age Restriction"
-                            popupMessage = ValidationUtils.AGE_RESTRICTION_MESSAGE
-                        } else {
-                            signInDobError = null
-                            authViewModel.signIn(signInEmail, signInPassword, enteredDob = signInDob, context = context)
-                        }
+                        authViewModel.signIn(signInEmail, signInPassword, context = context)
                     },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = signInEmail.isNotBlank() && signInPassword.isNotBlank() && !uiState.isLoading
