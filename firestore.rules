@@ -109,7 +109,7 @@ service cloud.firestore {
       let allowedFields = [
         'id', 'name', 'dosage', 'form', 'notes', 'reminderTimes',
         'pharmacy', 'prescriber', 'pharmacyName', 'pharmacyContact',
-        'doctorName', 'doctorContact', 'stockCount', 'refillAt',
+        'doctorName', 'doctorContact', 'stockCount', 'refillAt', 'lowStock',
         'createdAt', 'updatedAt', 'userId', 'uid'
       ];
 
@@ -155,6 +155,7 @@ service cloud.firestore {
              // optional inventory tracking fields
              (!('stockCount' in data) || (data.stockCount is int && data.stockCount >= 0 && data.stockCount <= 10000)) &&
              (!('refillAt' in data) || (data.refillAt is int && data.refillAt >= 0 && data.refillAt <= 10000)) &&
+             (!('lowStock' in data) || data.lowStock is bool) &&
              // ownership scoping
              (!('userId' in data) || data.userId == userId) &&
              (!('uid' in data) || data.uid == userId);

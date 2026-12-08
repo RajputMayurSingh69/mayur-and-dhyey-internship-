@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.model.MedicineForm
@@ -755,7 +756,7 @@ fun MedicineDetailsScreen(
                                     }
                                 }
                             },
-                            label = { Text("Pharmacy Phone (10 digits)") },
+                            label = { Text("Pharmacy Phone (10 digits)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = palette.accent) },
                             isError = pharmacyPhoneError != null,
                             supportingText = pharmacyPhoneError?.let { { Text(it, color = medPhoneErrText) } },
@@ -846,7 +847,7 @@ fun MedicineDetailsScreen(
                                     }
                                 }
                             },
-                            label = { Text("Doctor Phone / Clinic Contact (10 digits)") },
+                            label = { Text("Doctor Phone (10 digits)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = palette.accent) },
                             isError = doctorPhoneError != null,
                             supportingText = doctorPhoneError?.let { { Text(it, color = medPhoneErrText) } },

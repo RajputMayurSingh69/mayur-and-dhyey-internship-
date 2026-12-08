@@ -206,4 +206,14 @@ class ValidationAndLogicUnitTest {
         assertNotNull(ValidationUtils.validateMedicineStock(101))
         assertNotNull(ValidationUtils.validateMedicineStock(500))
     }
+
+    @Test
+    fun testMedicineLowStockHelperExcludedFromFirestoreSerialization() {
+        val method = com.example.mayuranddhyeyinternshipproject.data.model.Medicine::class.java
+            .getMethod("isLowStock")
+        assertTrue(
+            "Medicine.isLowStock() must have @Exclude so Firestore does not write unexpected 'lowStock' field",
+            method.isAnnotationPresent(com.google.firebase.firestore.Exclude::class.java)
+        )
+    }
 }

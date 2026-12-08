@@ -1,6 +1,7 @@
 package com.example.mayuranddhyeyinternshipproject.data.model
 
 import androidx.annotation.Keep
+import com.google.firebase.firestore.Exclude
 import com.google.firebase.firestore.IgnoreExtraProperties
 
 /**
@@ -33,6 +34,7 @@ data class Medicine(
         return reminderTimes[slot.name]
     }
 
+    @Exclude
     fun isLowStock(): Boolean {
         return stockCount <= refillAt
     }
