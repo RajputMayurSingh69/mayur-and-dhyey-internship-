@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import com.example.mayuranddhyeyinternshipproject.data.local.MedMateDatabase
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.reminder.NotificationHelper
 import com.example.mayuranddhyeyinternshipproject.widget.WidgetSyncScheduler
 import com.google.firebase.FirebaseApp
@@ -34,6 +35,7 @@ class MedMateApp : Application() {
     override fun onCreate() {
         super.onCreate()
         appContext = applicationContext
+        AppLanguageManager.init(applicationContext)
 
         // 1. Initialize Firebase & App Check (Phase 3)
         try {

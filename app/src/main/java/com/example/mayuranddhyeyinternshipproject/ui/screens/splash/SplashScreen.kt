@@ -61,6 +61,7 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
+import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import kotlinx.coroutines.async
@@ -501,9 +502,9 @@ fun SplashScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Subtitle Tagline (matching HTML .splash-tagline)
+                // Subtitle Tagline
                 Text(
-                    text = "Smart Medicine Companion",
+                    text = tr("Smart Medicine Companion", "स्मार्ट दवाई साथी"),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,

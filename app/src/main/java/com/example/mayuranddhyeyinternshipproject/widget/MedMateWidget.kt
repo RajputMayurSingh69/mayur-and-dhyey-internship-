@@ -41,6 +41,7 @@ import com.example.mayuranddhyeyinternshipproject.MainActivity
 import com.example.mayuranddhyeyinternshipproject.R
 import com.example.mayuranddhyeyinternshipproject.data.local.MedMateDatabase
 import com.example.mayuranddhyeyinternshipproject.data.local.TodayDose
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
@@ -90,6 +91,7 @@ class MedMateWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val snapshot = withContext(Dispatchers.IO) {
+            AppLanguageManager.init(context)
             try {
                 if (FirebaseApp.getApps(context).isEmpty()) {
                     FirebaseApp.initializeApp(context)
@@ -161,7 +163,7 @@ private fun MedMateWidgetContent(snapshot: WidgetUiSnapshot) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Aaj ki dawai",
+                text = AppLanguageManager.tr("Today's Medicines", "आज की दवाइयां"),
                 style = TextStyle(
                     color = ColorProvider(EmeraldAccent),
                     fontSize = if (isMedium) 14.sp else 13.sp,
@@ -179,7 +181,7 @@ private fun MedMateWidgetContent(snapshot: WidgetUiSnapshot) {
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "${snapshot.pendingCount} pending",
+                        text = AppLanguageManager.tr("${snapshot.pendingCount} pending", "${snapshot.pendingCount} बाकी"),
                         style = TextStyle(
                             color = ColorProvider(EmeraldTextSecondary),
                             fontSize = 11.sp,
@@ -204,7 +206,10 @@ private fun MedMateWidgetContent(snapshot: WidgetUiSnapshot) {
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Text(
-                        text = "Sign in to MedMate to view today's doses",
+                        text = AppLanguageManager.tr(
+                            "Sign in to MedMate to view today's doses",
+                            "आज की खुराक देखने के लिए MedMate में साइन इन करें"
+                        ),
                         style = TextStyle(
                             color = ColorProvider(EmeraldTextSecondary),
                             fontSize = 12.sp
@@ -224,7 +229,7 @@ private fun MedMateWidgetContent(snapshot: WidgetUiSnapshot) {
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Text(
-                        text = "Aaj sab doses le li gayi hain",
+                        text = AppLanguageManager.tr("All doses taken today", "आज की सभी खुराकें ली जा चुकी हैं"),
                         style = TextStyle(
                             color = ColorProvider(EmeraldTextPrimary),
                             fontSize = if (isMedium) 14.sp else 12.sp,
@@ -329,7 +334,7 @@ private fun TakenPillButton(
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "Taken",
+            text = AppLanguageManager.tr("Taken", "ली गई"),
             style = TextStyle(
                 color = ColorProvider(EmeraldOnAccent),
                 fontSize = if (isCompact) 13.sp else 14.sp,

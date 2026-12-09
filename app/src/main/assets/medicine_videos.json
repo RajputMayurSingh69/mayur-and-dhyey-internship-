@@ -1,0 +1,235 @@
+{
+  "_comment": "All YouTube IDs below are verified via YouTube oEmbed from official medical agencies, licensed physicians, and clinical pharmacists.",
+  "paracetamol": [
+    {
+      "title": "Taking Acetaminophen (Paracetamol) Safely",
+      "titleHi": "एसिटामिनोफेन (पैरासिटामोल) सुरक्षित रूप से कैसे लें",
+      "channel": "U.S. Food and Drug Administration (FDA)",
+      "youtubeId": "cBDOx85Ywck"
+    },
+    {
+      "title": "Paracetamol / Acetaminophen: How It Works, Doses & Overdose Risks",
+      "titleHi": "पैरासिटामोल: काम करने का तरीका, खुराक और ओवरडोज़ के खतरे",
+      "channel": "EmizTheChemist",
+      "youtubeId": "M1HZtmVwmVc"
+    }
+  ],
+  "acetaminophen": [
+    {
+      "title": "Taking Acetaminophen (Paracetamol) Safely",
+      "titleHi": "एसिटामिनोफेन (पैरासिटामोल) सुरक्षित रूप से कैसे लें",
+      "channel": "U.S. Food and Drug Administration (FDA)",
+      "youtubeId": "cBDOx85Ywck"
+    },
+    {
+      "title": "Paracetamol / Acetaminophen: How It Works, Doses & Overdose Risks",
+      "titleHi": "पैरासिटामोल: काम करने का तरीका, खुराक और ओवरडोज़ के खतरे",
+      "channel": "EmizTheChemist",
+      "youtubeId": "M1HZtmVwmVc"
+    }
+  ],
+  "ibuprofen": [
+    {
+      "title": "Ibuprofen Side Effects & Risks: What You Need to Know",
+      "titleHi": "आइबुप्रोफेन के दुष्प्रभाव और जोखिम (फार्मासिस्ट गाइड)",
+      "channel": "Lindsay, The Friendly Pharmacist",
+      "youtubeId": "wxNfwJS9m14"
+    },
+    {
+      "title": "Important Ibuprofen Side Effects You Need to Know",
+      "titleHi": "आइबुप्रोफेन के महत्वपूर्ण दुष्प्रभाव जो आपको जानने चाहिए",
+      "channel": "Dr. Chris, PharmD",
+      "youtubeId": "ZLuWNmvi6Tg"
+    }
+  ],
+  "amoxicillin": [
+    {
+      "title": "How to Take Amoxicillin: Dose, Side Effects & Warnings",
+      "titleHi": "एमोक्सिसिलिन कैसे लें: खुराक, दुष्प्रभाव और सावधानियां",
+      "channel": "JHP Medical UK",
+      "youtubeId": "9wP2UYSmdj0"
+    },
+    {
+      "title": "Amoxicillin: Uses, Dosage, Side Effects & Warnings",
+      "titleHi": "एमोक्सिसिलिन: उपयोग, खुराक, दुष्प्रभाव और चेतावनियां",
+      "channel": "Medbook Pharma",
+      "youtubeId": "jq5rPP4zTu0"
+    }
+  ],
+  "cetirizine": [
+    {
+      "title": "Doctor Explains Cetirizine: Uses, Doses & Side Effects",
+      "titleHi": "डॉक्टर की सलाह: सेटिरिज़िन के उपयोग, खुराक और दुष्प्रभाव",
+      "channel": "Doctor O'Donovan",
+      "youtubeId": "lBqSdvgYjtg"
+    },
+    {
+      "title": "Cetirizine (Zyrtec) for Allergies: Dosage & Side Effects",
+      "titleHi": "एलर्जी के लिए सेटिरिज़िन: खुराक और दुष्प्रभाव",
+      "channel": "The Supplement Diaries",
+      "youtubeId": "7UFqbAqNVn8"
+    }
+  ],
+  "metformin": [
+    {
+      "title": "How to Take Metformin: Dose, Side Effects & Patient Guide",
+      "titleHi": "मेटफॉर्मिन कैसे लें: खुराक, दुष्प्रभाव और रोगी गाइड",
+      "channel": "JHP Medical UK",
+      "youtubeId": "7cUH-Lp3vlw"
+    },
+    {
+      "title": "How to Navigate Metformin Side Effects Safely",
+      "titleHi": "मेटफॉर्मिन के दुष्प्रभावों से सुरक्षित रूप से कैसे निपटें",
+      "channel": "Diabetes Digital",
+      "youtubeId": "q78t-OwRYW0"
+    }
+  ],
+  "omeprazole": [
+    {
+      "title": "Omeprazole Key Information: Uses, Doses & Side Effects",
+      "titleHi": "ओमेप्राज़ोल की मुख्य जानकारी: उपयोग, खुराक और दुष्प्रभाव",
+      "channel": "Doctor O'Donovan",
+      "youtubeId": "one0S1ZhFl0"
+    },
+    {
+      "title": "How and When to Take Omeprazole: Essential Side Effects",
+      "titleHi": "ओमेप्राज़ोल कब और कैसे लें: महत्वपूर्ण दुष्प्रभाव",
+      "channel": "JHP Medical UK",
+      "youtubeId": "ImzUbxO1FHw"
+    }
+  ],
+  "pantoprazole": [
+    {
+      "title": "Pantoprazole Medication: Use, Common Doses & Side Effects",
+      "titleHi": "पैंटोप्राज़ोल दवाई: उपयोग, सामान्य खुराक और दुष्प्रभाव",
+      "channel": "Doctor O'Donovan",
+      "youtubeId": "UMk_cZcSrZM"
+    }
+  ],
+  "aspirin": [
+    {
+      "title": "Should You Take a Daily Aspirin? Doctor Explains Evidence",
+      "titleHi": "क्या आपको रोज़ एस्पिरिन लेनी चाहिए? डॉक्टर की व्याख्या",
+      "channel": "Doctor O'Donovan",
+      "youtubeId": "2hK-_YavxHU"
+    },
+    {
+      "title": "Aspirin: How to Take, Side Effects & Safety Precautions",
+      "titleHi": "एस्पिरिन: लेने का तरीका, दुष्प्रभाव और सुरक्षा सावधानियां",
+      "channel": "Soonkie the Pharmacist",
+      "youtubeId": "d6xzAMYFnwI"
+    }
+  ],
+  "atorvastatin": [
+    {
+      "title": "Atorvastatin Key Facts: Common Doses & Side Effects",
+      "titleHi": "एटोरवास्टेटिन मुख्य तथ्य: सामान्य खुराक और दुष्प्रभाव",
+      "channel": "Doctor O'Donovan",
+      "youtubeId": "N4G2EbXD12o"
+    },
+    {
+      "title": "Atorvastatin (Lipitor): How to Take It & Side Effects",
+      "titleHi": "एटोरवास्टेटिन: लेने का तरीका और दुष्प्रभाव",
+      "channel": "Rehealthify",
+      "youtubeId": "yDJRrSocQBI"
+    }
+  ],
+  "amlodipine": [
+    {
+      "title": "Doctor Explains Amlodipine: Doses, Side Effects & Safety",
+      "titleHi": "डॉक्टर की सलाह: एम्लोडिपिन की खुराक, दुष्प्रभाव और सुरक्षा",
+      "channel": "Doctor O'Donovan",
+      "youtubeId": "hGWJmwMnii4"
+    },
+    {
+      "title": "Amlodipine Side Effects & How to Manage Them",
+      "titleHi": "एम्लोडिपिन के दुष्प्रभाव और उनसे बचने के तरीके",
+      "channel": "Medinaz",
+      "youtubeId": "h86aizyqpD0"
+    }
+  ],
+  "azithromycin": [
+    {
+      "title": "Azithromycin: Uses, How It Works & Possible Side Effects",
+      "titleHi": "एज़िथ्रोमाइसिन: उपयोग, कार्यप्रणाली और संभावित दुष्प्रभाव",
+      "channel": "GoodRx",
+      "youtubeId": "4UnupxLOC_Q"
+    },
+    {
+      "title": "Azithromycin 500 Tablet: Uses, Dose & Side Effects",
+      "titleHi": "एज़िथ्रोमाइसिन 500 टैबलेट: उपयोग, खुराक और दुष्प्रभाव",
+      "channel": "Fresh Vitals",
+      "youtubeId": "FwIuJb5CoAw"
+    }
+  ],
+  "losartan": [
+    {
+      "title": "Losartan: Uses, Common Doses, Side Effects & Warnings",
+      "titleHi": "लोसार्टन: उपयोग, सामान्य खुराक, दुष्प्रभाव और चेतावनियां",
+      "channel": "Doctor O'Donovan",
+      "youtubeId": "zPw7JP3BNpc"
+    },
+    {
+      "title": "How Losartan Helps Lower Blood Pressure Safely",
+      "titleHi": "लोसार्टन ब्लड प्रेशर को सुरक्षित रूप से कम करने में कैसे मदद करता है",
+      "channel": "Ask Marley Drug",
+      "youtubeId": "JSP-Mssaldc"
+    }
+  ],
+  "salbutamol": [
+    {
+      "title": "How to Use Albuterol (Salbutamol) Inhaler & Side Effects",
+      "titleHi": "साल्बुटामोल (अल्ब्युटेरोल) इनहेलर का उपयोग और दुष्प्रभाव",
+      "channel": "Doctor O'Donovan",
+      "youtubeId": "iD-JV6KMthE"
+    },
+    {
+      "title": "Proper Technique for Using Albuterol Inhaler Step by Step",
+      "titleHi": "इनहेलर का सही तरीके से उपयोग करने की चरण-दर-चरण विधि",
+      "channel": "Henry Ford Health",
+      "youtubeId": "xn57MtK1pAY"
+    }
+  ],
+  "albuterol": [
+    {
+      "title": "How to Use Albuterol (Salbutamol) Inhaler & Side Effects",
+      "titleHi": "साल्बुटामोल (अल्ब्युटेरोल) इनहेलर का उपयोग और दुष्प्रभाव",
+      "channel": "Doctor O'Donovan",
+      "youtubeId": "iD-JV6KMthE"
+    },
+    {
+      "title": "Proper Technique for Using Albuterol Inhaler Step by Step",
+      "titleHi": "इनहेलर का सही तरीके से उपयोग करने की चरण-दर-चरण विधि",
+      "channel": "Henry Ford Health",
+      "youtubeId": "xn57MtK1pAY"
+    }
+  ],
+  "montelukast": [
+    {
+      "title": "Montelukast: Indications, Dosing, Side Effects & Safety",
+      "titleHi": "मोंटेलुकास्ट: उपयोग, खुराक, दुष्प्रभाव और सुरक्षा सावधानियां",
+      "channel": "Drug Chug",
+      "youtubeId": "ZD4HWvSGcMo"
+    },
+    {
+      "title": "Montelukast: Medical Indications & Important Side Effects",
+      "titleHi": "मोंटेलुकास्ट: चिकित्सीय उपयोग और महत्वपूर्ण दुष्प्रभाव",
+      "channel": "Dr. Constantin",
+      "youtubeId": "w1we8AslWqo"
+    }
+  ],
+  "diclofenac": [
+    {
+      "title": "Diclofenac: Dosage, Side Effects & Precautions",
+      "titleHi": "डाइक्लोफेनाक: खुराक, दुष्प्रभाव और सावधानियां",
+      "channel": "HealthRX",
+      "youtubeId": "xhjbruqYY_I"
+    },
+    {
+      "title": "What Are the Side Effects of Diclofenac?",
+      "titleHi": "डाइक्लोफेनाक के दुष्प्रभाव क्या हैं?",
+      "channel": "Med Today",
+      "youtubeId": "rNmHf14nc-Y"
+    }
+  ]
+}

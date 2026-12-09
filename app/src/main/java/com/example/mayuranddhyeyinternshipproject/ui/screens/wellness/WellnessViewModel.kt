@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionKeys
 import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
 import com.example.mayuranddhyeyinternshipproject.data.model.WellnessLog
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
@@ -85,67 +86,132 @@ class WellnessViewModel(
         val sys = systolicStr.toIntOrNull()
         val dia = diastolicStr.toIntOrNull()
         if (sys == null || dia == null || sys !in 50..260 || dia !in 30..160) {
-            _uiState.update { it.copy(feedbackMessage = "Enter valid Systolic (50–260) and Diastolic (30–160) values.") }
+            _uiState.update {
+                it.copy(
+                    feedbackMessage = AppLanguageManager.tr(
+                        "Enter valid Systolic (50–260) and Diastolic (30–160) values.",
+                        "मान्य सिस्टोलिक (50–260) और डायस्टोलिक (30–160) मान दर्ज करें।"
+                    )
+                )
+            }
             return
         }
         val category = when {
-            sys > 180 || dia > 120 -> "Hypertensive Crisis — Seek medical care"
-            sys >= 140 || dia >= 90 -> "High BP (Stage 2)"
-            sys in 130..139 || dia in 80..89 -> "High BP (Stage 1)"
-            sys in 120..129 && dia < 80 -> "Elevated BP"
-            sys < 90 || dia < 60 -> "Low BP (Hypotension)"
-            else -> "Normal BP"
+            sys > 180 || dia > 120 -> AppLanguageManager.tr("Hypertensive Crisis — Seek medical care", "हाइपरटेंसिव क्राइसिस — तुरंत चिकित्सकीय सलाह लें")
+            sys >= 140 || dia >= 90 -> AppLanguageManager.tr("High BP (Stage 2)", "उच्च बीपी (स्टेज 2)")
+            sys in 130..139 || dia in 80..89 -> AppLanguageManager.tr("High BP (Stage 1)", "उच्च बीपी (स्टेज 1)")
+            sys in 120..129 && dia < 80 -> AppLanguageManager.tr("Elevated BP", "बढ़ा हुआ बीपी")
+            sys < 90 || dia < 60 -> AppLanguageManager.tr("Low BP (Hypotension)", "कम बीपी (हाइपोटेंशन)")
+            else -> AppLanguageManager.tr("Normal BP", "सामान्य बीपी")
         }
-        saveLog("BP", "Blood Pressure Check", "$sys/$dia mmHg", category)
+        saveLog("BP", AppLanguageManager.tr("Blood Pressure Check", "ब्लड प्रेशर जांच"), "$sys/$dia mmHg", category)
     }
 
     fun logBloodSugar(glucoseStr: String, mealTiming: String) {
         val glucose = glucoseStr.toIntOrNull()
         if (glucose == null || glucose !in 20..600) {
-            _uiState.update { it.copy(feedbackMessage = "Enter a valid blood sugar value (20–600 mg/dL).") }
+            _uiState.update {
+                it.copy(
+                    feedbackMessage = AppLanguageManager.tr(
+                        "Enter a valid blood sugar value (20–600 mg/dL).",
+                        "मान्य ब्लड शुगर मान (20–600 mg/dL) दर्ज करें।"
+                    )
+                )
+            }
             return
         }
-        val statusNote = when {
-            glucose < 70 -> "$mealTiming — Low (Hypoglycemia alert)"
-            mealTiming == "Fasting" && glucose >= 126 -> "$mealTiming — High range"
-            mealTiming == "Fasting" && glucose in 100..125 -> "$mealTiming — Borderline"
-            mealTiming == "Post-Meal" && glucose >= 200 -> "$mealTiming — High range"
-            else -> "$mealTiming — Tracked"
+        val timingLabel = when (mealTiming) {
+            "Fasting" -> AppLanguageManager.tr("Fasting", "खाली पेट")
+            "Post-Meal" -> AppLanguageManager.tr("Post-Meal", "भोजन के बाद")
+            else -> mealTiming
         }
-        saveLog("SUGAR", "Blood Glucose ($mealTiming)", "$glucose mg/dL", statusNote)
+        val statusNote = when {
+            glucose < 70 -> AppLanguageManager.tr("$timingLabel — Low (Hypoglycemia alert)", "$timingLabel — कम (हाइपोग्लाइसीमिया अलर्ट)")
+            mealTiming == "Fasting" && glucose >= 126 -> AppLanguageManager.tr("$timingLabel — High range", "$timingLabel — उच्च स्तर")
+            mealTiming == "Fasting" && glucose in 100..125 -> AppLanguageManager.tr("$timingLabel — Borderline", "$timingLabel — सीमा रेखा (बॉर्डरलाइन)")
+            mealTiming == "Post-Meal" && glucose >= 200 -> AppLanguageManager.tr("$timingLabel — High range", "$timingLabel — उच्च स्तर")
+            else -> AppLanguageManager.tr("$timingLabel — Tracked", "$timingLabel — दर्ज किया गया")
+        }
+        saveLog(
+            "SUGAR",
+            AppLanguageManager.tr("Blood Glucose ($timingLabel)", "ब्लड ग्लूकोज़ ($timingLabel)"),
+            "$glucose mg/dL",
+            statusNote
+        )
     }
 
     fun logMeditationSession(minutes: Int) {
-        saveLog("MEDITATION", "Mindfulness & Breathing", "$minutes min completed", "Calm breathing session finished")
+        saveLog(
+            "MEDITATION",
+            AppLanguageManager.tr("Mindfulness & Breathing", "ध्यान और श्वास अभ्यास"),
+            AppLanguageManager.tr("$minutes min completed", "$minutes मिनट पूरे"),
+            AppLanguageManager.tr("Calm breathing session finished", "शांत श्वास सत्र पूरा हुआ")
+        )
     }
 
     fun logHydrationGlass() {
-        saveLog("ONCOLOGY", "Hydration Check-in", "+1 Glass Water", "Staying hydrated supports recovery & medication tolerance")
+        saveLog(
+            "ONCOLOGY",
+            AppLanguageManager.tr("Hydration Check-in", "हाइड्रेशन चेक-इन"),
+            AppLanguageManager.tr("+1 Glass Water", "+1 गिलास पानी"),
+            AppLanguageManager.tr("Staying hydrated supports recovery & medication tolerance", "हाइड्रेटेड रहने से रिकवरी और दवा सहनशीलता में मदद मिलती है")
+        )
     }
 
     fun logOncologyNote(note: String) {
         if (note.isBlank()) return
-        saveLog("ONCOLOGY", "Care & Symptom Note", "Logged", note.trim())
+        saveLog("ONCOLOGY", AppLanguageManager.tr("Care & Symptom Note", "देखभाल और लक्षण नोट"), AppLanguageManager.tr("Logged", "दर्ज"), note.trim())
     }
 
     fun logCravingBeaten() {
-        saveLog("RECOVERY", "Craving Overcome", "Stayed Clean", "Completed mindful pause instead of habit trigger")
+        saveLog(
+            "RECOVERY",
+            AppLanguageManager.tr("Craving Overcome", "लालसा पर काबू पाया"),
+            AppLanguageManager.tr("Stayed Clean", "संयम बनाए रखा"),
+            AppLanguageManager.tr("Completed mindful pause instead of habit trigger", "आदत के ट्रिगर के बजाय शांत विराम पूरा किया")
+        )
     }
 
     fun resetRecoveryStreak(context: Context) {
         val uid = currentUserId
         if (uid.isBlank()) return
         SecurityPreferences(context).setRecoveryCleanStartDate(uid, System.currentTimeMillis())
-        _uiState.update { it.copy(recoveryDaysClean = 0L, feedbackMessage = "Recovery streak reset to Day 0. Every fresh start counts!") }
+        _uiState.update {
+            it.copy(
+                recoveryDaysClean = 0L,
+                feedbackMessage = AppLanguageManager.tr(
+                    "Recovery streak reset to Day 0. Every fresh start counts!",
+                    "रिकवरी स्ट्रीक दिन 0 पर रीसेट हो गई। हर नई शुरुआत मायने रखती है!"
+                )
+            )
+        }
     }
 
     fun logSleepQuality(hoursStr: String, quality: String) {
         val hrs = hoursStr.toFloatOrNull()
         if (hrs == null || hrs <= 0f || hrs > 24f) {
-            _uiState.update { it.copy(feedbackMessage = "Enter valid sleep hours (e.g. 7.5).") }
+            _uiState.update {
+                it.copy(
+                    feedbackMessage = AppLanguageManager.tr(
+                        "Enter valid sleep hours (e.g. 7.5).",
+                        "नींद के मान्य घंटे दर्ज करें (उदा. 7.5)।"
+                    )
+                )
+            }
             return
         }
-        saveLog("SLEEP", "Sleep Log", "$hoursStr hrs ($quality)", "Sleep pattern recorded")
+        val qualityLabel = when (quality) {
+            "Rested" -> AppLanguageManager.tr("Rested", "ताज़गी भरी")
+            "Light" -> AppLanguageManager.tr("Light", "हल्की")
+            "Interrupted" -> AppLanguageManager.tr("Interrupted", "टूटती हुई")
+            else -> quality
+        }
+        saveLog(
+            "SLEEP",
+            AppLanguageManager.tr("Sleep Log", "नींद लॉग"),
+            AppLanguageManager.tr("$hoursStr hrs ($qualityLabel)", "$hoursStr घंटे ($qualityLabel)"),
+            AppLanguageManager.tr("Sleep pattern recorded", "नींद का पैटर्न दर्ज किया गया")
+        )
     }
 
     private fun saveLog(category: String, title: String, value: String, notes: String) {
@@ -155,10 +221,22 @@ class WellnessViewModel(
             val result = wellnessRepository.addWellnessLog(uid, category, title, value, notes)
             result.fold(
                 onSuccess = {
-                    _uiState.update { it.copy(feedbackMessage = "$title saved ($value).") }
+                    _uiState.update {
+                        it.copy(
+                            feedbackMessage = AppLanguageManager.tr(
+                                "$title saved ($value).",
+                                "$title सहेजा गया ($value)।"
+                            )
+                        )
+                    }
                 },
                 onFailure = { err ->
-                    _uiState.update { it.copy(feedbackMessage = err.localizedMessage ?: "Failed to save log.") }
+                    _uiState.update {
+                        it.copy(
+                            feedbackMessage = err.localizedMessage
+                                ?: AppLanguageManager.tr("Failed to save log.", "लॉग सहेजने में विफल रहा।")
+                        )
+                    }
                 }
             )
         }

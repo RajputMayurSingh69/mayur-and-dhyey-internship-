@@ -1,5 +1,6 @@
 package com.example.mayuranddhyeyinternshipproject.reminder
 
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -43,6 +44,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -54,7 +56,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
+import com.example.mayuranddhyeyinternshipproject.data.repository.LocalAppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
+import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
@@ -70,6 +76,10 @@ import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
  * "I Have Taken My Medicine" or taps "Snooze (15 min)".
  */
 class ReminderAlarmActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguageManager.wrapContext(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,36 +102,45 @@ class ReminderAlarmActivity : ComponentActivity() {
             val activeAlarmState by AlarmStateManager.activeAlarm.collectAsState()
             val currentAlarm = activeAlarmState ?: initialAlarm
 
-            MedMateTheme(darkTheme = securityPreferences.isDarkMode) {
-                // Prevent accidental back press from dismissing without tapping a button
-                BackHandler(enabled = true) { }
+            val selectedLang = AppLanguageManager.init(this)
+            CompositionLocalProvider(LocalAppLanguage provides selectedLang) {
+                MedMateTheme(darkTheme = securityPreferences.isDarkMode) {
+                    // Prevent accidental back press from dismissing without tapping a button
+                    BackHandler(enabled = true) { }
 
-                if (currentAlarm == null) {
-                    finish()
-                } else {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        MedicineAlarmPopupContent(
-                            alarm = currentAlarm,
-                            onMarkTaken = {
-                                AlarmActionHandler.confirmMedicineTaken(this@ReminderAlarmActivity, currentAlarm)
-                                Toast.makeText(
-                                    this@ReminderAlarmActivity,
-                                    "Great! ${currentAlarm.medicineName} marked as taken.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                finish()
-                            },
-                            onSnooze = {
-                                AlarmActionHandler.snoozeMedicineAlarm(this@ReminderAlarmActivity, currentAlarm, 15)
-                                Toast.makeText(
-                                    this@ReminderAlarmActivity,
-                                    "Reminder snoozed for 15 minutes.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                finish()
-                            }
-                        )
-                        EyeComfortWarmFilterOverlay(enabled = securityPreferences.isEyeComfortWarmFilterEnabled)
+                    if (currentAlarm == null) {
+                        finish()
+                    } else {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            MedicineAlarmPopupContent(
+                                alarm = currentAlarm,
+                                onMarkTaken = {
+                                    AlarmActionHandler.confirmMedicineTaken(this@ReminderAlarmActivity, currentAlarm)
+                                    Toast.makeText(
+                                        this@ReminderAlarmActivity,
+                                        AppLanguageManager.tr(
+                                            "Great! ${currentAlarm.medicineName} marked as taken.",
+                                            "बहुत अच्छा! ${currentAlarm.medicineName} ली गई चिह्नित की गई।"
+                                        ),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    finish()
+                                },
+                                onSnooze = {
+                                    AlarmActionHandler.snoozeMedicineAlarm(this@ReminderAlarmActivity, currentAlarm, 15)
+                                    Toast.makeText(
+                                        this@ReminderAlarmActivity,
+                                        AppLanguageManager.tr(
+                                            "Reminder snoozed for 15 minutes.",
+                                            "रिमाइंडर 15 मिनट के लिए स्नूज़ किया गया।"
+                                        ),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    finish()
+                                }
+                            )
+                            EyeComfortWarmFilterOverlay(enabled = securityPreferences.isEyeComfortWarmFilterEnabled)
+                        }
                     }
                 }
             }
@@ -175,8 +194,12 @@ fun MedicineAlarmPopupContent(
     val displayTime = if (alarm.scheduledTime.contains(":")) {
         ReminderScheduler.formatDisplayTime(context, alarm.scheduledTime)
     } else {
-        alarm.scheduledTime.ifBlank { "Now" }
+        alarm.scheduledTime.ifBlank { tr("Now", "अभी") }
     }
+    val localizedSlotName = TimeSlot.entries.firstOrNull {
+        it.name.equals(alarm.slotName, ignoreCase = true) ||
+            it.title.equals(alarm.slotName, ignoreCase = true)
+    }?.localizedTitle() ?: alarm.slotName
 
     val infiniteTransition = rememberInfiniteTransition(label = "alarm_pulse")
     val pulseScale by infiniteTransition.animateFloat(
@@ -208,7 +231,11 @@ fun MedicineAlarmPopupContent(
             ) {
                 // Top Alarm Badge
                 EmeraldStatusBadge(
-                    text = if (alarm.isWellnessReminder) "WELLNESS REMINDER" else "MEDICINE REMINDER",
+                    text = if (alarm.isWellnessReminder) {
+                        tr("WELLNESS REMINDER", "स्वास्थ्य रिमाइंडर")
+                    } else {
+                        tr("MEDICINE REMINDER", "दवा रिमाइंडर")
+                    },
                     leadingIcon = Icons.Default.Alarm,
                     containerColor = palette.accentSoft,
                     contentColor = palette.accent,
@@ -239,7 +266,7 @@ fun MedicineAlarmPopupContent(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Medication,
-                            contentDescription = "Medicine Reminder",
+                            contentDescription = tr("Medicine Reminder", "दवा रिमाइंडर"),
                             tint = palette.primaryButtonText,
                             modifier = Modifier.size(36.dp)
                         )
@@ -249,7 +276,7 @@ fun MedicineAlarmPopupContent(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 Text(
-                    text = if (alarm.isWellnessReminder) alarm.medicineName else "Time to Take Your Medicine!",
+                    text = if (alarm.isWellnessReminder) alarm.medicineName else tr("Time to Take Your Medicine!", "अपनी दवा लेने का समय हो गया है!"),
                     style = MaterialTheme.typography.headlineSmall.copy(
                         fontFamily = PlusJakartaSansFamily,
                         fontWeight = FontWeight.Bold
@@ -272,7 +299,7 @@ fun MedicineAlarmPopupContent(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = if (alarm.isWellnessReminder) alarm.slotName else alarm.medicineName,
+                            text = if (alarm.isWellnessReminder) localizedSlotName else alarm.medicineName,
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontFamily = PlusJakartaSansFamily,
                                 fontWeight = FontWeight.ExtraBold
@@ -285,7 +312,7 @@ fun MedicineAlarmPopupContent(
                             text = if (alarm.isWellnessReminder) {
                                 "${alarm.dosage} • $displayTime"
                             } else {
-                                "${alarm.dosage} • ${alarm.slotName} • $displayTime"
+                                "${alarm.dosage} • $localizedSlotName • $displayTime"
                             },
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.textSecondary,
@@ -298,9 +325,15 @@ fun MedicineAlarmPopupContent(
 
                 Text(
                     text = if (alarm.isWellnessReminder) {
-                        "Your daily wellness routine is scheduled now. Tap Done once completed."
+                        tr(
+                            "Your daily wellness routine is scheduled now. Tap Done once completed.",
+                            "आपकी दैनिक स्वास्थ्य दिनचर्या का समय हो गया है। पूरा होने पर 'पूर्ण चिह्नित करें' पर टैप करें।"
+                        )
                     } else {
-                        "Please take your ${alarm.medicineName} (${alarm.dosage}) now. Tap the button below once you have taken your medicine."
+                        tr(
+                            "Please take your ${alarm.medicineName} (${alarm.dosage}) now. Tap the button below once you have taken your medicine.",
+                            "कृपया अभी अपनी ${alarm.medicineName} (${alarm.dosage}) लें। दवा लेने के बाद नीचे दिए गए बटन पर टैप करें।"
+                        )
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textSecondary,
@@ -312,7 +345,11 @@ fun MedicineAlarmPopupContent(
 
                 // Primary Confirm Button
                 EmeraldPrimaryButton(
-                    text = if (alarm.isWellnessReminder) "Mark Routine Done" else "I Have Taken My Medicine",
+                    text = if (alarm.isWellnessReminder) {
+                        tr("Mark Routine Done", "पूर्ण चिह्नित करें")
+                    } else {
+                        tr("I Have Taken My Medicine", "मैंने अपनी दवा ले ली है")
+                    },
                     leadingIcon = Icons.Default.CheckCircle,
                     onClick = onMarkTaken,
                     modifier = Modifier.fillMaxWidth(),
@@ -343,7 +380,7 @@ fun MedicineAlarmPopupContent(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Snooze (15 min)",
+                        text = tr("Snooze (15 min)", "15 मिनट के लिए स्नूज़ करें"),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = palette.textPrimary
                     )

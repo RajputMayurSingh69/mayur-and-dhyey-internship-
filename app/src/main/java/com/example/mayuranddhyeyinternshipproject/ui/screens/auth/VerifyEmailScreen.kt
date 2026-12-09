@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
@@ -103,7 +104,7 @@ fun VerifyEmailScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "Verify Your Email",
+                text = tr("Verify Your Email", "अपना ईमेल सत्यापित करें"),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontFamily = PlusJakartaSansFamily,
                     fontWeight = FontWeight.Bold
@@ -115,7 +116,10 @@ fun VerifyEmailScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = "A verification link has been sent to your email address. Please click the link in your email inbox or spam folder, then tap below.",
+                text = tr(
+                    "A verification link has been sent to your email address. Please click the link in your email inbox or spam folder, then tap below.",
+                    "आपके ईमेल पते पर एक सत्यापन लिंक भेजा गया है। कृपया अपने इनबॉक्स या स्पैम फ़ोल्डर में लिंक पर क्लिक करें, फिर नीचे टैप करें।"
+                ),
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                 color = palette.textSecondary,
                 textAlign = TextAlign.Center,
@@ -172,7 +176,7 @@ fun VerifyEmailScreen(
 
             // "I have verified" button
             EmeraldPrimaryButton(
-                text = "I have verified",
+                text = tr("I have verified", "मैंने सत्यापित कर लिया है"),
                 onClick = {
                     authViewModel.checkEmailVerification(onSuccess = onVerified)
                 },
@@ -200,7 +204,11 @@ fun VerifyEmailScreen(
                 enabled = resendCooldown == 0 && !uiState.isLoading
             ) {
                 Text(
-                    text = if (resendCooldown > 0) "Resend email in ${resendCooldown}s" else "Resend verification email",
+                    text = if (resendCooldown > 0) {
+                        tr("Resend email in ${resendCooldown}s", "${resendCooldown} सेकंड में ईमेल पुनः भेजें")
+                    } else {
+                        tr("Resend verification email", "सत्यापन ईमेल पुनः भेजें")
+                    },
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                 )
             }
@@ -215,7 +223,7 @@ fun VerifyEmailScreen(
                 }
             ) {
                 Text(
-                    text = "Sign out",
+                    text = tr("Sign out", "साइन आउट"),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         color = palette.textSecondary,
                         fontWeight = FontWeight.Medium

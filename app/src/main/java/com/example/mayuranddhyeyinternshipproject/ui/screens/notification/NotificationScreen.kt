@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.model.MedMateNotification
 import com.example.mayuranddhyeyinternshipproject.data.repository.NotificationRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
@@ -74,7 +75,7 @@ fun NotificationScreen(
             onDismissRequest = { showClearConfirmDialog = false },
             title = {
                 Text(
-                    text = "Clear All Notifications",
+                    text = tr("Clear All Notifications", "सभी सूचनाएं साफ़ करें"),
                     fontFamily = PlusJakartaSansFamily,
                     fontWeight = FontWeight.Bold,
                     color = palette.textPrimary
@@ -82,7 +83,10 @@ fun NotificationScreen(
             },
             text = {
                 Text(
-                    text = "Are you sure you want to clear all medicine reminders and alerts?",
+                    text = tr(
+                        "Are you sure you want to clear all medicine reminders and alerts?",
+                        "क्या आप वाकई सभी दवाई रिमाइंडर और अलर्ट हटाना चाहते हैं?"
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textSecondary
                 )
@@ -98,7 +102,7 @@ fun NotificationScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Clear All", color = Color.White)
+                    Text(tr("Clear All", "सभी हटाएं"), color = Color.White)
                 }
             },
             dismissButton = {
@@ -107,7 +111,7 @@ fun NotificationScreen(
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, palette.cardBorder)
                 ) {
-                    Text("Cancel", color = palette.textPrimary)
+                    Text(tr("Cancel", "रद्द करें"), color = palette.textPrimary)
                 }
             },
             shape = RoundedCornerShape(22.dp),
@@ -120,8 +124,8 @@ fun NotificationScreen(
         Scaffold(
             topBar = {
                 MedMateTopAppBar(
-                    title = "Notifications & Reminders",
-                    subtitle = "Recent medicine alarms and intake alerts",
+                    title = tr("Notifications & Reminders", "सूचनाएं और रिमाइंडर"),
+                    subtitle = tr("Recent medicine alarms and intake alerts", "हाल के दवाई अलार्म और खुराक अलर्ट"),
                     canNavigateBack = true,
                     onNavigateBack = onNavigateBack,
                     showNotificationIcon = false
@@ -148,7 +152,10 @@ fun NotificationScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${notifications.size} Notification${if (notifications.size > 1) "s" else ""}",
+                            text = tr(
+                                "${notifications.size} Notification${if (notifications.size > 1) "s" else ""}",
+                                "${notifications.size} सूचनाएं"
+                            ),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = PlusJakartaSansFamily,
                                 fontWeight = FontWeight.Bold
@@ -167,13 +174,13 @@ fun NotificationScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.DeleteOutline,
-                                contentDescription = "Clear All",
+                                contentDescription = tr("Clear All", "सभी हटाएं"),
                                 modifier = Modifier.size(16.dp),
                                 tint = errorTint
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Clear All",
+                                text = tr("Clear All", "सभी हटाएं"),
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
@@ -187,8 +194,11 @@ fun NotificationScreen(
                 if (notifications.isEmpty()) {
                     EmptyStateView(
                         icon = Icons.Default.NotificationsNone,
-                        title = "No New Notifications",
-                        description = "You're all caught up! Medicine reminders will appear here when scheduled times arrive."
+                        title = tr("No New Notifications", "कोई नई सूचना नहीं"),
+                        description = tr(
+                            "You're all caught up! Medicine reminders will appear here when scheduled times arrive.",
+                            "सब अपडेट है! निर्धारित समय आने पर दवाई के रिमाइंडर यहां दिखेंगे।"
+                        )
                     )
                 } else {
                     LazyColumn(
@@ -271,7 +281,7 @@ fun NotificationItemCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = "Delete",
+                            contentDescription = tr("Delete", "हटाएं"),
                             tint = palette.textMuted,
                             modifier = Modifier.size(18.dp)
                         )

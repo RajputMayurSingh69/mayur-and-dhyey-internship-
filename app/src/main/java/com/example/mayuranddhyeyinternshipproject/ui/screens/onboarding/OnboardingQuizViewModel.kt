@@ -184,7 +184,14 @@ class OnboardingQuizViewModel(
     fun completeOnboarding(context: Context) {
         val uid = authRepository.getCurrentUserId()
         if (uid.isNullOrBlank()) {
-            _uiState.update { it.copy(errorMessage = "Session expired. Please sign in again.") }
+            _uiState.update {
+                it.copy(
+                    errorMessage = com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager.tr(
+                        "Session expired. Please sign in again.",
+                        "सत्र समाप्त हो गया है। कृपया पुनः साइन इन करें।"
+                    )
+                )
+            }
             return
         }
 
@@ -275,7 +282,11 @@ class OnboardingQuizViewModel(
                 onFailure = { error ->
                     // Persist locally as well so user isn't trapped in an infinite loop on poor network,
                     // while surfacing clear error if write rules fail.
-                    val msg = error.localizedMessage ?: "Failed to save health profile. Please try again."
+                    val msg = error.localizedMessage
+                        ?: com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager.tr(
+                            "Failed to save health profile. Please try again.",
+                            "स्वास्थ्य प्रोफ़ाइल सहेजने में विफल रहा। कृपया पुनः प्रयास करें।"
+                        )
                     _uiState.update { it.copy(isSaving = false, errorMessage = msg) }
                 }
             )

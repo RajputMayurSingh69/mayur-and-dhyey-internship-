@@ -77,6 +77,7 @@ import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionKeys
 import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionnaireCatalog
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.data.model.WellnessLog
+import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
@@ -100,6 +101,7 @@ fun WellnessScreen(
     onNavigateToHome: () -> Unit,
     onNavigateToHistory: () -> Unit,
     onNavigateToMedicines: () -> Unit,
+    onNavigateToMediInfo: () -> Unit = {},
     onNavigateToProfile: () -> Unit,
     onNavigateToNotifications: () -> Unit = {}
 ) {
@@ -167,8 +169,8 @@ fun WellnessScreen(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 MedMateTopAppBar(
-                    title = "Wellness & Care Plan",
-                    subtitle = "Personalized schedule & health trackers",
+                    title = tr("Wellness & Care Plan", "स्वास्थ्य और देखभाल योजना"),
+                    subtitle = tr("Personalized schedule & health trackers", "व्यक्तिगत समय-सारणी और स्वास्थ्य ट्रैकर"),
                     showNotificationIcon = true,
                     onNotificationClick = onNavigateToNotifications
                 )
@@ -180,6 +182,7 @@ fun WellnessScreen(
                     onNavigateToHistory = onNavigateToHistory,
                     onNavigateToMedicines = onNavigateToMedicines,
                     onNavigateToWellness = {},
+                    onNavigateToMediInfo = onNavigateToMediInfo,
                     onNavigateToProfile = onNavigateToProfile
                 )
             },
@@ -196,8 +199,8 @@ fun WellnessScreen(
                 item {
                     EmeraldExpandableFeatureCard(
                         icon = Icons.Default.AccessTime,
-                        title = "Your Daily Schedule",
-                        subtitle = "Morning, Afternoon, Evening & Night care plan",
+                        title = tr("Your Daily Schedule", "आपका दैनिक शेड्यूल"),
+                        subtitle = tr("Morning, Afternoon, Evening & Night care plan", "सुबह, दोपहर, शाम और रात की देखभाल योजना"),
                         expanded = expandedSectionKey == "schedule",
                         onToggle = { toggleSection("schedule") },
                         elevated = true
@@ -215,7 +218,7 @@ fun WellnessScreen(
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "Update Q&A",
+                                    text = tr("Update Q&A", "प्रश्नोत्तर अपडेट करें"),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = palette.accent,
                                     maxLines = 1,
@@ -242,7 +245,7 @@ fun WellnessScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
                                         Text(
-                                            text = slot.title,
+                                            text = slot.localizedTitle(),
                                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                                             color = palette.textSecondary,
                                             maxLines = 1,
@@ -280,7 +283,10 @@ fun WellnessScreen(
                                         border = BorderStroke(1.dp, palette.cardBorder)
                                     ) {
                                         Text(
-                                            text = "Meditation: ${ReminderScheduler.formatDisplayTime(context, medTime)}",
+                                            text = tr(
+                                                "Meditation: ${ReminderScheduler.formatDisplayTime(context, medTime)}",
+                                                "ध्यान: ${ReminderScheduler.formatDisplayTime(context, medTime)}"
+                                            ),
                                             style = MaterialTheme.typography.labelMedium.copy(
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold
@@ -299,7 +305,10 @@ fun WellnessScreen(
                                         border = BorderStroke(1.dp, palette.cardBorder)
                                     ) {
                                         Text(
-                                            text = "Wind-Down: ${ReminderScheduler.formatDisplayTime(context, sleepTime)}",
+                                            text = tr(
+                                                "Wind-Down: ${ReminderScheduler.formatDisplayTime(context, sleepTime)}",
+                                                "सोने की तैयारी: ${ReminderScheduler.formatDisplayTime(context, sleepTime)}"
+                                            ),
                                             style = MaterialTheme.typography.labelMedium.copy(
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold
@@ -320,11 +329,17 @@ fun WellnessScreen(
                     WellnessSectionCard(
                         icon = Icons.Default.SelfImprovement,
                         accentColor = palette.accent,
-                        title = "Daily Meditation & Breathing",
+                        title = tr("Daily Meditation & Breathing", "दैनिक ध्यान और श्वास अभ्यास"),
                         subtitle = if (uiState.profile?.meditationTime?.isNotBlank() == true) {
-                            "Scheduled daily at ${ReminderScheduler.formatDisplayTime(context, uiState.profile!!.meditationTime)}"
+                            tr(
+                                "Scheduled daily at ${ReminderScheduler.formatDisplayTime(context, uiState.profile!!.meditationTime)}",
+                                "रोज़ाना निर्धारित समय: ${ReminderScheduler.formatDisplayTime(context, uiState.profile!!.meditationTime)}"
+                            )
                         } else {
-                            "Guided 60-second calm breathing for stress & BP relief"
+                            tr(
+                                "Guided 60-second calm breathing for stress & BP relief",
+                                "तनाव और बीपी कम करने के लिए 60-सेकंड का शांत श्वास अभ्यास"
+                            )
                         },
                         expanded = expandedSectionKey == "meditation",
                         onToggle = { toggleSection("meditation") }
@@ -364,7 +379,7 @@ fun WellnessScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "${meditationSecondsLeft}s",
+                                        text = tr("${meditationSecondsLeft}s", "${meditationSecondsLeft}से"),
                                         style = MaterialTheme.typography.titleLarge.copy(
                                             fontFamily = PlusJakartaSansFamily,
                                             fontWeight = FontWeight.ExtraBold
@@ -374,7 +389,7 @@ fun WellnessScreen(
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Text(
-                                    text = "Inhale slowly... Exhale slowly...",
+                                    text = tr("Inhale slowly... Exhale slowly...", "धीरे-धीरे सांस अंदर लें... धीरे-धीरे बाहर छोड़ें..."),
                                     style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                                     color = palette.textSecondary
                                 )
@@ -383,7 +398,7 @@ fun WellnessScreen(
 
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             EmeraldPrimaryButton(
-                                text = if (isMeditating) "Pause Timer" else "Start 1-Min Calm",
+                                text = if (isMeditating) tr("Pause Timer", "टाइमर रोकें") else tr("Start 1-Min Calm", "1-मिनट शांति शुरू करें"),
                                 onClick = {
                                     if (isMeditating) {
                                         isMeditating = false
@@ -409,7 +424,7 @@ fun WellnessScreen(
                                     .height(46.dp)
                             ) {
                                 Text(
-                                    text = "Log 5-Min Done",
+                                    text = tr("Log 5-Min Done", "5-मिनट पूरा दर्ज करें"),
                                     maxLines = 1,
                                     softWrap = false,
                                     style = MaterialTheme.typography.labelLarge
@@ -430,16 +445,22 @@ fun WellnessScreen(
                     WellnessSectionCard(
                         icon = Icons.Default.Favorite,
                         accentColor = bpAccent,
-                        title = "Blood Pressure Monitor",
-                        subtitle = "Profile: $bpLabel",
+                        title = tr("Blood Pressure Monitor", "ब्लड प्रेशर मॉनिटर"),
+                        subtitle = tr("Profile: $bpLabel", "प्रोफ़ाइल: $bpLabel"),
                         expanded = expandedSectionKey == "bp",
                         onToggle = { toggleSection("bp") }
                     ) {
                         Text(
                             text = if (uiState.bpStatus == "bp_low") {
-                                "Tip: Stay hydrated, rise slowly from sitting, and log readings when dizzy."
+                                tr(
+                                    "Tip: Stay hydrated, rise slowly from sitting, and log readings when dizzy.",
+                                    "सुझाव: पर्याप्त पानी पिएं, बैठने के बाद धीरे उठें और चक्कर आने पर रीडिंग दर्ज करें।"
+                                )
                             } else {
-                                "AHA Normal: <120/80 mmHg • Stage 1 High: 130–139 / 80–89 mmHg."
+                                tr(
+                                    "AHA Normal: <120/80 mmHg • Stage 1 High: 130–139 / 80–89 mmHg.",
+                                    "सामान्य (AHA): <120/80 mmHg • स्टेज 1 उच्च: 130–139 / 80–89 mmHg।"
+                                )
                             },
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                             color = palette.textSecondary
@@ -449,7 +470,7 @@ fun WellnessScreen(
                             OutlinedTextField(
                                 value = systolicInput,
                                 onValueChange = { if (it.length <= 3) systolicInput = it.filter { c -> c.isDigit() } },
-                                label = { Text("Systolic") },
+                                label = { Text(tr("Systolic", "सिस्टोलिक (ऊपरी)")) },
                                 placeholder = { Text("120") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
@@ -460,7 +481,7 @@ fun WellnessScreen(
                             OutlinedTextField(
                                 value = diastolicInput,
                                 onValueChange = { if (it.length <= 3) diastolicInput = it.filter { c -> c.isDigit() } },
-                                label = { Text("Diastolic") },
+                                label = { Text(tr("Diastolic", "डायस्टोलिक (निचली)")) },
                                 placeholder = { Text("80") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
@@ -471,7 +492,7 @@ fun WellnessScreen(
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         EmeraldPrimaryButton(
-                            text = "Save BP Reading",
+                            text = tr("Save BP Reading", "बीपी रीडिंग सहेजें"),
                             onClick = {
                                 wellnessViewModel.logBloodPressure(systolicInput, diastolicInput)
                                 systolicInput = ""
@@ -491,19 +512,25 @@ fun WellnessScreen(
                         WellnessSectionCard(
                             icon = Icons.Default.Bloodtype,
                             accentColor = palette.refillWarningText,
-                            title = "Diabetes & Glucose Care",
-                            subtitle = "Profile: $diabLabel",
+                            title = tr("Diabetes & Glucose Care", "डायबिटीज और ग्लूकोज़ देखभाल"),
+                            subtitle = tr("Profile: $diabLabel", "प्रोफ़ाइल: $diabLabel"),
                             expanded = expandedSectionKey == "diabetes",
                             onToggle = { toggleSection("diabetes") }
                         ) {
                             Text(
-                                text = "Log fasting or post-meal glucose regularly and keep meal-time meds consistent.",
+                                text = tr(
+                                    "Log fasting or post-meal glucose regularly and keep meal-time meds consistent.",
+                                    "नियमित रूप से खाली पेट या भोजन के बाद का शुगर स्तर दर्ज करें और भोजन समय की दवाइयां नियमित रखें।"
+                                ),
                                 style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                                 color = palette.textSecondary
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("Fasting", "Post-Meal").forEach { timing ->
+                                listOf(
+                                    "Fasting" to tr("Fasting", "खाली पेट"),
+                                    "Post-Meal" to tr("Post-Meal", "भोजन के बाद")
+                                ).forEach { (timing, timingLabel) ->
                                     val selected = mealTiming == timing
                                     FilterChip(
                                         selected = selected,
@@ -515,7 +542,7 @@ fun WellnessScreen(
                                         ),
                                         label = {
                                             Text(
-                                                text = timing,
+                                                text = timingLabel,
                                                 style = MaterialTheme.typography.labelMedium.copy(
                                                     fontSize = 13.sp,
                                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
@@ -539,7 +566,7 @@ fun WellnessScreen(
                                 OutlinedTextField(
                                     value = glucoseInput,
                                     onValueChange = { if (it.length <= 3) glucoseInput = it.filter { c -> c.isDigit() } },
-                                    label = { Text("Sugar (mg/dL)") },
+                                    label = { Text(tr("Sugar (mg/dL)", "शुगर (mg/dL)")) },
                                     placeholder = { Text("110") },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     singleLine = true,
@@ -548,7 +575,7 @@ fun WellnessScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 EmeraldPrimaryButton(
-                                    text = "Log",
+                                    text = tr("Log", "दर्ज करें"),
                                     onClick = {
                                         wellnessViewModel.logBloodSugar(glucoseInput, mealTiming)
                                         glucoseInput = ""
@@ -568,13 +595,16 @@ fun WellnessScreen(
                         WellnessSectionCard(
                             icon = Icons.Default.HealthAndSafety,
                             accentColor = palette.accent2,
-                            title = "Oncology Supportive Care",
+                            title = tr("Oncology Supportive Care", "कैंसर सहायक देखभाल"),
                             subtitle = cancerLabel,
                             expanded = expandedSectionKey == "cancer",
                             onToggle = { toggleSection("cancer") }
                         ) {
                             Text(
-                                text = "Track daily hydration and note any fatigue, nausea, or pain symptoms for your oncologist visit.",
+                                text = tr(
+                                    "Track daily hydration and note any fatigue, nausea, or pain symptoms for your oncologist visit.",
+                                    "अपने डॉक्टर को दिखाने के लिए रोज़ाना पानी की मात्रा और थकान, मतली या दर्द के लक्षण नोट करें।"
+                                ),
                                 style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                                 color = palette.textSecondary
                             )
@@ -596,7 +626,7 @@ fun WellnessScreen(
                                     tint = palette.accent
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Log +1 Glass of Water", fontWeight = FontWeight.SemiBold)
+                                Text(tr("Log +1 Glass of Water", "+1 गिलास पानी दर्ज करें"), fontWeight = FontWeight.SemiBold)
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             Row(
@@ -606,15 +636,15 @@ fun WellnessScreen(
                                 OutlinedTextField(
                                     value = oncologyNote,
                                     onValueChange = { oncologyNote = it },
-                                    label = { Text("Symptom / Energy Note") },
-                                    placeholder = { Text("e.g. Mild fatigue after lunch") },
+                                    label = { Text(tr("Symptom / Energy Note", "लक्षण / ऊर्जा नोट")) },
+                                    placeholder = { Text(tr("e.g. Mild fatigue after lunch", "उदा. दोपहर के भोजन के बाद हल्की थकान")) },
                                     singleLine = true,
                                     shape = RoundedCornerShape(14.dp),
                                     colors = fieldColors,
                                     modifier = Modifier.weight(1f)
                                 )
                                 EmeraldPrimaryButton(
-                                    text = "Save",
+                                    text = tr("Save", "सहेजें"),
                                     onClick = {
                                         wellnessViewModel.logOncologyNote(oncologyNote)
                                         oncologyNote = ""
@@ -634,8 +664,8 @@ fun WellnessScreen(
                         WellnessSectionCard(
                             icon = Icons.Default.Spa,
                             accentColor = palette.takenBadgeText,
-                            title = "Habit & Recovery Companion",
-                            subtitle = "${uiState.recoveryDaysClean} Days Clean • $habitLabel",
+                            title = tr("Habit & Recovery Companion", "आदत सुधार और रिकवरी साथी"),
+                            subtitle = tr("${uiState.recoveryDaysClean} Days Clean • $habitLabel", "${uiState.recoveryDaysClean} दिन संयमित • $habitLabel"),
                             expanded = expandedSectionKey == "habit",
                             onToggle = { toggleSection("habit") }
                         ) {
@@ -650,7 +680,7 @@ fun WellnessScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
-                                        text = "${uiState.recoveryDaysClean} Days Clean",
+                                        text = tr("${uiState.recoveryDaysClean} Days Clean", "${uiState.recoveryDaysClean} दिन संयमित"),
                                         style = MaterialTheme.typography.headlineSmall.copy(
                                             fontFamily = PlusJakartaSansFamily,
                                             fontWeight = FontWeight.ExtraBold
@@ -659,7 +689,10 @@ fun WellnessScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Cravings usually peak and pass within 5–10 minutes. Take 5 deep breaths!",
+                                        text = tr(
+                                            "Cravings usually peak and pass within 5–10 minutes. Take 5 deep breaths!",
+                                            "लालसा आमतौर पर 5–10 मिनट में कम हो जाती है। 5 गहरी सांसें लें!"
+                                        ),
                                         style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                                         color = palette.textSecondary,
                                         textAlign = TextAlign.Center
@@ -669,7 +702,7 @@ fun WellnessScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 EmeraldPrimaryButton(
-                                    text = "I Beat a Craving!",
+                                    text = tr("I Beat a Craving!", "मैंने लालसा पर काबू पाया!"),
                                     onClick = { wellnessViewModel.logCravingBeaten() },
                                     height = 46.dp,
                                     cornerRadius = 14.dp,
@@ -686,7 +719,7 @@ fun WellnessScreen(
                                     contentPadding = PaddingValues(horizontal = 14.dp),
                                     modifier = Modifier.height(46.dp)
                                 ) {
-                                    Text("Reset", style = MaterialTheme.typography.labelLarge)
+                                    Text(tr("Reset", "रीसेट"), style = MaterialTheme.typography.labelLarge)
                                 }
                             }
                         }
@@ -699,24 +732,40 @@ fun WellnessScreen(
                     WellnessSectionCard(
                         icon = Icons.Default.Bedtime,
                         accentColor = palette.accent2,
-                        title = "Sleep Care & Wind-Down",
+                        title = tr("Sleep Care & Wind-Down", "नींद की देखभाल और आराम"),
                         subtitle = sleepLabel,
                         expanded = expandedSectionKey == "sleep",
                         onToggle = { toggleSection("sleep") }
                     ) {
                         Text(
                             text = when (uiState.sleepStatus) {
-                                "sleep_insomnia" -> "Tip: Keep a fixed bedtime, avoid caffeine after 3 PM, and dim lights 30 mins before sleep."
-                                "sleep_apnea" -> "Tip: Side sleeping helps airway comfort; share snoring/fatigue logs with your doctor."
-                                "sleep_irregular" -> "Tip: Keep night doses anchored to a consistent 24-hour window even on shift days."
-                                else -> "Tip: Adults do best with 7–8 hours of regular sleep for immune & medicine efficacy."
+                                "sleep_insomnia" -> tr(
+                                    "Tip: Keep a fixed bedtime, avoid caffeine after 3 PM, and dim lights 30 mins before sleep.",
+                                    "सुझाव: सोने का एक निश्चित समय रखें, दोपहर 3 बजे के बाद कैफीन न लें और सोने से 30 मिनट पहले रोशनी कम कर दें।"
+                                )
+                                "sleep_apnea" -> tr(
+                                    "Tip: Side sleeping helps airway comfort; share snoring/fatigue logs with your doctor.",
+                                    "सुझाव: करवट लेकर सोने से सांस लेने में आसानी होती है; खर्राटे/थकान का रिकॉर्ड डॉक्टर से साझा करें।"
+                                )
+                                "sleep_irregular" -> tr(
+                                    "Tip: Keep night doses anchored to a consistent 24-hour window even on shift days.",
+                                    "सुझाव: शिफ्ट वाले दिनों में भी रात की दवाइयां एक नियमित 24-घंटे के अंतराल पर ही लें।"
+                                )
+                                else -> tr(
+                                    "Tip: Adults do best with 7–8 hours of regular sleep for immune & medicine efficacy.",
+                                    "सुझाव: बेहतर रोग प्रतिरोधक क्षमता और दवा के असर के लिए वयस्कों को 7–8 घंटे की नियमित नींद लेनी चाहिए।"
+                                )
                             },
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                             color = palette.textSecondary
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("Rested", "Light", "Interrupted").forEach { q ->
+                            listOf(
+                                "Rested" to tr("Rested", "ताज़गी भरी"),
+                                "Light" to tr("Light", "हल्की"),
+                                "Interrupted" to tr("Interrupted", "टूटती हुई")
+                            ).forEach { (q, qLabel) ->
                                 val selected = sleepQuality == q
                                 FilterChip(
                                     selected = selected,
@@ -728,7 +777,7 @@ fun WellnessScreen(
                                     ),
                                     label = {
                                         Text(
-                                            text = q,
+                                            text = qLabel,
                                             style = MaterialTheme.typography.labelMedium.copy(
                                                 fontSize = 13.sp,
                                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
@@ -752,7 +801,7 @@ fun WellnessScreen(
                             OutlinedTextField(
                                 value = sleepHours,
                                 onValueChange = { if (it.length <= 4) sleepHours = it },
-                                label = { Text("Hours Slept") },
+                                label = { Text(tr("Hours Slept", "सोने के घंटे")) },
                                 placeholder = { Text("7.5") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
@@ -761,7 +810,7 @@ fun WellnessScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             EmeraldPrimaryButton(
-                                text = "Log Sleep",
+                                text = tr("Log Sleep", "नींद दर्ज करें"),
                                 onClick = {
                                     wellnessViewModel.logSleepQuality(sleepHours, sleepQuality)
                                     sleepHours = ""
@@ -777,18 +826,21 @@ fun WellnessScreen(
                 item {
                     EmeraldExpandableFeatureCard(
                         icon = Icons.Default.CheckCircle,
-                        title = "Recent Wellness Check-Ins",
+                        title = tr("Recent Wellness Check-Ins", "हाल के स्वास्थ्य चेक-इन"),
                         subtitle = if (uiState.logs.isEmpty()) {
-                            "No check-ins logged yet"
+                            tr("No check-ins logged yet", "अभी तक कोई चेक-इन दर्ज नहीं है")
                         } else {
-                            "${uiState.logs.size} check-in(s) logged"
+                            tr("${uiState.logs.size} check-in(s) logged", "${uiState.logs.size} चेक-इन दर्ज किए गए")
                         },
                         expanded = expandedSectionKey == "logs",
                         onToggle = { toggleSection("logs") }
                     ) {
                         if (uiState.logs.isEmpty()) {
                             Text(
-                                text = "No wellness check-ins logged yet. Open any tracker above to save your readings.",
+                                text = tr(
+                                    "No wellness check-ins logged yet. Open any tracker above to save your readings.",
+                                    "अभी तक कोई स्वास्थ्य चेक-इन दर्ज नहीं हुआ है। अपनी रीडिंग सहेजने के लिए ऊपर कोई भी ट्रैकर खोलें।"
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = palette.textSecondary
                             )

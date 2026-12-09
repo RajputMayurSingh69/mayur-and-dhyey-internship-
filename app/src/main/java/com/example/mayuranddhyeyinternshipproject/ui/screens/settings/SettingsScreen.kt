@@ -24,7 +24,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,7 +54,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguage
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
+import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
@@ -70,6 +75,8 @@ fun SettingsScreen(
     onToggleEyeComfort: (Boolean) -> Unit = {},
     isScreenPrivacy: Boolean = false,
     onToggleScreenPrivacy: (Boolean) -> Unit = {},
+    currentLanguage: AppLanguage = AppLanguage.ENGLISH,
+    onSelectLanguage: (AppLanguage) -> Unit = {},
     onNavigateToTerms: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
     onNavigateToNotifications: () -> Unit = {},
@@ -77,10 +84,12 @@ fun SettingsScreen(
     onLogout: () -> Unit
 ) {
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val palette = MedMateColors.current
     val displayName = remember {
-        SecurityPreferences(context).cachedUserName?.takeIf { it.isNotBlank() } ?: "MedMate User"
+        SecurityPreferences(context).cachedUserName?.takeIf { it.isNotBlank() }
+            ?: AppLanguageManager.tr("MedMate User", "MedMate उपयोगकर्ता")
     }
     val initials = remember(displayName) {
         displayName
@@ -92,12 +101,78 @@ fun SettingsScreen(
             .ifBlank { "MM" }
     }
 
+    if (showLanguageDialog) {
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            title = {
+                Text(
+                    text = tr("Languages", "भाषाएं"),
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        AppLanguage.ENGLISH to "English",
+                        AppLanguage.HINDI to "हिन्दी"
+                    ).forEach { (lang, label) ->
+                        val isSelected = currentLanguage == lang
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (isSelected) palette.accentSoft else Color.Transparent)
+                                .clickable {
+                                    showLanguageDialog = false
+                                    onSelectLanguage(lang)
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = if (isSelected) palette.accent else palette.textPrimary
+                            )
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                OutlinedButton(
+                    onClick = { showLanguageDialog = false },
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, palette.cardBorder)
+                ) {
+                    Text(tr("Close", "बंद करें"), color = palette.textPrimary)
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = palette.elevatedCard,
+            tonalElevation = 0.dp
+        )
+    }
+
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
             title = {
                 Text(
-                    text = "Sign Out",
+                    text = tr("Sign Out", "साइन आउट"),
                     fontFamily = PlusJakartaSansFamily,
                     fontWeight = FontWeight.Bold,
                     color = palette.textPrimary
@@ -105,7 +180,10 @@ fun SettingsScreen(
             },
             text = {
                 Text(
-                    text = "Are you sure you want to sign out from MedMate?",
+                    text = tr(
+                        "Are you sure you want to sign out from MedMate?",
+                        "क्या आप वाकई MedMate से साइन आउट करना चाहते हैं?"
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textSecondary
                 )
@@ -119,7 +197,7 @@ fun SettingsScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Sign Out", color = Color.White)
+                    Text(tr("Sign Out", "साइन आउट"), color = Color.White)
                 }
             },
             dismissButton = {
@@ -128,7 +206,7 @@ fun SettingsScreen(
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, palette.cardBorder)
                 ) {
-                    Text("Cancel", color = palette.textPrimary)
+                    Text(tr("Cancel", "रद्द करें"), color = palette.textPrimary)
                 }
             },
             shape = RoundedCornerShape(22.dp),
@@ -141,8 +219,8 @@ fun SettingsScreen(
         Scaffold(
             topBar = {
                 MedMateTopAppBar(
-                    title = "Settings",
-                    subtitle = "Appearance, policies & account",
+                    title = tr("Settings", "सेटिंग्स"),
+                    subtitle = tr("Appearance, policies & account", "दिखावट, नीतियां और खाता"),
                     canNavigateBack = true,
                     onNavigateBack = onNavigateBack,
                     showNotificationIcon = true,
@@ -203,7 +281,9 @@ fun SettingsScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "Emerald Bioluminescent • ${if (isDarkMode) "Dark Mode" else "Light Mode"}",
+                                    text = "${tr("Emerald Bioluminescent", "एमराल्ड बायोल्यूमिनेसेंट")} • ${
+                                        if (isDarkMode) tr("Dark Mode", "डार्क मोड") else tr("Light Mode", "लाइट मोड")
+                                    }",
                                     style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                                     color = palette.textSecondary,
                                     maxLines = 1,
@@ -221,7 +301,7 @@ fun SettingsScreen(
                         contentPadding = PaddingValues(vertical = 12.dp)
                     ) {
                         Text(
-                            text = "DISPLAY & EYE CARE",
+                            text = tr("DISPLAY & EYE CARE", "दिखावट और आंखों की देखभाल"),
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -234,8 +314,8 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         SettingsSwitchRow(
-                            title = "Dark Mode",
-                            subtitle = "Switch current style Dark / Light",
+                            title = tr("Dark Mode", "डार्क मोड"),
+                            subtitle = tr("Switch current style Dark / Light", "डार्क और लाइट थीम बदलें"),
                             checked = isDarkMode,
                             onCheckedChange = onToggleDarkMode
                         )
@@ -246,14 +326,18 @@ fun SettingsScreen(
                         )
 
                         SettingsSwitchRow(
-                            title = "Eye-Comfort Warm Filter",
-                            subtitle = "Soft amber tint reduces blue glare",
+                            title = tr("Eye-Comfort Warm Filter", "आंख-आराम वार्म फ़िल्टर"),
+                            subtitle = tr("Soft amber tint reduces blue glare", "हल्का पीला रंग नीली चमक कम करता है"),
                             checked = isEyeComfortEnabled,
                             onCheckedChange = { enabled ->
                                 onToggleEyeComfort(enabled)
                                 Toast.makeText(
                                     context,
-                                    if (enabled) "Eye-Comfort Warm Filter ON" else "Eye-Comfort Warm Filter OFF",
+                                    if (enabled) {
+                                        AppLanguageManager.tr("Eye-Comfort Warm Filter ON", "आंख-आराम वार्म फ़िल्टर चालू")
+                                    } else {
+                                        AppLanguageManager.tr("Eye-Comfort Warm Filter OFF", "आंख-आराम वार्म फ़िल्टर बंद")
+                                    },
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
@@ -262,9 +346,34 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
+                    // 1B. Languages Section (Only English & Hindi)
+                    Text(
+                        text = tr("Languages", "भाषाएं"),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = palette.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    EmeraldCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 4.dp)
+                    ) {
+                        SettingsRow(
+                            icon = Icons.Default.Language,
+                            title = tr("Languages", "भाषाएं"),
+                            subtitle = if (currentLanguage == AppLanguage.HINDI) {
+                                "हिन्दी"
+                            } else {
+                                "English"
+                            },
+                            onClick = { showLanguageDialog = true }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
                     // 2. Reminders & Sound Test Card
                     Text(
-                        text = "Reminders & Sound",
+                        text = tr("Reminders & Sound", "रिमाइंडर और ध्वनि"),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = palette.textSecondary
                     )
@@ -275,17 +384,23 @@ fun SettingsScreen(
                     ) {
                         SettingsRow(
                             icon = Icons.Default.Alarm,
-                            title = "Test Medicine Alarm (5s)",
-                            subtitle = "Plays Medusa phonk continuously & opens reminder pop-up in 5s",
+                            title = tr("Test Medicine Alarm (5s)", "दवाई अलार्म परीक्षण (5 सेकंड)"),
+                            subtitle = tr(
+                                "Plays alarm sound & opens reminder pop-up in 5s",
+                                "अलार्म ध्वनि बजाता है और 5 सेकंड में रिमाइंडर खोलता है"
+                            ),
                             onClick = {
                                 ReminderScheduler(context).scheduleTestAlarm(
-                                    medicineName = "Paracetamol",
-                                    dosage = "500 mg",
+                                    medicineName = AppLanguageManager.tr("Paracetamol", "पैरासिटामोल"),
+                                    dosage = AppLanguageManager.tr("500 mg", "500 मिग्रा"),
                                     seconds = 5
                                 )
                                 Toast.makeText(
                                     context,
-                                    "Test medicine reminder scheduled for 5 seconds from now.",
+                                    AppLanguageManager.tr(
+                                        "Test medicine reminder scheduled for 5 seconds from now.",
+                                        "परीक्षण दवाई रिमाइंडर 5 सेकंड के लिए सेट हो गया है।"
+                                    ),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
@@ -296,7 +411,7 @@ fun SettingsScreen(
 
                     // 3. Legal & Policies Card
                     Text(
-                        text = "Legal",
+                        text = tr("Legal", "कानूनी जानकारी"),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = palette.textSecondary
                     )
@@ -307,8 +422,11 @@ fun SettingsScreen(
                     ) {
                         SettingsRow(
                             icon = Icons.Default.Description,
-                            title = "Terms & Conditions",
-                            subtitle = "Usage rules, user responsibilities & medical disclaimers",
+                            title = tr("Terms & Conditions", "नियम और शर्तें"),
+                            subtitle = tr(
+                                "Usage rules, user responsibilities & medical disclaimers",
+                                "उपयोग नियम, ज़िम्मेदारियां और चिकित्सीय अस्वीकरण"
+                            ),
                             onClick = onNavigateToTerms
                         )
 
@@ -319,8 +437,11 @@ fun SettingsScreen(
 
                         SettingsRow(
                             icon = Icons.Default.PrivacyTip,
-                            title = "Privacy Policy",
-                            subtitle = "How personal health data is protected and encrypted",
+                            title = tr("Privacy Policy", "गोपनीयता नीति"),
+                            subtitle = tr(
+                                "How personal health data is protected and encrypted",
+                                "आपका व्यक्तिगत स्वास्थ्य डेटा कैसे सुरक्षित रखा जाता है"
+                            ),
                             onClick = onNavigateToPrivacy
                         )
                     }
@@ -333,7 +454,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = "MedMate Version 1.0.0 • Build 2026",
+                            text = tr("MedMate Version 1.0.0 • Build 2026", "MedMate संस्करण 1.0.0 • बिल्ड 2026"),
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                             color = palette.textMuted
                         )
@@ -364,7 +485,7 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Log Out",
+                            text = tr("Log Out", "लॉग आउट"),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = PlusJakartaSansFamily,
                                 fontWeight = FontWeight.Bold,

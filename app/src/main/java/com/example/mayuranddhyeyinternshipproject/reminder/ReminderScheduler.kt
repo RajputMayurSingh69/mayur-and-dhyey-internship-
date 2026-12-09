@@ -168,9 +168,18 @@ class ReminderScheduler(private val context: Context) {
             scheduleWellnessReminder(
                 userId = profile.uid,
                 wellnessId = "wellness_meditation",
-                title = "Daily Meditation Time",
-                subtitle = "Take 5–10 minutes for calm breathing & mindfulness.",
-                slotName = "Meditation",
+                title = com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager.tr(
+                    "Daily Meditation Time",
+                    "दैनिक ध्यान का समय"
+                ),
+                subtitle = com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager.tr(
+                    "Take 5–10 minutes for calm breathing & mindfulness.",
+                    "शांत श्वास और ध्यान के लिए 5–10 मिनट निकालें।"
+                ),
+                slotName = com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager.tr(
+                    "Meditation",
+                    "ध्यान"
+                ),
                 timeStr = profile.meditationTime,
                 forceTomorrow = AlarmStateManager.wasFiredToday(context, "wellness_meditation", "Meditation")
             )
@@ -185,9 +194,18 @@ class ReminderScheduler(private val context: Context) {
             scheduleWellnessReminder(
                 userId = profile.uid,
                 wellnessId = "wellness_sleep",
-                title = "Bedtime Wind-Down",
-                subtitle = "Dim screens and prepare for restful sleep.",
-                slotName = "Sleep Care",
+                title = com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager.tr(
+                    "Bedtime Wind-Down",
+                    "सोने से पहले आराम का समय"
+                ),
+                subtitle = com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager.tr(
+                    "Dim screens and prepare for restful sleep.",
+                    "स्क्रीन की रोशनी कम करें और अच्छी नींद की तैयारी करें।"
+                ),
+                slotName = com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager.tr(
+                    "Sleep Care",
+                    "नींद की देखभाल"
+                ),
                 timeStr = profile.sleepReminderTime,
                 forceTomorrow = AlarmStateManager.wasFiredToday(context, "wellness_sleep", "Sleep Care")
             )
@@ -266,7 +284,13 @@ class ReminderScheduler(private val context: Context) {
             putExtra(NotificationHelper.EXTRA_MEDICINE_ID, "test_${System.currentTimeMillis()}")
             putExtra(NotificationHelper.EXTRA_MEDICINE_NAME, medicineName)
             putExtra(NotificationHelper.EXTRA_DOSAGE, dosage)
-            putExtra(NotificationHelper.EXTRA_SLOT_NAME, "Reminder Test")
+            putExtra(
+                NotificationHelper.EXTRA_SLOT_NAME,
+                com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager.tr(
+                    "Reminder Test",
+                    "रिमाइंडर परीक्षण"
+                )
+            )
             putExtra(NotificationHelper.EXTRA_SCHEDULED_TIME, timeNowStr)
             putExtra(NotificationHelper.EXTRA_IS_ONE_SHOT, true)
         }

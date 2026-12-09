@@ -8,6 +8,7 @@ import com.example.mayuranddhyeyinternshipproject.data.model.MedicineForm
 import com.example.mayuranddhyeyinternshipproject.data.model.PharmacyInfo
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.MedicineRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
@@ -123,23 +124,53 @@ class MedicineViewModel(
         if (uid.isEmpty()) return
 
         if (name.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "Medicine name is required.") }
+            _uiState.update {
+                it.copy(errorMessage = AppLanguageManager.tr("Medicine name is required.", "दवा का नाम आवश्यक है।"))
+            }
             return
         }
         if (dosage.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "Dosage is required (e.g., 500 mg, 1 tablet).") }
+            _uiState.update {
+                it.copy(
+                    errorMessage = AppLanguageManager.tr(
+                        "Dosage is required (e.g., 500 mg, 1 tablet).",
+                        "खुराक आवश्यक है (उदा., 500 mg, 1 गोली)।"
+                    )
+                )
+            }
             return
         }
         if (stockCount !in 0..100) {
-            _uiState.update { it.copy(errorMessage = "Current stock must be between 0 and 100 doses.") }
+            _uiState.update {
+                it.copy(
+                    errorMessage = AppLanguageManager.tr(
+                        "Current stock must be between 0 and 100 doses.",
+                        "वर्तमान स्टॉक 0 से 100 खुराक के बीच होना चाहिए।"
+                    )
+                )
+            }
             return
         }
         if (refillAt !in 0..100) {
-            _uiState.update { it.copy(errorMessage = "Refill alert threshold must be between 0 and 100 doses.") }
+            _uiState.update {
+                it.copy(
+                    errorMessage = AppLanguageManager.tr(
+                        "Refill alert threshold must be between 0 and 100 doses.",
+                        "रिफिल अलर्ट सीमा 0 से 100 खुराक के बीच होनी चाहिए।"
+                    )
+                )
+            }
             return
         }
         if (reminderTimes.values.none { it.isNotBlank() }) {
-            _uiState.update { it.copy(errorMessage = "Please enable at least one reminder time slot.") }
+            _uiState.update {
+                it.copy(
+                    errorMessage = AppLanguageManager.tr(
+                        "Please enable at least one reminder time slot.",
+                        "कृपया कम से कम एक रिमाइंडर समय स्लॉट चुनें।"
+                    )
+                )
+            }
             return
         }
         ValidationUtils.validateOptionalContactPhone(pharmacyContact)?.let { err ->
@@ -197,7 +228,7 @@ class MedicineViewModel(
                     _uiState.update { it.copy(isSaving = false, saveSuccess = true, errorMessage = null) }
                 },
                 onFailure = { error ->
-                    val msg = error.localizedMessage ?: "Failed to save medicine."
+                    val msg = error.localizedMessage ?: AppLanguageManager.tr("Failed to save medicine.", "दवा सहेजने में विफल रहा।")
                     _uiState.update { it.copy(isSaving = false, errorMessage = msg) }
                 }
             )

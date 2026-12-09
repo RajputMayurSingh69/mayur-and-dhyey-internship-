@@ -45,5 +45,62 @@
     <string name="action_snooze">Snooze (15m)</string>
 
     <!-- Home Widget -->
-    <string name="widget_description">Aaj ki dawai aur next pending dose tracker</string>
+    <string name="widget_description">Today\'s medicines and next pending dose tracker</string>
+
+    <!-- Medi info -->
+    <string name="medi_info_section_name">Medi info</string>
+    <string name="dawai_jaankari_title">Medi info</string>
+    <string name="dawai_jaankari_entry_subtitle">Search medicine &amp; generic names</string>
+    <string name="dawai_jaankari_open">Open</string>
+    <string name="dawai_jaankari_disclaimer_en">This information is for educational purposes only. Always consult a doctor or pharmacist before taking any medicine.</string>
+    <string name="dawai_jaankari_search_hint">Search medicine or generic name</string>
+    <string name="dawai_jaankari_popular_header">Popular Medicines</string>
+    <string name="dawai_jaankari_popular_hint">Tap any card for photo, uses, side effects, safe use &amp; videos</string>
+    <string name="dawai_jaankari_clear_search">Clear search</string>
+    <string name="dawai_jaankari_loading">Searching medicines…</string>
+    <string name="dawai_jaankari_empty_result">No results found</string>
+    <string name="dawai_jaankari_retry">Retry</string>
+    <string name="dawai_jaankari_error_no_internet">No internet connection. Please check your network and try again.</string>
+    <string name="dawai_jaankari_error_rate_limit">Too many requests right now. Please try again shortly.</string>
+    <string name="dawai_jaankari_error_server">Unable to load medicine information right now. Please try again later.</string>
+    <string name="dawai_jaankari_generic_prefix">Generic: %1$s</string>
+    <string name="dawai_jaankari_manufacturer_prefix">Mfg: %1$s</string>
+    <string name="medicine_info_detail_title">Medicine Information</string>
+    <string name="medicine_detail_loading">Loading medicine details…</string>
+    <string name="medicine_detail_not_found">Details for this medicine are currently unavailable.</string>
+    <string name="medicine_detail_photo_desc">%1$s photo</string>
+    <string name="medicine_detail_form_prefix">Form: %1$s</string>
+    <string name="medicine_detail_section_uses">Uses &amp; Indications</string>
+    <string name="medicine_detail_section_how_to_take">Dosage &amp; Administration</string>
+    <string name="medicine_detail_label_not_available">Information for this section is not available on the label.</string>
+    <string name="medicine_detail_read_full">Read Full Text</string>
+    <string name="medicine_detail_close">Close</string>
+
+    <string name="medicine_detail_section_side_effects">Side Effects</string>
+    <string name="medicine_detail_section_warnings">Warnings</string>
+    <string name="medicine_detail_section_when_doctor">When to Consult a Doctor</string>
+    <string name="medicine_detail_when_doctor_missing">Not specified on the label. Please consult your doctor.</string>
+    <string name="medicine_detail_read_more_toggle">Read More</string>
+    <string name="medicine_detail_show_less_toggle">Show Less</string>
+
+    <string name="medicine_detail_safe_use_title">Safe Use Guidelines</string>
+    <string name="medicine_detail_safe_tip_1">Take this medicine at the exact time prescribed by your doctor.</string>
+    <string name="medicine_detail_safe_tip_2">Do not change your dose without consulting your doctor.</string>
+    <string name="medicine_detail_safe_tip_3">Contact a doctor immediately if you experience any unusual symptoms.</string>
+    <string name="medicine_detail_safe_tip_4">Store this medicine away from heat and direct sunlight.</string>
+
+    <string name="medicine_detail_videos_title">Safe Usage Videos</string>
+    <string name="medicine_detail_video_play_desc">Play video</string>
+    <string name="medicine_detail_video_note">Videos are for informational purposes only. Please consult your doctor for medical advice.</string>
+    <string name="medicine_detail_video_open_error">Unable to open video</string>
+
+    <string name="medicine_detail_section_verified_guide">Verified Safe-Use Guide</string>
+    <string name="medicine_detail_proper_use">Proper Way to Use</string>
+    <string name="medicine_detail_overdose_damage">Excess Intake &amp; Overdose Damage Risk</string>
+    <string name="medicine_detail_verified_side_effects">Common &amp; Serious Side Effects</string>
+    <string name="medicine_detail_sources_prefix">Verified Sources: %1$s</string>
+    <string name="medicine_detail_brands_prefix">Common Brands: %1$s</string>
+    <string name="medicine_detail_section_overdosage">Overdosage &amp; Excess Risk (FDA Label)</string>
+    <string name="medicine_detail_section_do_not_use">Do Not Use If (FDA Label)</string>
+    <string name="dawai_jaankari_verified_badge">Verified Guide</string>
 </resources>

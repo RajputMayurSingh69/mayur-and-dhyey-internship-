@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
 import com.example.mayuranddhyeyinternshipproject.data.model.Medicine
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.HistoryRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
 import com.google.firebase.FirebaseApp
@@ -69,8 +70,11 @@ object AlarmActionHandler {
                             userId = resolvedUid,
                             category = category,
                             title = alarm.medicineName,
-                            value = "Completed",
-                            notes = "Scheduled routine completed at ${alarm.scheduledTime}"
+                            value = AppLanguageManager.tr("Completed", "पूर्ण"),
+                            notes = AppLanguageManager.tr(
+                                "Scheduled routine completed at ${alarm.scheduledTime}",
+                                "${alarm.scheduledTime} की निर्धारित दिनचर्या पूरी हुई"
+                            )
                         )
                     } else {
                         val slot = TimeSlot.fromString(alarm.slotName)

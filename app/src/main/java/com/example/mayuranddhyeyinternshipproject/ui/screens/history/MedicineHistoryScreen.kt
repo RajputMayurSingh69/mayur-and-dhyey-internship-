@@ -74,6 +74,10 @@ import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseRecord
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguage
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
+import com.example.mayuranddhyeyinternshipproject.data.repository.LocalAppLanguage
+import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
@@ -109,9 +113,12 @@ private data class HistoryInsightsSummary(
     val consistencyTipBody: String
 )
 
-private fun computeHistoryInsights(allRecords: List<DoseRecord>): HistoryInsightsSummary {
+private fun computeHistoryInsights(
+    allRecords: List<DoseRecord>,
+    lang: AppLanguage = AppLanguageManager.currentLanguage
+): HistoryInsightsSummary {
     val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    val dayFmt = SimpleDateFormat("EEE", Locale.US)
+    val dayFmt = SimpleDateFormat("EEE", Locale.forLanguageTag(lang.code))
     val todayCal = Calendar.getInstance()
     val todayKey = dateFmt.format(todayCal.time)
 
@@ -169,12 +176,16 @@ private fun computeHistoryInsights(allRecords: List<DoseRecord>): HistoryInsight
     val prevScorePct = prevTotalPct / 7
     val delta = weeklyScorePct - prevScorePct
     val weekComparisonLabel = when {
-        prevHasRecords && delta > 0 -> "+$delta% vs last week"
-        prevHasRecords && delta < 0 -> "$delta% vs last week"
-        prevHasRecords -> "Same as last week"
+        prevHasRecords && delta > 0 -> AppLanguageManager.tr("+$delta% vs last week", "पिछले सप्ताह से +$delta%")
+        prevHasRecords && delta < 0 -> AppLanguageManager.tr("$delta% vs last week", "पिछले सप्ताह से $delta%")
+        prevHasRecords -> AppLanguageManager.tr("Same as last week", "पिछले सप्ताह जैसा ही")
         else -> {
             val weekCount = elapsedBars.sumOf { bar -> byDate[bar.dateKey]?.size ?: 0 }
-            if (weekCount > 0) "$weekCount doses logged this week" else "This week's adherence"
+            if (weekCount > 0) {
+                AppLanguageManager.tr("$weekCount doses logged this week", "इस सप्ताह $weekCount खुराक दर्ज की गईं")
+            } else {
+                AppLanguageManager.tr("This week's adherence", "इस सप्ताह का पालन")
+            }
         }
     }
 
@@ -217,9 +228,15 @@ private fun computeHistoryInsights(allRecords: List<DoseRecord>): HistoryInsight
         null
     }
     val tipBody = if (morningOnTimePct != null) {
-        "You take morning doses $morningOnTimePct% on time. Keeping a gentle chime helps keep evening & night doses just as steady."
+        AppLanguageManager.tr(
+            "You take morning doses $morningOnTimePct% on time. Keeping a gentle chime helps keep evening & night doses just as steady.",
+            "आप सुबह की खुराक $morningOnTimePct% समय पर लेते हैं। हल्का अलार्म शाम और रात की खुराक भी नियमित रखने में मदद करता है।"
+        )
     } else {
-        "You build steady adherence by logging doses on time. Keeping gentle reminders active helps stay consistent day and night."
+        AppLanguageManager.tr(
+            "You build steady adherence by logging doses on time. Keeping gentle reminders active helps stay consistent day and night.",
+            "समय पर खुराक दर्ज करके आप नियमितता बनाते हैं। रिमाइंडर चालू रखने से दिन-रात समय का पालन आसान रहता है।"
+        )
     }
 
     return HistoryInsightsSummary(
@@ -239,6 +256,7 @@ fun MedicineHistoryScreen(
     onNavigateToHome: () -> Unit,
     onNavigateToMedicines: () -> Unit,
     onNavigateToWellness: () -> Unit = {},
+    onNavigateToMediInfo: () -> Unit = {},
     onNavigateToProfile: () -> Unit,
     onNavigateToNotifications: () -> Unit = {}
 ) {
@@ -247,7 +265,8 @@ fun MedicineHistoryScreen(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val insights = remember(uiState.allRecords) { computeHistoryInsights(uiState.allRecords) }
+    val currentLang = LocalAppLanguage.current
+    val insights = remember(uiState.allRecords, currentLang) { computeHistoryInsights(uiState.allRecords, currentLang) }
     var selectedChartBarKey by rememberSaveable { mutableStateOf<String?>(null) }
     var showConsentDialog by rememberSaveable { mutableStateOf(false) }
     var showRangeDialog by rememberSaveable { mutableStateOf(false) }
@@ -267,14 +286,16 @@ fun MedicineHistoryScreen(
             when (event) {
                 is HistoryUiEvent.ReportSaved -> {
                     val result = snackbarHostState.showSnackbar(
-                        message = "Report save ho gayi",
-                        actionLabel = "Open",
+                        message = AppLanguageManager.tr("Report saved successfully", "रिपोर्ट सफलतापूर्वक सहेजी गई"),
+                        actionLabel = AppLanguageManager.tr("Open", "खोलें"),
                         duration = SnackbarDuration.Long
                     )
                     if (result == SnackbarResult.ActionPerformed) {
                         val opened = DoctorPdfReportGenerator.openPdfUri(context, event.report.openUri)
                         if (!opened) {
-                            snackbarHostState.showSnackbar("PDF open karne ke liye koi app nahi mila.")
+                            snackbarHostState.showSnackbar(
+                                AppLanguageManager.tr("No app found to open PDF files.", "PDF फ़ाइल खोलने के लिए कोई ऐप नहीं मिला।")
+                            )
                         }
                     }
                 }
@@ -290,8 +311,8 @@ fun MedicineHistoryScreen(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 MedMateTopAppBar(
-                    title = "Medicine History",
-                    subtitle = "Past doses and intake compliance",
+                    title = tr("Medicine History", "दवा इतिहास"),
+                    subtitle = tr("Past doses and intake compliance", "पिछली खुराकें और समयपालन रिकॉर्ड"),
                     canNavigateBack = true,
                     onNavigateBack = onNavigateBack,
                     showNotificationIcon = true,
@@ -305,6 +326,7 @@ fun MedicineHistoryScreen(
                     onNavigateToHistory = {},
                     onNavigateToMedicines = onNavigateToMedicines,
                     onNavigateToWellness = onNavigateToWellness,
+                    onNavigateToMediInfo = onNavigateToMediInfo,
                     onNavigateToProfile = onNavigateToProfile
                 )
             },
@@ -329,7 +351,7 @@ fun MedicineHistoryScreen(
                             contentPadding = PaddingValues(16.dp)
                         ) {
                             Text(
-                                text = "CURRENT STREAK",
+                                text = tr("CURRENT STREAK", "वर्तमान स्ट्रीक"),
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -353,7 +375,7 @@ fun MedicineHistoryScreen(
                                     color = palette.accent
                                 )
                                 Text(
-                                    text = "Days",
+                                    text = tr("Days", "दिन"),
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold
@@ -364,7 +386,7 @@ fun MedicineHistoryScreen(
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Best: ${insights.bestStreakDays} days",
+                                text = tr("Best: ${insights.bestStreakDays} days", "सर्वश्रेष्ठ: ${insights.bestStreakDays} दिन"),
                                 style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                                 color = palette.textSecondary,
                                 maxLines = 1,
@@ -378,7 +400,7 @@ fun MedicineHistoryScreen(
                             contentPadding = PaddingValues(16.dp)
                         ) {
                             Text(
-                                text = "WEEKLY SCORE",
+                                text = tr("WEEKLY SCORE", "साप्ताहिक स्कोर"),
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -413,14 +435,20 @@ fun MedicineHistoryScreen(
                 item {
                     val selectedBar = insights.weeklyBars.firstOrNull { it.dateKey == selectedChartBarKey }
                     val chartSummary = if (selectedBar != null) {
-                        "${selectedBar.label}: ${selectedBar.percentage}% • Score: ${insights.weeklyScorePct}%"
+                        tr(
+                            "${selectedBar.label}: ${selectedBar.percentage}% • Score: ${insights.weeklyScorePct}%",
+                            "${selectedBar.label}: ${selectedBar.percentage}% • स्कोर: ${insights.weeklyScorePct}%"
+                        )
                     } else {
-                        "Weekly score: ${insights.weeklyScorePct}% • ${insights.weekComparisonLabel}"
+                        tr(
+                            "Weekly score: ${insights.weeklyScorePct}% • ${insights.weekComparisonLabel}",
+                            "साप्ताहिक स्कोर: ${insights.weeklyScorePct}% • ${insights.weekComparisonLabel}"
+                        )
                     }
 
                     EmeraldExpandableFeatureCard(
                         icon = Icons.Default.BarChart,
-                        title = "7-Day Adherence & Insights",
+                        title = tr("7-Day Adherence & Insights", "7-दिन का पालन और जानकारी"),
                         subtitle = chartSummary,
                         expanded = expandedToolKey == "chart",
                         onToggle = { toggleTool("chart") }
@@ -526,7 +554,7 @@ fun MedicineHistoryScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Evening Consistency",
+                                    text = tr("Evening Consistency", "शाम की नियमितता"),
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         fontFamily = PlusJakartaSansFamily,
                                         fontWeight = FontWeight.Bold
@@ -552,9 +580,9 @@ fun MedicineHistoryScreen(
                     val savedReport = uiState.lastGeneratedReport
                     EmeraldExpandableFeatureCard(
                         icon = Icons.Default.PictureAsPdf,
-                        title = "Doctor report (PDF)",
-                        subtitle = savedReport?.let { "Saved: ${it.fileName}" }
-                            ?: "Export 7 or 30 day adherence summary",
+                        title = tr("Doctor report (PDF)", "डॉक्टर रिपोर्ट (PDF)"),
+                        subtitle = savedReport?.let { tr("Saved: ${it.fileName}", "सहेजी गई: ${it.fileName}") }
+                            ?: tr("Export 7 or 30 day adherence summary", "7 या 30 दिनों का दवा पालन सारांश एक्सपोर्ट करें"),
                         expanded = expandedToolKey == "pdf" || savedReport != null || uiState.isGeneratingReport,
                         onToggle = { toggleTool("pdf") }
                     ) {
@@ -584,7 +612,7 @@ fun MedicineHistoryScreen(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Text(
-                                        text = "Generating PDF...",
+                                        text = tr("Generating PDF...", "PDF बन रही है..."),
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                                     )
                                 } else {
@@ -595,7 +623,7 @@ fun MedicineHistoryScreen(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "Doctor report (PDF)",
+                                        text = tr("Doctor report (PDF)", "डॉक्टर रिपोर्ट (PDF)"),
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                                     )
                                 }
@@ -618,7 +646,7 @@ fun MedicineHistoryScreen(
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Text(
-                                            text = "Open PDF",
+                                            text = tr("Open PDF", "PDF खोलें"),
                                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
                                         )
                                     }
@@ -640,7 +668,7 @@ fun MedicineHistoryScreen(
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "Share",
+                                            text = tr("Share", "साझा करें"),
                                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                                         )
                                     }
@@ -652,16 +680,21 @@ fun MedicineHistoryScreen(
 
                 // 4. Filters section (1-tap expandable box)
                 item {
+                    val selectedMedLabel = if (uiState.selectedMedicineFilter == "All") {
+                        tr("All", "सभी")
+                    } else {
+                        uiState.selectedMedicineFilter
+                    }
                     EmeraldExpandableFeatureCard(
                         icon = Icons.Default.FilterList,
-                        title = "Filter History",
-                        subtitle = "${uiState.selectedDateFilter.label} • ${uiState.selectedMedicineFilter}",
+                        title = tr("Filter History", "इतिहास फ़िल्टर करें"),
+                        subtitle = "${uiState.selectedDateFilter.localizedLabel()} • $selectedMedLabel",
                         expanded = expandedToolKey == "filter",
                         onToggle = { toggleTool("filter") }
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = "Timeframe",
+                                text = tr("Timeframe", "समय अवधि"),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = palette.textSecondary
                             )
@@ -684,7 +717,7 @@ fun MedicineHistoryScreen(
                                         ),
                                         label = {
                                             Text(
-                                                text = filter.label,
+                                                text = filter.localizedLabel(),
                                                 style = MaterialTheme.typography.labelMedium.copy(
                                                     fontSize = 13.sp,
                                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
@@ -704,7 +737,7 @@ fun MedicineHistoryScreen(
                             if (uiState.availableMedicines.size > 2) {
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Text(
-                                    text = "Medicine",
+                                    text = tr("Medicine", "दवा"),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = palette.textSecondary
                                 )
@@ -727,7 +760,7 @@ fun MedicineHistoryScreen(
                                             ),
                                             label = {
                                                 Text(
-                                                    text = medName,
+                                                    text = if (medName == "All") tr("All", "सभी") else medName,
                                                     style = MaterialTheme.typography.labelMedium.copy(
                                                         fontSize = 13.sp,
                                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
@@ -767,8 +800,11 @@ fun MedicineHistoryScreen(
                     item {
                         EmptyStateView(
                             icon = Icons.Default.History,
-                            title = "No History Records Found",
-                            description = "Take your scheduled medicines on time to build your health log."
+                            title = tr("No History Records Found", "कोई इतिहास रिकॉर्ड नहीं मिला"),
+                            description = tr(
+                                "Take your scheduled medicines on time to build your health log.",
+                                "अपना स्वास्थ्य लॉग बनाने के लिए निर्धारित समय पर दवाइयां लें।"
+                            )
                         )
                     }
                 } else {
@@ -787,13 +823,16 @@ fun MedicineHistoryScreen(
                 textContentColor = palette.textSecondary,
                 title = {
                     Text(
-                        text = "Doctor Report (PDF)",
+                        text = tr("Doctor Report (PDF)", "डॉक्टर रिपोर्ट (PDF)"),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 },
                 text = {
                     Text(
-                        text = "Ye report health information hai. Sirf doctor ya bharosemand logon ke saath share karein.",
+                        text = tr(
+                            "This report contains sensitive health information. Only share it with your doctor or trusted contacts.",
+                            "इस रिपोर्ट में संवेदनशील स्वास्थ्य जानकारी शामिल है। इसे केवल अपने डॉक्टर या विश्वसनीय लोगों के साथ साझा करें।"
+                        ),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 },
@@ -805,12 +844,12 @@ fun MedicineHistoryScreen(
                             showRangeDialog = true
                         }
                     ) {
-                        Text("Continue", color = palette.accent, fontWeight = FontWeight.Bold)
+                        Text(tr("Continue", "आगे बढ़ें"), color = palette.accent, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showConsentDialog = false }) {
-                        Text("Cancel", color = palette.textSecondary)
+                        Text(tr("Cancel", "रद्द करें"), color = palette.textSecondary)
                     }
                 }
             )
@@ -824,15 +863,15 @@ fun MedicineHistoryScreen(
                 textContentColor = palette.textPrimary,
                 title = {
                     Text(
-                        text = "Select Report Range",
+                        text = tr("Select Report Range", "रिपोर्ट अवधि चुनें"),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
-                            7 to "Last 7 days",
-                            30 to "Last 30 days"
+                            7 to tr("Last 7 days", "पिछले 7 दिन"),
+                            30 to tr("Last 30 days", "पिछले 30 दिन")
                         ).forEach { (days, label) ->
                             Row(
                                 modifier = Modifier
@@ -867,12 +906,12 @@ fun MedicineHistoryScreen(
                             historyViewModel.generateDoctorReportPdf(context, selectedRangeDays)
                         }
                     ) {
-                        Text("Generate PDF", color = palette.accent, fontWeight = FontWeight.Bold)
+                        Text(tr("Generate PDF", "PDF बनाएं"), color = palette.accent, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showRangeDialog = false }) {
-                        Text("Cancel", color = palette.textSecondary)
+                        Text(tr("Cancel", "रद्द करें"), color = palette.textSecondary)
                     }
                 }
             )
@@ -936,8 +975,15 @@ fun HistoryCard(record: DoseRecord) {
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(2.dp))
+                    val slotLabel = TimeSlot.entries.firstOrNull {
+                        it.name.equals(record.slot, ignoreCase = true) ||
+                            it.title.equals(record.slot, ignoreCase = true)
+                    }?.localizedTitle() ?: record.slot
                     Text(
-                        text = "${record.date} • Taken at ${record.takenTime} (${record.slot})",
+                        text = tr(
+                            "${record.date} • Taken at ${record.takenTime} ($slotLabel)",
+                            "${record.date} • ${record.takenTime} पर ली गई ($slotLabel)"
+                        ),
                         style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                         color = palette.textSecondary,
                         maxLines = 2,
@@ -946,7 +992,7 @@ fun HistoryCard(record: DoseRecord) {
                     if (record.scheduledTime.isNotBlank()) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Scheduled: ${record.scheduledTime}",
+                            text = tr("Scheduled: ${record.scheduledTime}", "निर्धारित समय: ${record.scheduledTime}"),
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                             color = palette.textMuted,
                             maxLines = 1,

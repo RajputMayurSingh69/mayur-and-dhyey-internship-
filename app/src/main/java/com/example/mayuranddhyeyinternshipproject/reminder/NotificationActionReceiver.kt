@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
@@ -58,12 +59,26 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 AlarmActionHandler.confirmMedicineTaken(context, alarm) {
                     pendingResult.finish()
                 }
-                Toast.makeText(context, "Great! $medicineName marked as taken.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    AppLanguageManager.tr(
+                        "Great! $medicineName marked as taken.",
+                        "बहुत अच्छा! $medicineName ली गई चिह्नित की गई।"
+                    ),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
 
             NotificationHelper.ACTION_SNOOZE -> {
                 AlarmActionHandler.snoozeMedicineAlarm(context, alarm, snoozeMinutes = 15)
-                Toast.makeText(context, "Reminder snoozed for 15 minutes.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    AppLanguageManager.tr(
+                        "Reminder snoozed for 15 minutes.",
+                        "रिमाइंडर 15 मिनट के लिए स्नूज़ किया गया।"
+                    ),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }

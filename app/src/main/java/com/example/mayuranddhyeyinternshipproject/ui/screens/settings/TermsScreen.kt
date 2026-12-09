@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
@@ -34,8 +35,8 @@ fun TermsScreen(onNavigateBack: () -> Unit) {
         Scaffold(
             topBar = {
                 MedMateTopAppBar(
-                    title = "Terms & Conditions",
-                    subtitle = "Usage rules and medical disclaimer",
+                    title = tr("Terms & Conditions", "नियम और शर्तें"),
+                    subtitle = tr("Usage rules and medical disclaimer", "उपयोग नियम और चिकित्सीय अस्वीकरण"),
                     canNavigateBack = true,
                     onNavigateBack = onNavigateBack
                 )
@@ -57,7 +58,7 @@ fun TermsScreen(onNavigateBack: () -> Unit) {
                     contentPadding = PaddingValues(18.dp)
                 ) {
                     Text(
-                        text = "1. Medical Advice Disclaimer",
+                        text = tr("1. Medical Advice Disclaimer", "1. चिकित्सीय सलाह अस्वीकरण"),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = PlusJakartaSansFamily,
                             fontWeight = FontWeight.Bold
@@ -66,7 +67,10 @@ fun TermsScreen(onNavigateBack: () -> Unit) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "MedMate is an informational reminder and adherence tracking application designed to help you organize your medicine schedule. MedMate does not provide professional medical advice, clinical diagnosis, or personalized treatment recommendations. Always consult your qualified healthcare provider or doctor regarding medication adjustments, adverse reactions, or clinical queries.",
+                        text = tr(
+                            "MedMate is an informational reminder and adherence tracking application designed to help you organize your medicine schedule. MedMate does not provide professional medical advice, clinical diagnosis, or personalized treatment recommendations. Always consult your qualified healthcare provider or doctor regarding medication adjustments, adverse reactions, or clinical queries.",
+                            "MedMate एक सूचनात्मक रिमाइंडर और दवाई समय-सारिणी ट्रैकिंग ऐप है जो आपकी दवाइयों को व्यवस्थित रखने में मदद करता है। MedMate पेशेवर चिकित्सीय सलाह, निदान या व्यक्तिगत उपचार सुझाव नहीं देता। दवाइयों में बदलाव, दुष्प्रभाव या किसी भी चिकित्सीय प्रश्न के लिए हमेशा अपने योग्य डॉक्टर से सलाह लें।"
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         lineHeight = 23.sp,
                         color = palette.textPrimary
@@ -79,7 +83,7 @@ fun TermsScreen(onNavigateBack: () -> Unit) {
                     contentPadding = PaddingValues(18.dp)
                 ) {
                     Text(
-                        text = "2. User Responsibility",
+                        text = tr("2. User Responsibility", "2. उपयोगकर्ता की ज़िम्मेदारी"),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = PlusJakartaSansFamily,
                             fontWeight = FontWeight.Bold
@@ -88,7 +92,10 @@ fun TermsScreen(onNavigateBack: () -> Unit) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "You are responsible for entering accurate medicine names, dosages, and reminder times in accordance with your physician's prescriptions. While MedMate delivers timely exact alarms and notifications, device power states (e.g. Doze mode, manufacturer battery optimizations) may influence notification delivery if permissions are revoked.",
+                        text = tr(
+                            "You are responsible for entering accurate medicine names, dosages, and reminder times in accordance with your physician's prescriptions. While MedMate delivers timely exact alarms and notifications, device power states (e.g. Doze mode, manufacturer battery optimizations) may influence notification delivery if permissions are revoked.",
+                            "अपने डॉक्टर के पर्चे के अनुसार सही दवाई का नाम, खुराक और रिमाइंडर समय दर्ज करने की ज़िम्मेदारी आपकी है। यद्यपि MedMate समय पर अलार्म और सूचनाएं देता है, यदि अनुमतियां बंद हों तो फ़ोन की बैटरी सेटिंग्स सूचना डिलीवरी को प्रभावित कर सकती हैं।"
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         lineHeight = 23.sp,
                         color = palette.textPrimary
@@ -101,7 +108,7 @@ fun TermsScreen(onNavigateBack: () -> Unit) {
                     contentPadding = PaddingValues(18.dp)
                 ) {
                     Text(
-                        text = "3. Emergency Situations",
+                        text = tr("3. Emergency Situations", "3. आपातकालीन स्थितियां"),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = PlusJakartaSansFamily,
                             fontWeight = FontWeight.Bold
@@ -110,7 +117,10 @@ fun TermsScreen(onNavigateBack: () -> Unit) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "In the event of a medical emergency, acute symptoms, or accidental overdose, immediately contact local emergency services or visit the nearest emergency medical facility.",
+                        text = tr(
+                            "In the event of a medical emergency, acute symptoms, or accidental overdose, immediately contact local emergency services or visit the nearest emergency medical facility.",
+                            "किसी भी चिकित्सीय आपात स्थिति, गंभीर लक्षण या गलती से अधिक खुराक लेने पर तुरंत स्थानीय आपातकालीन सेवाओं से संपर्क करें या नज़दीकी अस्पताल जाएं।"
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         lineHeight = 23.sp,
                         color = palette.textPrimary

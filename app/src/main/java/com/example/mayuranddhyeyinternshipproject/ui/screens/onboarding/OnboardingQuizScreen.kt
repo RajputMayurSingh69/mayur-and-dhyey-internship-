@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionItem
 import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionnaireCatalog
+import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
@@ -136,13 +137,17 @@ fun OnboardingQuizScreen(
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Previous", fontWeight = FontWeight.SemiBold)
+                                Text(tr("Previous", "पिछला"), fontWeight = FontWeight.SemiBold)
                             }
                         }
 
                         val isLast = uiState.currentIndex == questions.lastIndex
                         EmeraldPrimaryButton(
-                            text = if (isLast) "Finish & Personalize App" else "Next Question",
+                            text = if (isLast) {
+                                tr("Finish & Personalize App", "समाप्त करें और ऐप सेट करें")
+                            } else {
+                                tr("Next Question", "अगला प्रश्न")
+                            },
                             onClick = {
                                 if (isLast) {
                                     viewModel.completeOnboarding(context)
@@ -189,7 +194,7 @@ fun OnboardingQuizScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Back",
+                                        contentDescription = tr("Back", "पीछे"),
                                         tint = palette.accent,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -198,7 +203,7 @@ fun OnboardingQuizScreen(
                             }
                             Column {
                                 Text(
-                                    text = "Personalize Your Health Plan",
+                                    text = tr("Personalize Your Health Plan", "अपनी स्वास्थ्य योजना सेट करें"),
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontFamily = PlusJakartaSansFamily,
                                         fontWeight = FontWeight.Bold
@@ -206,7 +211,10 @@ fun OnboardingQuizScreen(
                                     color = palette.textPrimary
                                 )
                                 Text(
-                                    text = "Question ${uiState.currentIndex + 1} of ${questions.size}",
+                                    text = tr(
+                                        "Question ${uiState.currentIndex + 1} of ${questions.size}",
+                                        "प्रश्न ${uiState.currentIndex + 1} / ${questions.size}"
+                                    ),
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold
@@ -276,7 +284,7 @@ fun OnboardingQuizScreen(
                             borderColor = palette.cardBorder
                         ) {
                             Text(
-                                text = "Q${currentQuestion.number}",
+                                text = "${tr("Q", "प्र.")}${currentQuestion.number}",
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontFamily = PlusJakartaSansFamily,
                                     fontWeight = FontWeight.ExtraBold
@@ -288,7 +296,7 @@ fun OnboardingQuizScreen(
                         Spacer(modifier = Modifier.height(14.dp))
 
                         Text(
-                            text = currentQuestion.title,
+                            text = currentQuestion.localizedTitle(),
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontFamily = PlusJakartaSansFamily,
                                 fontWeight = FontWeight.Bold
@@ -299,7 +307,7 @@ fun OnboardingQuizScreen(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
-                            text = currentQuestion.description,
+                            text = currentQuestion.localizedDescription(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.textSecondary,
                             lineHeight = 22.sp
@@ -312,9 +320,9 @@ fun OnboardingQuizScreen(
                             currentQuestion.options.forEach { option ->
                                 val isSelected = selectedOptionId == option.id
                                 val displayLabel = if (option.requiresCustomTime && isSelected) {
-                                    "Custom Time: ${ReminderScheduler.formatDisplayTime(context, selectedTime24)}"
+                                    "${tr("Custom Time", "कस्टम समय")}: ${ReminderScheduler.formatDisplayTime(context, selectedTime24)}"
                                 } else {
-                                    option.label
+                                    option.localizedLabel()
                                 }
 
                                 Surface(
@@ -369,7 +377,7 @@ fun OnboardingQuizScreen(
                                             if (option.subtitle.isNotBlank()) {
                                                 Spacer(modifier = Modifier.height(2.dp))
                                                 Text(
-                                                    text = option.subtitle,
+                                                    text = option.localizedSubtitle(),
                                                     style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                                                     color = palette.textSecondary
                                                 )

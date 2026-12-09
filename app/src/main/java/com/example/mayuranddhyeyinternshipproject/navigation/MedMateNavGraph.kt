@@ -16,6 +16,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
@@ -29,6 +30,8 @@ import com.example.mayuranddhyeyinternshipproject.ui.screens.home.HomeViewModel
 import com.example.mayuranddhyeyinternshipproject.ui.screens.medicine.MedicineDetailsScreen
 import com.example.mayuranddhyeyinternshipproject.ui.screens.medicine.MedicineListScreen
 import com.example.mayuranddhyeyinternshipproject.ui.screens.medicine.MedicineViewModel
+import com.example.mayuranddhyeyinternshipproject.ui.screens.mediinfo.DawaiJaankariScreen
+import com.example.mayuranddhyeyinternshipproject.ui.screens.mediinfo.MedicineInfoDetailScreen
 import com.example.mayuranddhyeyinternshipproject.ui.screens.notification.NotificationScreen
 import com.example.mayuranddhyeyinternshipproject.ui.screens.onboarding.OnboardingQuizScreen
 import com.example.mayuranddhyeyinternshipproject.ui.screens.onboarding.OnboardingQuizViewModel
@@ -51,6 +54,9 @@ fun MedMateNavGraph(
     onToggleEyeComfort: (Boolean) -> Unit = {},
     isScreenPrivacy: Boolean = false,
     onToggleScreenPrivacy: (Boolean) -> Unit = {},
+    currentLanguage: AppLanguage = AppLanguage.ENGLISH,
+    onSelectLanguage: (AppLanguage) -> Unit = {},
+    onNavigateToTerms: () -> Unit = {},
     onExitApp: () -> Unit
 ) {
     val context = LocalContext.current
@@ -100,6 +106,7 @@ fun MedMateNavGraph(
             Screen.History.route,
             Screen.MedicineList.route,
             Screen.Wellness.route,
+            Screen.DawaiJaankari.route,
             Screen.Profile.route
         )
     }
@@ -283,6 +290,7 @@ fun MedMateNavGraph(
                 onNavigateToWellness = { navigateToMainTab(Screen.Wellness.route) },
                 onNavigateToProfile = { navigateToMainTab(Screen.Profile.route) },
                 onNavigateToNotifications = { navController.navigate(Screen.Notification.route) },
+                onNavigateToDawaiJaankari = { navigateToMainTab(Screen.DawaiJaankari.route) },
                 onAddMedicine = {
                     navController.navigate(Screen.MedicineDetails.createRoute("new"))
                 },
@@ -299,6 +307,7 @@ fun MedMateNavGraph(
                 onNavigateToHome = { navigateToMainTab(Screen.Home.route) },
                 onNavigateToMedicines = { navigateToMainTab(Screen.MedicineList.route) },
                 onNavigateToWellness = { navigateToMainTab(Screen.Wellness.route) },
+                onNavigateToMediInfo = { navigateToMainTab(Screen.DawaiJaankari.route) },
                 onNavigateToProfile = { navigateToMainTab(Screen.Profile.route) },
                 onNavigateToNotifications = { navController.navigate(Screen.Notification.route) }
             )
@@ -319,6 +328,7 @@ fun MedMateNavGraph(
                 onNavigateToHome = { navigateToMainTab(Screen.Home.route) },
                 onNavigateToHistory = { navigateToMainTab(Screen.History.route) },
                 onNavigateToWellness = { navigateToMainTab(Screen.Wellness.route) },
+                onNavigateToMediInfo = { navigateToMainTab(Screen.DawaiJaankari.route) },
                 onNavigateToProfile = { navigateToMainTab(Screen.Profile.route) },
                 onNavigateToNotifications = { navController.navigate(Screen.Notification.route) }
             )
@@ -349,6 +359,7 @@ fun MedMateNavGraph(
                 onNavigateToHome = { navigateToMainTab(Screen.Home.route) },
                 onNavigateToHistory = { navigateToMainTab(Screen.History.route) },
                 onNavigateToMedicines = { navigateToMainTab(Screen.MedicineList.route) },
+                onNavigateToMediInfo = { navigateToMainTab(Screen.DawaiJaankari.route) },
                 onNavigateToProfile = { navigateToMainTab(Screen.Profile.route) },
                 onNavigateToNotifications = { navController.navigate(Screen.Notification.route) }
             )
@@ -367,7 +378,8 @@ fun MedMateNavGraph(
                 onNavigateToHome = { navigateToMainTab(Screen.Home.route) },
                 onNavigateToHistory = { navigateToMainTab(Screen.History.route) },
                 onNavigateToMedicines = { navigateToMainTab(Screen.MedicineList.route) },
-                onNavigateToWellness = { navigateToMainTab(Screen.Wellness.route) }
+                onNavigateToWellness = { navigateToMainTab(Screen.Wellness.route) },
+                onNavigateToMediInfo = { navigateToMainTab(Screen.DawaiJaankari.route) }
             )
         }
 
@@ -378,6 +390,8 @@ fun MedMateNavGraph(
                 onToggleDarkMode = onToggleDarkMode,
                 isEyeComfortEnabled = isEyeComfortEnabled,
                 onToggleEyeComfort = onToggleEyeComfort,
+                currentLanguage = currentLanguage,
+                onSelectLanguage = onSelectLanguage,
                 onNavigateToTerms = { navController.navigate(Screen.Terms.route) },
                 onNavigateToPrivacy = { navController.navigate(Screen.PrivacyPolicy.route) },
                 onNavigateToNotifications = { navController.navigate(Screen.Notification.route) },
@@ -404,6 +418,33 @@ fun MedMateNavGraph(
         // Privacy Policy Screen
         composable(Screen.PrivacyPolicy.route) {
             PrivacyPolicyScreen(onNavigateBack = { navController.popBackStack() })
+        }
+
+        // Medi info Screen (Bottom Navigation Tab)
+        composable(Screen.DawaiJaankari.route) {
+            DawaiJaankariScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onMedicineClick = { medId ->
+                    navController.navigate(Screen.MedicineInfoDetail.createRoute(medId))
+                },
+                onNavigateToHome = { navigateToMainTab(Screen.Home.route) },
+                onNavigateToHistory = { navigateToMainTab(Screen.History.route) },
+                onNavigateToMedicines = { navigateToMainTab(Screen.MedicineList.route) },
+                onNavigateToWellness = { navigateToMainTab(Screen.Wellness.route) },
+                onNavigateToProfile = { navigateToMainTab(Screen.Profile.route) }
+            )
+        }
+
+        // Medi info: Medicine Info Detail Screen
+        composable(
+            route = Screen.MedicineInfoDetail.route,
+            arguments = listOf(navArgument("medicineId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val medId = backStackEntry.arguments?.getString("medicineId") ?: ""
+            MedicineInfoDetailScreen(
+                medicineId = medId,
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
     }
 }

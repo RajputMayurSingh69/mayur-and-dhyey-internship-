@@ -56,7 +56,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
+import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
@@ -80,7 +82,8 @@ fun ProfileScreen(
     onNavigateToHome: () -> Unit,
     onNavigateToHistory: () -> Unit,
     onNavigateToMedicines: () -> Unit,
-    onNavigateToWellness: () -> Unit = {}
+    onNavigateToWellness: () -> Unit = {},
+    onNavigateToMediInfo: () -> Unit = {}
 ) {
     val uiState by profileViewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -159,8 +162,8 @@ fun ProfileScreen(
         Scaffold(
             topBar = {
                 MedMateTopAppBar(
-                    title = "Profile & Preferences",
-                    subtitle = "Manage personal info & app reminder times",
+                    title = tr("Profile & Preferences", "प्रोफ़ाइल और प्राथमिकताएं"),
+                    subtitle = tr("Manage personal info & app reminder times", "व्यक्तिगत जानकारी और रिमाइंडर समय प्रबंधित करें"),
                     canNavigateBack = true,
                     onNavigateBack = onNavigateBack,
                     showSettings = true,
@@ -174,6 +177,7 @@ fun ProfileScreen(
                     onNavigateToHistory = onNavigateToHistory,
                     onNavigateToMedicines = onNavigateToMedicines,
                     onNavigateToWellness = onNavigateToWellness,
+                    onNavigateToMediInfo = onNavigateToMediInfo,
                     onNavigateToProfile = {}
                 )
             },
@@ -214,7 +218,7 @@ fun ProfileScreen(
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = fullName.ifBlank { "User" },
+                            text = fullName.ifBlank { tr("User", "उपयोगकर्ता") },
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontFamily = PlusJakartaSansFamily,
                                 fontWeight = FontWeight.Bold
@@ -243,7 +247,10 @@ fun ProfileScreen(
                             contentPadding = PaddingValues(14.dp)
                         ) {
                             Text(
-                                text = "Profile and reminder preferences saved successfully!",
+                                text = tr(
+                                    "Profile and reminder preferences saved successfully!",
+                                    "प्रोफ़ाइल और रिमाइंडर प्राथमिकताएं सफलतापूर्वक सहेजी गईं!"
+                                ),
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     color = palette.takenBadgeText,
                                     fontWeight = FontWeight.SemiBold
@@ -278,15 +285,15 @@ fun ProfileScreen(
                     val profileErrorText = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
                     EmeraldExpandableFeatureCard(
                         icon = Icons.Default.Person,
-                        title = "Personal Details",
-                        subtitle = "${fullName.ifBlank { "User" }} • ${phone.ifBlank { "Add phone number" }}",
+                        title = tr("Personal Details", "व्यक्तिगत विवरण"),
+                        subtitle = "${fullName.ifBlank { tr("User", "उपयोगकर्ता") }} • ${phone.ifBlank { tr("Add phone number", "फ़ोन नंबर जोड़ें") }}",
                         expanded = expandedProfileSection == "personal" || phoneError != null,
                         onToggle = { toggleProfileSection("personal") }
                     ) {
                         OutlinedTextField(
                             value = fullName,
                             onValueChange = { fullName = it },
-                            label = { Text("Full Name") },
+                            label = { Text(tr("Full Name", "पूरा नाम")) },
                             leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = palette.accent) },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
@@ -300,7 +307,7 @@ fun ProfileScreen(
                             value = email,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Email (Account ID)") },
+                            label = { Text(tr("Email (Account ID)", "ईमेल (खाता आईडी)")) },
                             leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = palette.accent) },
                             shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
@@ -315,18 +322,21 @@ fun ProfileScreen(
                                 val digitsOnly = raw.filter { it.isDigit() }
                                 if (digitsOnly.length > 10) {
                                     phone = digitsOnly.take(10)
-                                    phoneError = ValidationUtils.INVALID_PHONE_MESSAGE
-                                    invalidPhonePopupMessage = ValidationUtils.INVALID_PHONE_MESSAGE
+                                    phoneError = ValidationUtils.invalidPhoneMessage()
+                                    invalidPhonePopupMessage = ValidationUtils.invalidPhoneMessage()
                                 } else {
                                     phone = digitsOnly
                                     phoneError = if (digitsOnly.length in 1..9) {
-                                        "Phone must be 10 digits (${digitsOnly.length}/10)"
+                                        AppLanguageManager.tr(
+                                            "Phone must be 10 digits (${digitsOnly.length}/10)",
+                                            "फ़ोन नंबर 10 अंकों का होना चाहिए (${digitsOnly.length}/10)"
+                                        )
                                     } else {
                                         null
                                     }
                                 }
                             },
-                            label = { Text("Phone Number (10 digits)") },
+                            label = { Text(tr("Phone Number (10 digits)", "फ़ोन नंबर (10 अंक)")) },
                             leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = palette.accent) },
                             isError = phoneError != null,
                             supportingText = phoneError?.let { { Text(it, color = profileErrorText) } },
@@ -343,7 +353,7 @@ fun ProfileScreen(
                             value = dob,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Date of Birth") },
+                            label = { Text(tr("Date of Birth", "जन्म तिथि")) },
                             leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = palette.accent) },
                             shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
@@ -356,8 +366,8 @@ fun ProfileScreen(
                     // 2. Default App Reminder Times Card (1-tap expandable box)
                     EmeraldExpandableFeatureCard(
                         icon = Icons.Default.AccessTime,
-                        title = "Default Reminder Times",
-                        subtitle = "Global notification hours for 4 daily slots",
+                        title = tr("Default Reminder Times", "डिफ़ॉल्ट रिमाइंडर समय"),
+                        subtitle = tr("Global notification hours for 4 daily slots", "4 दैनिक स्लॉट के लिए मुख्य रिमाइंडर समय"),
                         expanded = expandedProfileSection == "times",
                         onToggle = { toggleProfileSection("times") }
                     ) {
@@ -370,7 +380,7 @@ fun ProfileScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = slot.title,
+                                    text = slot.localizedTitle(),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = palette.textPrimary
                                 )
@@ -410,7 +420,7 @@ fun ProfileScreen(
 
                     // Save Changes Button
                     EmeraldPrimaryButton(
-                        text = "Save Profile & Preferences",
+                        text = tr("Save Profile & Preferences", "प्रोफ़ाइल और प्राथमिकताएं सहेजें"),
                         onClick = {
                             val currentProf = uiState.profile
                             val isUntouchedMasked = currentProf != null &&
@@ -445,7 +455,7 @@ fun ProfileScreen(
                         onDismissRequest = { invalidPhonePopupMessage = null },
                         title = {
                             Text(
-                                text = "Invalid Number",
+                                text = tr("Invalid Number", "अमान्य नंबर"),
                                 fontFamily = PlusJakartaSansFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = palette.textPrimary
@@ -460,7 +470,7 @@ fun ProfileScreen(
                         },
                         confirmButton = {
                             EmeraldPrimaryButton(
-                                text = "OK",
+                                text = tr("OK", "ठीक है"),
                                 onClick = { invalidPhonePopupMessage = null },
                                 height = 42.dp,
                                 cornerRadius = 12.dp
@@ -481,7 +491,7 @@ fun ProfileScreen(
                         },
                         title = {
                             Text(
-                                text = "Verify New Phone Number",
+                                text = tr("Verify New Phone Number", "नया फ़ोन नंबर सत्यापित करें"),
                                 fontFamily = PlusJakartaSansFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = palette.textPrimary
@@ -490,7 +500,10 @@ fun ProfileScreen(
                         text = {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Text(
-                                    text = "Enter the 6-digit verification code sent to your new phone number to confirm the update.",
+                                    text = tr(
+                                        "Enter the 6-digit verification code sent to your new phone number to confirm the update.",
+                                        "अपडेट की पुष्टि करने के लिए अपने नए फ़ोन नंबर पर भेजा गया 6-अंकों का सत्यापन कोड दर्ज करें।"
+                                    ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = palette.textSecondary
                                 )
@@ -502,7 +515,7 @@ fun ProfileScreen(
                                             enteredPhoneOtp = it
                                         }
                                     },
-                                    label = { Text("6-Digit OTP Code") },
+                                    label = { Text(tr("6-Digit OTP Code", "6-अंकों का OTP कोड")) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.NumberPassword,
@@ -516,7 +529,7 @@ fun ProfileScreen(
                         },
                         confirmButton = {
                             EmeraldPrimaryButton(
-                                text = "Confirm & Update",
+                                text = tr("Confirm & Update", "पुष्टि करें और अपडेट करें"),
                                 onClick = {
                                     if (enteredPhoneOtp.length == 6) {
                                         profileViewModel.submitPhoneChangeOtp(enteredPhoneOtp)
@@ -534,7 +547,7 @@ fun ProfileScreen(
                                     enteredPhoneOtp = ""
                                 }
                             ) {
-                                Text("Cancel", color = palette.textSecondary)
+                                Text(tr("Cancel", "रद्द करें"), color = palette.textSecondary)
                             }
                         },
                         shape = RoundedCornerShape(22.dp),

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.DoseUiState
 import java.net.URLEncoder
@@ -34,8 +35,11 @@ object MedMateShareHelper {
     }
 
     fun buildWhatsAppOrderUri(normalizedPhone: String, medicineName: String): Uri {
-        val cleanName = medicineName.trim().ifBlank { "medicine" }
-        val message = "Namaste, mujhe $cleanName ki refill chahiye. Dhanyavaad."
+        val cleanName = medicineName.trim().ifBlank { AppLanguageManager.tr("medicine", "दवा") }
+        val message = AppLanguageManager.tr(
+            "Hello, I would like to order a refill for $cleanName. Thank you.",
+            "नमस्ते, मैं $cleanName के लिए रिफिल ऑर्डर करना चाहता/चाहती हूँ। धन्यवाद।"
+        )
         val encoded = URLEncoder.encode(message, "UTF-8").replace("+", "%20")
         return Uri.parse("https://wa.me/$normalizedPhone?text=$encoded")
     }
@@ -62,26 +66,34 @@ object MedMateShareHelper {
             slotMedicines[slot].orEmpty()
         }
 
+        val takenTag = "TAKEN"
+        val missedTag = "MISSED"
+        val pendingTag = "PENDING"
         val lines = orderedDoses.map { dose ->
             val displayTime = ReminderScheduler.formatDisplayTime(context, dose.scheduledTime)
-            val statusLabel = when {
-                dose.status == DoseStatus.MISSED -> "Missed"
+            val statusKey = when {
+                dose.status == DoseStatus.MISSED -> missedTag
                 dose.isTaken ||
                     dose.status == DoseStatus.ON_TIME ||
                     dose.status == DoseStatus.SLIGHTLY_LATE ||
-                    dose.status == DoseStatus.VERY_LATE -> "Taken"
-                else -> "Pending"
+                    dose.status == DoseStatus.VERY_LATE -> takenTag
+                else -> pendingTag
             }
-            Triple(displayTime, dose.medicine.name, statusLabel)
+            val statusLabel = when (statusKey) {
+                missedTag -> AppLanguageManager.tr("Missed", "छूट गई")
+                takenTag -> AppLanguageManager.tr("Taken", "ली गई")
+                else -> AppLanguageManager.tr("Pending", "बाकी")
+            }
+            Triple("$displayTime (${dose.slot.localizedTitle()})", dose.medicine.name to statusKey, statusLabel)
         }
 
         val total = lines.size
-        val taken = lines.count { it.third == "Taken" }
-        val missed = lines.count { it.third == "Missed" }
+        val taken = lines.count { it.second.second == takenTag }
+        val missed = lines.count { it.second.second == missedTag }
 
         return buildString {
-            appendLine("MedMate - Aaj ka summary ($dateStr)")
-            appendLine("Total: $total | Taken: $taken | Missed: $missed")
+            appendLine(AppLanguageManager.tr("MedMate - Today's Summary ($dateStr)", "MedMate - आज का सारांश ($dateStr)"))
+            appendLine(AppLanguageManager.tr("Total: $total | Taken: $taken | Missed: $missed", "कुल: $total | ली गई: $taken | छूट गई: $missed"))
             if (lines.isNotEmpty()) {
                 appendLine()
                 lines.forEach { (time, medName, status) ->
@@ -96,7 +108,7 @@ object MedMateShareHelper {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, summaryText)
         }
-        val chooser = Intent.createChooser(sendIntent, "Share summary")
+        val chooser = Intent.createChooser(sendIntent, AppLanguageManager.tr("Share summary", "सारांश साझा करें"))
         try {
             context.startActivity(chooser)
         } catch (_: Exception) {}

@@ -1,13 +1,17 @@
 package com.example.mayuranddhyeyinternshipproject.data.model
 
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
+
 /**
  * The 4 daily medicine reminder time slots.
  */
-enum class TimeSlot(val title: String, val defaultHour: Int, val defaultMinute: Int) {
-    MORNING("Morning", 8, 0),
-    AFTERNOON("Afternoon", 13, 0),
-    EVENING("Evening", 18, 0),
-    NIGHT("Night", 21, 0);
+enum class TimeSlot(val title: String, val titleHi: String, val defaultHour: Int, val defaultMinute: Int) {
+    MORNING("Morning", "सुबह", 8, 0),
+    AFTERNOON("Afternoon", "दोपहर", 13, 0),
+    EVENING("Evening", "शाम", 18, 0),
+    NIGHT("Night", "रात", 21, 0);
+
+    fun localizedTitle(): String = AppLanguageManager.tr(title, titleHi)
 
     fun formatDefaultTime(): String {
         val amPm = if (defaultHour >= 12) "PM" else "AM"

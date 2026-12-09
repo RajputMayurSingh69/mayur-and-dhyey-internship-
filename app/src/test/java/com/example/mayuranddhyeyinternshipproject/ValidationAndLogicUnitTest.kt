@@ -4,12 +4,17 @@ import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
 import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionKeys
 import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionnaireCatalog
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.data.repository.PasswordResetQuotaPolicy
+import com.example.mayuranddhyeyinternshipproject.data.repository.PasswordResetUsageRecord
 import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Calendar
+import java.util.TimeZone
 
 /**
  * Comprehensive Unit Tests validating MedMate core validation rules, timing logic,
@@ -215,5 +220,92 @@ class ValidationAndLogicUnitTest {
             "Medicine.isLowStock() must have @Exclude so Firestore does not write unexpected 'lowStock' field",
             method.isAnnotationPresent(com.google.firebase.firestore.Exclude::class.java)
         )
+    }
+
+    private fun utcMillis(year: Int, month: Int, day: Int, hour: Int, minute: Int = 0): Long {
+        return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            set(Calendar.YEAR, year)
+            set(Calendar.MONTH, month - 1)
+            set(Calendar.DAY_OF_MONTH, day)
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+
+    @Test
+    fun testPasswordResetDaily24HourCooldownAndMonthlyLimit() {
+        val tz = TimeZone.getTimeZone("UTC")
+        var record = PasswordResetUsageRecord()
+
+        // Day 1 at 22:00 - allowed (0/5 used)
+        val day1At22 = utcMillis(2026, 12, 1, 22, 0)
+        val initialStatus = PasswordResetQuotaPolicy.evaluate(record, day1At22, tz)
+        assertTrue(initialStatus.canRequestReset)
+        assertEquals(5, initialStatus.remainingThisMonth)
+
+        record = PasswordResetQuotaPolicy.recordResetSent(record, day1At22, tz)
+        assertEquals(1, record.monthlyCount)
+
+        // Same day 1h later - blocked
+        val sameDayLater = utcMillis(2026, 12, 1, 23, 0)
+        assertFalse(PasswordResetQuotaPolicy.evaluate(record, sameDayLater, tz).canRequestReset)
+
+        // Next calendar day at 10:00 (only 12h later) - blocked until full 24h
+        val nextDay12hLater = utcMillis(2026, 12, 2, 10, 0)
+        val under24hStatus = PasswordResetQuotaPolicy.evaluate(record, nextDay12hLater, tz)
+        assertFalse(under24hStatus.canRequestReset)
+        assertEquals(4, under24hStatus.remainingThisMonth)
+
+        // Next day at 22:00 (exactly 24h later) - allowed
+        val nextDay24hLater = utcMillis(2026, 12, 2, 22, 0)
+        assertTrue(PasswordResetQuotaPolicy.evaluate(record, nextDay24hLater, tz).canRequestReset)
+        record = PasswordResetQuotaPolicy.recordResetSent(record, nextDay24hLater, tz)
+        assertEquals(2, record.monthlyCount)
+
+        // Uses 3, 4, 5 on days 3, 4, 5 (24h apart)
+        for (day in 3..5) {
+            val t = utcMillis(2026, 12, day, 22, 0)
+            assertTrue(PasswordResetQuotaPolicy.evaluate(record, t, tz).canRequestReset)
+            record = PasswordResetQuotaPolicy.recordResetSent(record, t, tz)
+        }
+        assertEquals(5, record.monthlyCount)
+
+        // 6th attempt in same month (Day 6 at 22:00, >= 24h later) - blocked by 5/month cap
+        val day6SameMonth = utcMillis(2026, 12, 6, 22, 0)
+        val cappedStatus = PasswordResetQuotaPolicy.evaluate(record, day6SameMonth, tz)
+        assertFalse(cappedStatus.canRequestReset)
+        assertEquals(0, cappedStatus.remainingThisMonth)
+        assertEquals(5, cappedStatus.usedThisMonth)
+
+        // New month rollover (Jan 1) resets monthly limit back to 0 used / 5 remaining
+        val newMonthJan1 = utcMillis(2027, 1, 1, 22, 0)
+        val rolledOverStatus = PasswordResetQuotaPolicy.evaluate(record, newMonthJan1, tz)
+        assertTrue(rolledOverStatus.canRequestReset)
+        assertEquals(0, rolledOverStatus.usedThisMonth)
+        assertEquals(5, rolledOverStatus.remainingThisMonth)
+
+        val janRecord = PasswordResetQuotaPolicy.recordResetSent(record, newMonthJan1, tz)
+        assertEquals("2027-01", janRecord.monthKey)
+        assertEquals(1, janRecord.monthlyCount)
+    }
+
+    @Test
+    fun testPasswordResetMonthRolloverStillHonors24HourWait() {
+        val tz = TimeZone.getTimeZone("UTC")
+        var record = PasswordResetUsageRecord()
+        val dec31At23 = utcMillis(2026, 12, 31, 23, 0)
+        record = PasswordResetQuotaPolicy.recordResetSent(record, dec31At23, tz)
+
+        // Jan 1 at 01:00 -> new month (remaining = 5), but only 2h elapsed so 24h cooldown blocks
+        val jan1At01 = utcMillis(2027, 1, 1, 1, 0)
+        val earlyJanStatus = PasswordResetQuotaPolicy.evaluate(record, jan1At01, tz)
+        assertFalse(earlyJanStatus.canRequestReset)
+        assertEquals(5, earlyJanStatus.remainingThisMonth)
+
+        // Jan 1 at 23:00 -> 24h elapsed and new month -> allowed
+        val jan1At23 = utcMillis(2027, 1, 1, 23, 0)
+        assertTrue(PasswordResetQuotaPolicy.evaluate(record, jan1At23, tz).canRequestReset)
     }
 }

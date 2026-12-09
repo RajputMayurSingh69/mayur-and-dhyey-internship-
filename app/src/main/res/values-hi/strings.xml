@@ -1,0 +1,106 @@
+<resources>
+    <string name="app_name">MedMate</string>
+    <string name="app_tagline">आपका व्यक्तिगत स्वास्थ्य और दवाई साथी</string>
+
+    <!-- Splash & Auth -->
+    <string name="quote_splash">समय पर दवाई लेना अपना ख्याल रखना है।</string>
+    <string name="sign_in">साइन इन</string>
+    <string name="sign_up">साइन अप</string>
+    <string name="create_account">नया खाता बनाएं</string>
+    <string name="already_have_account">पहले से खाता है? साइन इन करें</string>
+    <string name="email_hint">ईमेल (जैसे user@gmail.com)</string>
+    <string name="password_hint">पासवर्ड (ठीक 8 अक्षर, अक्षर और अंक)</string>
+    <string name="full_name_hint">पूरा नाम (केवल अक्षर और स्पेस)</string>
+    <string name="dob_hint">जन्म तिथि (YYYY-MM-DD)</string>
+    <string name="phone_hint">फ़ोन नंबर (10 अंक)</string>
+
+    <!-- Home & Slots -->
+    <string name="slot_morning">सुबह</string>
+    <string name="slot_afternoon">दोपहर</string>
+    <string name="slot_evening">शाम</string>
+    <string name="slot_night">रात</string>
+    <string name="mark_as_taken">ली गई चिह्नित करें</string>
+    <string name="status_taken">ली गई</string>
+    <string name="status_pending">बाकी</string>
+    <string name="status_missed">छूट गई</string>
+
+    <!-- Feedback Dialogs -->
+    <string name="taken_on_time_title">बहुत बढ़िया!</string>
+    <string name="taken_on_time_msg">बहुत अच्छा! आपने अपनी दवाई समय पर ली। ऐसे ही जारी रखें!</string>
+    <string name="taken_late_title">देर से ली गई</string>
+    <string name="taken_late_msg">आज आपने अपनी दवाई थोड़ी देर से ली। अगली बार समय पर लेने की कोशिश करें।</string>
+    <string name="taken_very_late_title">सावधानी</string>
+    <string name="taken_very_late_msg">चेतावनी: यह दवाई गलत समय पर ली गई थी। यदि संदेह हो तो कृपया अपने डॉक्टर से सलाह लें।</string>
+
+    <!-- Exit Confirmation -->
+    <string name="exit_dialog_title">MedMate बंद करें</string>
+    <string name="exit_dialog_msg">क्या आप MedMate से बाहर निकलना चाहते हैं?</string>
+    <string name="yes">हाँ</string>
+    <string name="no">नहीं</string>
+
+    <!-- Notifications -->
+    <string name="notification_channel_name">दवाई रिमाइंडर</string>
+    <string name="notification_channel_desc">निर्धारित दवाइयों को समय पर लेने के लिए रिमाइंडर</string>
+    <string name="action_taken">ली गई</string>
+    <string name="action_snooze">स्नूज़ (15 मिनट)</string>
+
+    <!-- Home Widget -->
+    <string name="widget_description">आज की दवाइयां और अगली बाकी खुराक ट्रैकर</string>
+
+    <!-- Medi info -->
+    <string name="medi_info_section_name">मेडी जानकारी</string>
+    <string name="dawai_jaankari_title">मेडी जानकारी</string>
+    <string name="dawai_jaankari_entry_subtitle">दवाई और जेनेरिक नाम खोजें</string>
+    <string name="dawai_jaankari_open">खोलें</string>
+    <string name="dawai_jaankari_disclaimer_en">यह जानकारी केवल समझने के उद्देश्य से है। कोई भी दवाई लेने से पहले हमेशा डॉक्टर या फार्मासिस्ट से सलाह लें।</string>
+    <string name="dawai_jaankari_search_hint">दवाई या जेनेरिक नाम खोजें</string>
+    <string name="dawai_jaankari_popular_header">लोकप्रिय दवाइयां</string>
+    <string name="dawai_jaankari_popular_hint">फ़ोटो, उपयोग, दुष्प्रभाव, सुरक्षित उपयोग और वीडियो देखने के लिए कार्ड पर टैप करें</string>
+    <string name="dawai_jaankari_clear_search">खोज साफ़ करें</string>
+    <string name="dawai_jaankari_loading">दवाइयां खोजी जा रही हैं…</string>
+    <string name="dawai_jaankari_empty_result">कोई परिणाम नहीं मिला</string>
+    <string name="dawai_jaankari_retry">पुनः प्रयास करें</string>
+    <string name="dawai_jaankari_error_no_internet">इंटरनेट कनेक्शन नहीं है। कृपया अपना नेटवर्क जांचें और पुनः प्रयास करें।</string>
+    <string name="dawai_jaankari_error_rate_limit">अभी बहुत अधिक अनुरोध हो गए हैं। कृपया थोड़ी देर बाद पुनः प्रयास करें।</string>
+    <string name="dawai_jaankari_error_server">अभी दवाई की जानकारी लोड नहीं हो सकी। कृपया बाद में पुनः प्रयास करें।</string>
+    <string name="dawai_jaankari_generic_prefix">जेनेरिक: %1$s</string>
+    <string name="dawai_jaankari_manufacturer_prefix">निर्माता: %1$s</string>
+    <string name="medicine_info_detail_title">दवाई की जानकारी</string>
+    <string name="medicine_detail_loading">दवाई का विवरण लोड हो रहा है…</string>
+    <string name="medicine_detail_not_found">इस दवाई का विवरण अभी उपलब्ध नहीं है।</string>
+    <string name="medicine_detail_photo_desc">%1$s फ़ोटो</string>
+    <string name="medicine_detail_form_prefix">प्रकार: %1$s</string>
+    <string name="medicine_detail_section_uses">उपयोग और संकेत</string>
+    <string name="medicine_detail_section_how_to_take">खुराक और लेने का तरीका</string>
+    <string name="medicine_detail_label_not_available">इस अनुभाग की जानकारी लेबल पर उपलब्ध नहीं है।</string>
+    <string name="medicine_detail_read_full">पूरा पाठ पढ़ें</string>
+    <string name="medicine_detail_close">बंद करें</string>
+
+    <string name="medicine_detail_section_side_effects">दुष्प्रभाव</string>
+    <string name="medicine_detail_section_warnings">चेतावनियां</string>
+    <string name="medicine_detail_section_when_doctor">डॉक्टर से कब संपर्क करें</string>
+    <string name="medicine_detail_when_doctor_missing">लेबल पर जानकारी उपलब्ध नहीं है। कृपया अपने डॉक्टर से सलाह लें।</string>
+    <string name="medicine_detail_read_more_toggle">और पढ़ें</string>
+    <string name="medicine_detail_show_less_toggle">कम दिखाएं</string>
+
+    <string name="medicine_detail_safe_use_title">सुरक्षित उपयोग दिशानिर्देश</string>
+    <string name="medicine_detail_safe_tip_1">यह दवाई अपने डॉक्टर द्वारा बताए गए ठीक समय पर ही लें।</string>
+    <string name="medicine_detail_safe_tip_2">अपने डॉक्टर से सलाह लिए बिना खुराक न बदलें।</string>
+    <string name="medicine_detail_safe_tip_3">यदि कोई असामान्य लक्षण दिखाई दे, तो तुरंत डॉक्टर से संपर्क करें।</string>
+    <string name="medicine_detail_safe_tip_4">इस दवाई को गर्मी और सीधी धूप से दूर रखें।</string>
+
+    <string name="medicine_detail_videos_title">सुरक्षित उपयोग वीडियो</string>
+    <string name="medicine_detail_video_play_desc">वीडियो चलाएं</string>
+    <string name="medicine_detail_video_note">वीडियो केवल जानकारी के लिए हैं। चिकित्सीय सलाह के लिए कृपया अपने डॉक्टर से मिलें।</string>
+    <string name="medicine_detail_video_open_error">वीडियो नहीं खुल सका</string>
+
+    <string name="medicine_detail_section_verified_guide">सत्यापित सुरक्षित उपयोग गाइड</string>
+    <string name="medicine_detail_proper_use">सही तरीके से उपयोग कैसे करें</string>
+    <string name="medicine_detail_overdose_damage">अधिक मात्रा (ओवरडोज़) से होने वाला नुकसान</string>
+    <string name="medicine_detail_verified_side_effects">सामान्य और गंभीर दुष्प्रभाव</string>
+    <string name="medicine_detail_sources_prefix">सत्यापित स्रोत: %1$s</string>
+    <string name="medicine_detail_brands_prefix">प्रमुख ब्रांड: %1$s</string>
+    <string name="medicine_detail_section_overdosage">ओवरडोज़ और अधिक खुराक जोखिम (FDA लेबल)</string>
+    <string name="medicine_detail_section_do_not_use">कब उपयोग न करें (FDA लेबल)</string>
+    <string name="dawai_jaankari_verified_badge">सत्यापित गाइड</string>
+</resources>

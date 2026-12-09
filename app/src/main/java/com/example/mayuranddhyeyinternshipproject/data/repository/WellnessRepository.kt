@@ -56,7 +56,11 @@ class WellnessRepository(
         value: String,
         notes: String = ""
     ): Result<WellnessLog> {
-        if (userId.isBlank()) return Result.failure(IllegalStateException("User not signed in."))
+        if (userId.isBlank()) {
+            return Result.failure(
+                IllegalStateException(AppLanguageManager.tr("User not signed in.", "उपयोगकर्ता साइन इन नहीं है।"))
+            )
+        }
         val docRef = getLogsCollection(userId).document()
         val log = WellnessLog(
             id = docRef.id,

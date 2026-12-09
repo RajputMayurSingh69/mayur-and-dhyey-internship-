@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
@@ -72,7 +73,9 @@ class ProfileViewModel(
     ) {
         val current = _uiState.value.profile ?: return
         if (fullName.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "Full name cannot be empty.") }
+            _uiState.update {
+                it.copy(errorMessage = AppLanguageManager.tr("Full name cannot be empty.", "पूरा नाम खाली नहीं हो सकता।"))
+            }
             return
         }
         if (dob.isNotBlank()) {
@@ -148,7 +151,10 @@ class ProfileViewModel(
                     _uiState.update {
                         it.copy(
                             isSaving = false,
-                            errorMessage = ex.localizedMessage ?: "Phone OTP verification failed."
+                            errorMessage = ex.localizedMessage ?: AppLanguageManager.tr(
+                                "Phone OTP verification failed.",
+                                "फ़ोन OTP सत्यापन विफल रहा।"
+                            )
                         )
                     }
                 }
@@ -182,7 +188,10 @@ class ProfileViewModel(
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        errorMessage = "Phone verification failed: ${e.localizedMessage}"
+                        errorMessage = AppLanguageManager.tr(
+                            "Phone verification failed: ${e.localizedMessage}",
+                            "फ़ोन सत्यापन विफल रहा: ${e.localizedMessage}"
+                        )
                     )
                 }
                 return@launch
@@ -206,7 +215,10 @@ class ProfileViewModel(
                     _uiState.update {
                         it.copy(
                             isSaving = false,
-                            errorMessage = error.localizedMessage ?: "Failed to update phone index."
+                            errorMessage = error.localizedMessage ?: AppLanguageManager.tr(
+                                "Failed to update phone index.",
+                                "फ़ोन नंबर अपडेट करने में विफल रहा।"
+                            )
                         )
                     }
                 }
@@ -234,7 +246,15 @@ class ProfileViewModel(
                     _uiState.update { it.copy(isSaving = false, saveSuccess = true, profile = profile) }
                 },
                 onFailure = { error ->
-                    _uiState.update { it.copy(isSaving = false, errorMessage = error.localizedMessage ?: "Failed to update profile.") }
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            errorMessage = error.localizedMessage ?: AppLanguageManager.tr(
+                                "Failed to update profile.",
+                                "प्रोफ़ाइल अपडेट करने में विफल रहा।"
+                            )
+                        )
+                    }
                 }
             )
         }

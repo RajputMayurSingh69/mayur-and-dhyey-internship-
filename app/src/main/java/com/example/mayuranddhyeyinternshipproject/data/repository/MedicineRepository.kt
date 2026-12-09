@@ -72,15 +72,30 @@ class MedicineRepository(
 
         if (isPermissionDenied) {
             if (isUserActuallyRateLimited(userId)) {
-                return IllegalStateException("Too many actions today. Please try again later.")
+                return IllegalStateException(
+                    AppLanguageManager.tr(
+                        "Too many actions today. Please try again later.",
+                        "आज बहुत अधिक प्रयास हो चुके हैं। कृपया बाद में पुनः प्रयास करें।"
+                    )
+                )
             }
             val currentUser = FirebaseAuth.getInstance().currentUser
             if (currentUser != null && !currentUser.isEmailVerified &&
                 currentUser.providerData.none { it.providerId == "google.com" }
             ) {
-                return IllegalStateException("Please verify your email address first before saving medicines.")
+                return IllegalStateException(
+                    AppLanguageManager.tr(
+                        "Please verify your email address first before saving medicines.",
+                        "दवाइयां सहेजने से पहले कृपया अपना ईमेल पता सत्यापित करें।"
+                    )
+                )
             }
-            return IllegalStateException("Permission denied by database rules. Please check your verification or publish latest Firestore rules.")
+            return IllegalStateException(
+                AppLanguageManager.tr(
+                    "Permission denied by database rules. Please check your verification or publish latest Firestore rules.",
+                    "डेटाबेस नियमों द्वारा अनुमति अस्वीकृत। कृपया अपना सत्यापन जांचें या नवीनतम Firestore नियम प्रकाशित करें।"
+                )
+            )
         }
         return e
     }

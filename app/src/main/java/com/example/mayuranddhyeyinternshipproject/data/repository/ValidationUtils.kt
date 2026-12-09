@@ -13,15 +13,28 @@ object ValidationUtils {
 
     const val MINIMUM_AGE_YEARS = 13
     const val MAX_MEDICINE_STOCK_DOSES = 100
-    const val AGE_RESTRICTION_MESSAGE = "Minimum age 13 honi chahiye app use karne ke liye."
-    const val INVALID_PHONE_MESSAGE = "Invalid number! Contact number strictly 10 digits ka hona chahiye."
+    const val AGE_RESTRICTION_MESSAGE = "You must be at least 13 years old to use this app."
+    const val INVALID_PHONE_MESSAGE = "Invalid number! Contact number must be strictly 10 digits."
+
+    fun ageRestrictionMessage(): String = AppLanguageManager.tr(
+        AGE_RESTRICTION_MESSAGE,
+        "इस ऐप का उपयोग करने के लिए न्यूनतम आयु 13 वर्ष होनी चाहिए।"
+    )
+
+    fun invalidPhoneMessage(): String = AppLanguageManager.tr(
+        INVALID_PHONE_MESSAGE,
+        "अमान्य नंबर! संपर्क नंबर ठीक 10 अंकों का होना चाहिए।"
+    )
 
     /**
      * Validates medicine stock / refill threshold: must be between 0 and 100 doses.
      */
     fun validateMedicineStock(count: Int): String? {
         return if (count !in 0..MAX_MEDICINE_STOCK_DOSES) {
-            "Stock must be between 0 and $MAX_MEDICINE_STOCK_DOSES doses."
+            AppLanguageManager.tr(
+                "Stock must be between 0 and $MAX_MEDICINE_STOCK_DOSES doses.",
+                "स्टॉक 0 से $MAX_MEDICINE_STOCK_DOSES खुराक के बीच होना चाहिए।"
+            )
         } else {
             null
         }
@@ -32,11 +45,18 @@ object ValidationUtils {
      */
     fun validateFullName(name: String): String? {
         val trimmed = name.trim()
-        if (trimmed.isEmpty()) return "Full name is required."
-        if (!trimmed.matches(Regex("^[a-zA-Z\\s]+$"))) {
-            return "Name must contain letters and spaces only."
+        if (trimmed.isEmpty()) {
+            return AppLanguageManager.tr("Full name is required.", "पूरा नाम आवश्यक है।")
         }
-        if (trimmed.length < 2) return "Name is too short."
+        if (!trimmed.matches(Regex("^[a-zA-Z\\s]+$"))) {
+            return AppLanguageManager.tr(
+                "Name must contain letters and spaces only.",
+                "नाम में केवल अक्षर और स्पेस होने चाहिए।"
+            )
+        }
+        if (trimmed.length < 2) {
+            return AppLanguageManager.tr("Name is too short.", "नाम बहुत छोटा है।")
+        }
         return null
     }
 
@@ -72,24 +92,33 @@ object ValidationUtils {
      */
     fun validateDateOfBirth(dob: String): String? {
         val trimmed = dob.trim()
-        if (trimmed.isEmpty()) return "Date of birth is required."
+        if (trimmed.isEmpty()) {
+            return AppLanguageManager.tr("Date of birth is required.", "जन्म तिथि आवश्यक है।")
+        }
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
         val date = try {
             sdf.parse(trimmed)
         } catch (e: Exception) {
-            return "Invalid date format. Please select a valid date."
-        } ?: return "Invalid date."
+            return AppLanguageManager.tr(
+                "Invalid date format. Please select a valid date.",
+                "अमान्य तिथि प्रारूप। कृपया एक मान्य तिथि चुनें।"
+            )
+        } ?: return AppLanguageManager.tr("Invalid date.", "अमान्य तिथि।")
 
         val dobCal = Calendar.getInstance().apply { time = date }
         val today = Calendar.getInstance()
 
         if (dobCal.after(today)) {
-            return "Date of birth cannot be in the future."
+            return AppLanguageManager.tr(
+                "Date of birth cannot be in the future.",
+                "जन्म तिथि भविष्य की नहीं हो सकती।"
+            )
         }
 
-        val age = calculateAgeYears(trimmed, today) ?: return "Invalid date."
+        val age = calculateAgeYears(trimmed, today)
+            ?: return AppLanguageManager.tr("Invalid date.", "अमान्य तिथि।")
         if (age < MINIMUM_AGE_YEARS) {
-            return AGE_RESTRICTION_MESSAGE
+            return ageRestrictionMessage()
         }
         return null
     }
@@ -99,9 +128,11 @@ object ValidationUtils {
      */
     fun validatePhone(phone: String): String? {
         val trimmed = phone.trim()
-        if (trimmed.isEmpty()) return "Phone number is required."
+        if (trimmed.isEmpty()) {
+            return AppLanguageManager.tr("Phone number is required.", "फ़ोन नंबर आवश्यक है।")
+        }
         if (!trimmed.matches(Regex("^[0-9]{10}$"))) {
-            return INVALID_PHONE_MESSAGE
+            return invalidPhoneMessage()
         }
         return null
     }
@@ -113,7 +144,7 @@ object ValidationUtils {
         val trimmed = phone.trim()
         if (trimmed.isEmpty()) return null
         if (!trimmed.matches(Regex("^[0-9]{10}$"))) {
-            return INVALID_PHONE_MESSAGE
+            return invalidPhoneMessage()
         }
         return null
     }
@@ -123,9 +154,14 @@ object ValidationUtils {
      */
     fun validateEmail(email: String): String? {
         val trimmed = email.trim()
-        if (trimmed.isEmpty()) return "Email address is required."
+        if (trimmed.isEmpty()) {
+            return AppLanguageManager.tr("Email address is required.", "ईमेल पता आवश्यक है।")
+        }
         if (!trimmed.matches(Regex("^[a-zA-Z0-9._%+-]+@gmail\\.com$"))) {
-            return "Email must be a valid @gmail.com address."
+            return AppLanguageManager.tr(
+                "Email must be a valid @gmail.com address.",
+                "ईमेल एक मान्य @gmail.com पता होना चाहिए।"
+            )
         }
         return null
     }
@@ -135,12 +171,18 @@ object ValidationUtils {
      */
     fun validatePassword(password: String): String? {
         if (password.length != 8) {
-            return "Password must be exactly 8 characters."
+            return AppLanguageManager.tr(
+                "Password must be exactly 8 characters.",
+                "पासवर्ड ठीक 8 अक्षरों का होना चाहिए।"
+            )
         }
         val hasLetter = password.any { it.isLetter() }
         val hasDigit = password.any { it.isDigit() }
         if (!hasLetter || !hasDigit) {
-            return "Password must contain both letters and numbers."
+            return AppLanguageManager.tr(
+                "Password must contain both letters and numbers.",
+                "पासवर्ड में अक्षर और अंक दोनों होने चाहिए।"
+            )
         }
         return null
     }

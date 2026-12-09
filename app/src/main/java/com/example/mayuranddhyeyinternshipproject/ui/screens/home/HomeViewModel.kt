@@ -11,6 +11,7 @@ import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
 import com.example.mayuranddhyeyinternshipproject.data.model.Medicine
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.HistoryRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.LowStockAlertPreferences
@@ -62,7 +63,7 @@ sealed interface HomeUiEvent {
  */
 data class HomeUiState(
     val isLoading: Boolean = true,
-    val userName: String = "Friend",
+    val userName: String = AppLanguageManager.tr("Friend", "मित्र"),
     val userProfile: UserProfile? = null,
     val medicines: List<Medicine> = emptyList(),
     val todayRecords: List<DoseRecord> = emptyList(),
@@ -122,7 +123,7 @@ class HomeViewModel(
                 historyRepository.getHistoryStream(uid),
                 widgetTodayFlow
             ) { profile, medicines, historyRecords, cachedWidgetDoses ->
-                val name = profile?.fullName?.takeIf { it.isNotBlank() } ?: "Friend"
+                val name = profile?.fullName?.takeIf { it.isNotBlank() } ?: AppLanguageManager.tr("Friend", "मित्र")
 
                 // Filter today's records in memory for Home
                 val today = historyRepository.getTodayDateString()
@@ -411,9 +412,15 @@ class HomeViewModel(
                             error.message?.contains("permission", ignoreCase = true) == true ||
                             error.message?.contains("rate", ignoreCase = true) == true
                         ) {
-                            "Too many actions today. Please try again later."
+                            AppLanguageManager.tr(
+                                "Too many actions today. Please try again later.",
+                                "आज बहुत अधिक प्रयास हो चुके हैं। कृपया बाद में पुनः प्रयास करें।"
+                            )
                         } else {
-                            "Could not save, please try again"
+                            AppLanguageManager.tr(
+                                "Could not save, please try again",
+                                "सहेजा नहीं जा सका, कृपया पुनः प्रयास करें"
+                            )
                         }
                         _eventFlow.emit(HomeUiEvent.ShowSnackbar(snackbarMsg))
                     }

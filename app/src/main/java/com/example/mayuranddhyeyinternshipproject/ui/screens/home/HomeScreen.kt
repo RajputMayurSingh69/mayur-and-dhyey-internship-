@@ -55,6 +55,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -117,6 +118,10 @@ import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
 import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionKeys
 import com.example.mayuranddhyeyinternshipproject.data.model.MedicineForm
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguage
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
+import com.example.mayuranddhyeyinternshipproject.data.repository.LocalAppLanguage
+import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.reminder.AlarmActionHandler
 import com.example.mayuranddhyeyinternshipproject.reminder.AlarmStateManager
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
@@ -149,6 +154,7 @@ fun HomeScreen(
     onNavigateToWellness: () -> Unit = {},
     onNavigateToProfile: () -> Unit,
     onNavigateToNotifications: () -> Unit = {},
+    onNavigateToDawaiJaankari: () -> Unit = {},
     onAddMedicine: () -> Unit,
     onExitApp: () -> Unit
 ) {
@@ -259,10 +265,20 @@ fun HomeScreen(
                 ?: pendingDoses.minByOrNull { toMinutes(it.scheduledTime) }
             if (nextDose != null) {
                 val displayTime = ReminderScheduler.formatDisplayTime(context, nextDose.scheduledTime)
-                TopNotificationBannerState.updateNextDoseText("Next: ${nextDose.medicine.name} at $displayTime")
+                TopNotificationBannerState.updateNextDoseText(
+                    AppLanguageManager.tr(
+                        "Next: ${nextDose.medicine.name} at $displayTime",
+                        "अगली खुराक: ${nextDose.medicine.name} ($displayTime)"
+                    )
+                )
             }
         } else if (uiState.totalDosesToday > 0) {
-            TopNotificationBannerState.updateNextDoseText("All ${uiState.totalDosesToday} doses completed today")
+            TopNotificationBannerState.updateNextDoseText(
+                AppLanguageManager.tr(
+                    "All ${uiState.totalDosesToday} doses completed today",
+                    "आज की सभी ${uiState.totalDosesToday} खुराकें पूरी हो गईं"
+                )
+            )
         } else {
             TopNotificationBannerState.updateNextDoseText(null)
         }
@@ -293,21 +309,24 @@ fun HomeScreen(
             onDismissRequest = { outOfStockMedicineAlertName = null },
             title = {
                 Text(
-                    text = "Update Stock Details",
+                    text = tr("Update Stock Details", "स्टॉक विवरण अपडेट करें"),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = palette.textPrimary
                 )
             },
             text = {
                 Text(
-                    text = "Please update the stock details for $medName. Stock is currently 0, so it cannot be marked as taken and reminders are paused until refilled.",
+                    text = tr(
+                        "Please update the stock details for $medName. Stock is currently 0, so it cannot be marked as taken and reminders are paused until refilled.",
+                        "कृपया $medName का स्टॉक विवरण अपडेट करें। स्टॉक अभी 0 है, इसलिए इसे 'ली गई' चिह्नित नहीं किया जा सकता और रिफिल होने तक रिमाइंडर रुके रहेंगे।"
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textSecondary
                 )
             },
             confirmButton = {
                 EmeraldPillButton(
-                    text = "Update Stock",
+                    text = tr("Update Stock", "स्टॉक अपडेट करें"),
                     onClick = {
                         outOfStockMedicineAlertName = null
                         onNavigateToMedicineList()
@@ -316,7 +335,7 @@ fun HomeScreen(
             },
             dismissButton = {
                 TextButton(onClick = { outOfStockMedicineAlertName = null }) {
-                    Text("OK", color = palette.textSecondary)
+                    Text(tr("OK", "ठीक है"), color = palette.textSecondary)
                 }
             },
             shape = RoundedCornerShape(22.dp),
@@ -330,21 +349,24 @@ fun HomeScreen(
             onDismissRequest = { showShareSummaryDialog = false },
             title = {
                 Text(
-                    text = "Share summary",
+                    text = tr("Share summary", "सारांश साझा करें"),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = palette.textPrimary
                 )
             },
             text = {
                 Text(
-                    text = "This summary contains health information. Please share it only with trusted people.",
+                    text = tr(
+                        "This summary contains health information. Please share it only with trusted people.",
+                        "इस सारांश में स्वास्थ्य जानकारी शामिल है। कृपया इसे केवल विश्वसनीय लोगों के साथ साझा करें।"
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textSecondary
                 )
             },
             confirmButton = {
                 EmeraldPillButton(
-                    text = "Share",
+                    text = tr("Share", "साझा करें"),
                     onClick = {
                         showShareSummaryDialog = false
                         val summary = MedMateShareHelper.buildDailySummaryText(
@@ -361,7 +383,7 @@ fun HomeScreen(
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, palette.cardBorder)
                 ) {
-                    Text("Cancel", color = palette.textPrimary)
+                    Text(tr("Cancel", "रद्द करें"), color = palette.textPrimary)
                 }
             },
             shape = RoundedCornerShape(22.dp),
@@ -370,7 +392,8 @@ fun HomeScreen(
         )
     }
 
-    val weekDays = remember { buildCurrentWeekDays() }
+    val currentLang = LocalAppLanguage.current
+    val weekDays = remember(currentLang) { buildCurrentWeekDays(currentLang) }
     val todayDayKey = remember(weekDays) { weekDays.firstOrNull { it.isToday }?.key ?: weekDays.first().key }
     var selectedDayKey by rememberSaveable { mutableStateOf(todayDayKey) }
     val selectedDay = weekDays.firstOrNull { it.key == selectedDayKey } ?: weekDays.first()
@@ -380,8 +403,8 @@ fun HomeScreen(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 MedMateTopAppBar(
-                    title = "Hello, ${uiState.userName} 👋",
-                    subtitle = "Stay consistent with your medicines",
+                    title = tr("Hello, ${uiState.userName} 👋", "नमस्ते, ${uiState.userName} 👋"),
+                    subtitle = tr("Stay consistent with your medicines", "अपनी दवाइयां समय पर लेते रहें"),
                     showSettings = true,
                     onSettingsClick = onNavigateToSettings,
                     showShareIcon = true,
@@ -395,7 +418,7 @@ fun HomeScreen(
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.medmate_header_logo),
-                                contentDescription = "MedMate Logo",
+                                contentDescription = tr("MedMate Logo", "MedMate लोगो"),
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -405,7 +428,7 @@ fun HomeScreen(
             },
             floatingActionButton = {
                 EmeraldFloatingAddButton(
-                    text = "Add Med",
+                    text = tr("Add Med", "दवा जोड़ें"),
                     onClick = onAddMedicine
                 )
             },
@@ -416,6 +439,7 @@ fun HomeScreen(
                     onNavigateToHistory = onNavigateToHistory,
                     onNavigateToMedicines = onNavigateToMedicineList,
                     onNavigateToWellness = onNavigateToWellness,
+                    onNavigateToMediInfo = onNavigateToDawaiJaankari,
                     onNavigateToProfile = onNavigateToProfile
                 )
             },
@@ -454,7 +478,7 @@ fun HomeScreen(
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = "Enable Alarm & Pop-up Permissions",
+                                    text = tr("Enable Alarm & Pop-up Permissions", "अलार्म और पॉप-अप अनुमतियां चालू करें"),
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         fontFamily = PlusJakartaSansFamily,
                                         fontWeight = FontWeight.Bold
@@ -464,7 +488,10 @@ fun HomeScreen(
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Allow exact alarms and full-screen alerts so your medicine reminder rings on time with a pop-up.",
+                                text = tr(
+                                    "Allow exact alarms and full-screen alerts so your medicine reminder rings on time with a pop-up.",
+                                    "सटीक अलार्म और फुल-स्क्रीन अलर्ट की अनुमति दें ताकि आपकी दवा का रिमाइंडर पॉप-अप के साथ समय पर बजे।"
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = palette.textSecondary
                             )
@@ -494,7 +521,7 @@ fun HomeScreen(
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                    text = "Grant Permission",
+                                    text = tr("Grant Permission", "अनुमति दें"),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = Color.White
                                 )
@@ -534,7 +561,8 @@ fun HomeScreen(
                             profile.healthOnboarding[HealthQuestionKeys.SLEEP] !in listOf(null, "", "sleep_healthy")
                         ).count { it }
                         val medLabel = profile.meditationTime.takeIf { it.isNotBlank() }?.let {
-                            "Meditation at ${ReminderScheduler.formatDisplayTime(context, it)}"
+                            val displayMedTime = ReminderScheduler.formatDisplayTime(context, it)
+                            tr("Meditation at $displayMedTime", "$displayMedTime पर ध्यान (मेडिटेशन)")
                         }
                         EmeraldCard(
                             modifier = Modifier.fillMaxWidth(),
@@ -567,7 +595,7 @@ fun HomeScreen(
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column {
                                         Text(
-                                            text = "Personalized Care Plan",
+                                            text = tr("Personalized Care Plan", "व्यक्तिगत देखभाल योजना"),
                                             style = MaterialTheme.typography.titleSmall.copy(
                                                 fontFamily = PlusJakartaSansFamily,
                                                 fontWeight = FontWeight.Bold
@@ -578,9 +606,21 @@ fun HomeScreen(
                                             if (medLabel != null) append(medLabel)
                                             if (activeCareCount > 0) {
                                                 if (isNotEmpty()) append(" • ")
-                                                append("$activeCareCount health tracker(s) active")
+                                                append(
+                                                    tr(
+                                                        "$activeCareCount health tracker(s) active",
+                                                        "$activeCareCount स्वास्थ्य ट्रैकर सक्रिय"
+                                                    )
+                                                )
                                             }
-                                            if (isEmpty()) append("View daily schedule, breathing & logs")
+                                            if (isEmpty()) {
+                                                append(
+                                                    tr(
+                                                        "View daily schedule, breathing & logs",
+                                                        "दैनिक शेड्यूल, श्वास अभ्यास और लॉग देखें"
+                                                    )
+                                                )
+                                            }
                                         }
                                         Text(
                                             text = summarySub,
@@ -593,7 +633,7 @@ fun HomeScreen(
                                 }
                                 TextButton(onClick = onNavigateToWellness) {
                                     Text(
-                                        text = "Open Care",
+                                        text = tr("Open Care", "देखभाल खोलें"),
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                         color = palette.accent,
                                         maxLines = 1,
@@ -615,9 +655,12 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = if (selectedDay.isToday) {
-                                "Today's Schedule"
+                                tr("Today's Schedule", "आज का शेड्यूल")
                             } else {
-                                "${selectedDay.shortLabel}, ${selectedDay.monthShort} ${selectedDay.dayNumber} Schedule"
+                                tr(
+                                    "${selectedDay.shortLabel}, ${selectedDay.monthShort} ${selectedDay.dayNumber} Schedule",
+                                    "${selectedDay.shortLabel}, ${selectedDay.dayNumber} ${selectedDay.monthShort} का शेड्यूल"
+                                )
                             },
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontFamily = PlusJakartaSansFamily,
@@ -627,7 +670,7 @@ fun HomeScreen(
                         )
                         if (uiState.totalDosesToday > 0) {
                             EmeraldStatusBadge(
-                                text = "$remainingDoses remaining",
+                                text = tr("$remainingDoses remaining", "$remainingDoses शेष"),
                                 containerColor = palette.card,
                                 contentColor = palette.textSecondary,
                                 borderColor = palette.cardBorder
@@ -642,9 +685,12 @@ fun HomeScreen(
                         EmeraldCard(modifier = Modifier.fillMaxWidth()) {
                             EmptyStateView(
                                 icon = Icons.Default.Medication,
-                                title = "No Medicines Added Yet",
-                                description = "Add your prescribed medicines to receive daily reminders.",
-                                actionButtonText = "Add Your First Medicine",
+                                title = tr("No Medicines Added Yet", "अभी तक कोई दवाई नहीं जोड़ी गई"),
+                                description = tr(
+                                    "Add your prescribed medicines to receive daily reminders.",
+                                    "दैनिक रिमाइंडर पाने के लिए अपनी निर्धारित दवाइयां जोड़ें।"
+                                ),
+                                actionButtonText = tr("Add Your First Medicine", "अपनी पहली दवाई जोड़ें"),
                                 onActionClick = onAddMedicine
                             )
                         }
@@ -677,18 +723,21 @@ fun HomeScreen(
                 item {
                     EmeraldExpandableFeatureCard(
                         icon = Icons.Default.History,
-                        title = "Recent Activity Log",
+                        title = tr("Recent Activity Log", "हाल की गतिविधि लॉग"),
                         subtitle = if (uiState.todayRecords.isEmpty()) {
-                            "No doses taken yet today"
+                            tr("No doses taken yet today", "आज अभी तक कोई खुराक नहीं ली गई")
                         } else {
-                            "${uiState.todayRecords.size} dose(s) logged today"
+                            tr("${uiState.todayRecords.size} dose(s) logged today", "आज ${uiState.todayRecords.size} खुराक दर्ज की गई")
                         },
                         expanded = showRecentActivityLog,
                         onToggle = { showRecentActivityLog = !showRecentActivityLog }
                     ) {
                         if (uiState.todayRecords.isEmpty()) {
                             Text(
-                                text = "No doses taken yet today. Tap 'Mark as Taken' once you take your dose.",
+                                text = tr(
+                                    "No doses taken yet today. Tap 'Mark as Taken' once you take your dose.",
+                                    "आज अभी तक कोई खुराक नहीं ली गई है। दवाई लेने के बाद 'ली गई चिह्नित करें' पर टैप करें।"
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = palette.textSecondary
                             )
@@ -743,7 +792,7 @@ fun TodaySummaryCard(
                     .padding(end = 14.dp)
             ) {
                 EmeraldStatusBadge(
-                    text = "$percent% Complete",
+                    text = tr("$percent% Complete", "$percent% पूरा"),
                     containerColor = palette.accentSoft,
                     contentColor = palette.accent,
                     borderColor = palette.cardBorder
@@ -752,7 +801,7 @@ fun TodaySummaryCard(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "$takenDoses/$totalDoses Taken",
+                    text = tr("$takenDoses/$totalDoses Taken", "$takenDoses/$totalDoses ली गई"),
                     style = MaterialTheme.typography.displayMedium.copy(
                         fontFamily = PlusJakartaSansFamily,
                         fontWeight = FontWeight.ExtraBold,
@@ -766,7 +815,11 @@ fun TodaySummaryCard(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = if (totalDoses > 0) "$takenDoses of $totalDoses doses taken today" else "No doses scheduled",
+                    text = if (totalDoses > 0) {
+                        tr("$takenDoses of $totalDoses doses taken today", "आज $totalDoses में से $takenDoses खुराक ली गईं")
+                    } else {
+                        tr("No doses scheduled", "कोई खुराक निर्धारित नहीं है")
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textSecondary
                 )
@@ -860,7 +913,7 @@ fun TodaySummaryCard(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "All medications completed for today! Well done!",
+                    text = tr("All medications completed for today! Well done!", "आज की सभी दवाइयां पूरी हो गई हैं! बहुत बढ़िया!"),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = palette.accent
                 )
@@ -877,7 +930,7 @@ fun TodaySummaryCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "WELLNESS RHYTHM",
+                text = tr("WELLNESS RHYTHM", "स्वास्थ्य लय"),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -886,7 +939,7 @@ fun TodaySummaryCard(
                 color = palette.textMuted
             )
             Text(
-                text = "Calm & Steady",
+                text = tr("Calm & Steady", "शांत और स्थिर"),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
@@ -916,17 +969,18 @@ private data class WeekDayItem(
     val isToday: Boolean
 )
 
-private fun buildCurrentWeekDays(): List<WeekDayItem> {
+private fun buildCurrentWeekDays(lang: AppLanguage = AppLanguageManager.currentLanguage): List<WeekDayItem> {
     val todayCal = java.util.Calendar.getInstance()
     val todayKey = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(todayCal.time)
+    val displayLocale = java.util.Locale.forLanguageTag(lang.code)
 
     val cal = java.util.Calendar.getInstance().apply {
         firstDayOfWeek = java.util.Calendar.MONDAY
         set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.MONDAY)
     }
     val keyFmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-    val dayFmt = java.text.SimpleDateFormat("EEE", java.util.Locale.US)
-    val monthFmt = java.text.SimpleDateFormat("MMM", java.util.Locale.US)
+    val dayFmt = java.text.SimpleDateFormat("EEE", displayLocale)
+    val monthFmt = java.text.SimpleDateFormat("MMM", displayLocale)
 
     return List(7) {
         val key = keyFmt.format(cal.time)
@@ -1154,9 +1208,9 @@ fun SlotCard(
     val hasPending = items.any { !it.isTaken }
     var isExpanded by rememberSaveable(slot.name, hasPending) { mutableStateOf(hasPending) }
     val slotTitleWithTime = if (!preferredTime24.isNullOrBlank()) {
-        "${slot.title} (${ReminderScheduler.formatDisplayTime(context, preferredTime24)})"
+        "${slot.localizedTitle()} (${ReminderScheduler.formatDisplayTime(context, preferredTime24)})"
     } else {
-        slot.title
+        slot.localizedTitle()
     }
     EmeraldCard(
         modifier = Modifier
@@ -1202,7 +1256,7 @@ fun SlotCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${items.count { it.isTaken }}/${items.size} Taken",
+                        text = tr("${items.count { it.isTaken }}/${items.size} Taken", "${items.count { it.isTaken }}/${items.size} ली गई"),
                         style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
                         color = palette.textSecondary,
                         maxLines = 1
@@ -1222,7 +1276,7 @@ fun SlotCard(
                 )
             ) {
                 Text(
-                    text = if (isExpanded) "Hide" else "Open",
+                    text = if (isExpanded) tr("Hide", "छुपाएं") else tr("Open", "खोलें"),
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontFamily = PlusJakartaSansFamily,
                         fontWeight = FontWeight.Bold,
@@ -1335,7 +1389,7 @@ fun SlotMedicineRow(
                 ) {
                     DoseStatusChip(status = item.status)
                     EmeraldStatusBadge(
-                        text = "Stock: ${item.medicine.stockCount}",
+                        text = tr("Stock: ${item.medicine.stockCount}", "स्टॉक: ${item.medicine.stockCount}"),
                         containerColor = palette.accentSoft,
                         contentColor = palette.accent,
                         borderColor = palette.cardBorder
@@ -1371,12 +1425,13 @@ fun DoseStatusChip(status: DoseStatus) {
     val errorText = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
     val errorBg = StatusError.copy(alpha = if (palette.isDark) 0.22f else 0.12f)
 
-    val (bgColor, textColor, label) = when (status) {
-        DoseStatus.ON_TIME -> Triple(palette.takenBadgeBg, palette.takenBadgeText, "On Time")
-        DoseStatus.SLIGHTLY_LATE -> Triple(palette.refillWarningBg, palette.refillWarningText, "Late")
-        DoseStatus.VERY_LATE -> Triple(errorBg, errorText, "Very Late")
-        DoseStatus.PENDING -> Triple(palette.accentSoft, palette.accent2, "Pending")
-        DoseStatus.MISSED -> Triple(errorBg, errorText, "Missed")
+    val label = status.localizedLabel()
+    val (bgColor, textColor) = when (status) {
+        DoseStatus.ON_TIME -> palette.takenBadgeBg to palette.takenBadgeText
+        DoseStatus.SLIGHTLY_LATE -> palette.refillWarningBg to palette.refillWarningText
+        DoseStatus.VERY_LATE -> errorBg to errorText
+        DoseStatus.PENDING -> palette.accentSoft to palette.accent2
+        DoseStatus.MISSED -> errorBg to errorText
     }
 
     Surface(
@@ -1443,8 +1498,12 @@ fun RecentActivityItem(record: com.example.mayuranddhyeyinternshipproject.data.m
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val slotLabel = TimeSlot.entries.firstOrNull {
+                        it.name.equals(record.slot, ignoreCase = true) ||
+                            it.title.equals(record.slot, ignoreCase = true)
+                    }?.localizedTitle() ?: record.slot
                     Text(
-                        text = "Taken at ${record.takenTime} (${record.slot})",
+                        text = tr("Taken at ${record.takenTime} ($slotLabel)", "${record.takenTime} पर ली गई ($slotLabel)"),
                         style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                         color = palette.textSecondary,
                         maxLines = 1,
@@ -1459,7 +1518,7 @@ fun RecentActivityItem(record: com.example.mayuranddhyeyinternshipproject.data.m
 }
 
 enum class BottomNavTab {
-    HOME, HISTORY, MEDICINES, WELLNESS, PROFILE
+    HOME, HISTORY, MEDICINES, WELLNESS, MEDI_INFO, PROFILE
 }
 
 @Composable
@@ -1469,36 +1528,43 @@ fun MedMateBottomNavigation(
     onNavigateToHistory: () -> Unit,
     onNavigateToMedicines: () -> Unit,
     onNavigateToWellness: () -> Unit = {},
+    onNavigateToMediInfo: () -> Unit = {},
     onNavigateToProfile: () -> Unit
 ) {
     EmeraldBottomBar(
         items = listOf(
             EmeraldNavItem(
-                label = "Home",
+                label = tr("Home", "होम"),
                 icon = Icons.Default.Home,
                 selected = selectedTab == BottomNavTab.HOME,
                 onClick = onNavigateToHome
             ),
             EmeraldNavItem(
-                label = "History",
+                label = tr("History", "इतिहास"),
                 icon = Icons.Default.History,
                 selected = selectedTab == BottomNavTab.HISTORY,
                 onClick = onNavigateToHistory
             ),
             EmeraldNavItem(
-                label = "Meds",
+                label = tr("Meds", "दवाइयां"),
                 icon = Icons.Default.Medication,
                 selected = selectedTab == BottomNavTab.MEDICINES,
                 onClick = onNavigateToMedicines
             ),
             EmeraldNavItem(
-                label = "Care",
+                label = tr("Care", "देखभाल"),
                 icon = Icons.Default.Favorite,
                 selected = selectedTab == BottomNavTab.WELLNESS,
                 onClick = onNavigateToWellness
             ),
             EmeraldNavItem(
-                label = "Profile",
+                label = stringResource(R.string.medi_info_section_name),
+                icon = Icons.AutoMirrored.Filled.MenuBook,
+                selected = selectedTab == BottomNavTab.MEDI_INFO,
+                onClick = onNavigateToMediInfo
+            ),
+            EmeraldNavItem(
+                label = tr("Profile", "प्रोफ़ाइल"),
                 icon = Icons.Default.Person,
                 selected = selectedTab == BottomNavTab.PROFILE,
                 onClick = onNavigateToProfile

@@ -68,7 +68,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.model.MedicineForm
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
+import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
@@ -81,9 +83,11 @@ import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
 
-private enum class StockSupplyType(val label: String) {
-    DAYS_15_TO_30("15–30 Days"),
-    MONTHS_2_TO_3("2–3 Months")
+private enum class StockSupplyType(val label: String, val labelHi: String) {
+    DAYS_15_TO_30("15–30 Days", "15–30 दिन"),
+    MONTHS_2_TO_3("2–3 Months", "2–3 महीने");
+
+    fun localizedLabel(): String = AppLanguageManager.tr(label, labelHi)
 }
 
 @Composable
@@ -99,8 +103,11 @@ fun MedicineDetailsScreen(
     fun validateStockInput(raw: String): String? {
         val parsed = raw.toIntOrNull()
         return when {
-            raw.isBlank() -> "Enter a number from 0 to 100"
-            parsed == null || parsed < 0 || parsed > 100 -> "Maximum stock limit is 100 doses (0–100)"
+            raw.isBlank() -> AppLanguageManager.tr("Enter a number from 0 to 100", "0 से 100 के बीच संख्या दर्ज करें")
+            parsed == null || parsed < 0 || parsed > 100 -> AppLanguageManager.tr(
+                "Maximum stock limit is 100 doses (0–100)",
+                "अधिकतम स्टॉक सीमा 100 खुराक (0–100) है"
+            )
             else -> null
         }
     }
@@ -238,8 +245,8 @@ fun MedicineDetailsScreen(
         Scaffold(
             topBar = {
                 MedMateTopAppBar(
-                    title = if (isNew) "Add Medicine" else "Edit Medicine",
-                    subtitle = "Set dosage, timings and doctor info",
+                    title = if (isNew) tr("Add Medicine", "दवा जोड़ें") else tr("Edit Medicine", "दवा संपादित करें"),
+                    subtitle = tr("Set dosage, timings and doctor info", "खुराक, समय और डॉक्टर की जानकारी सेट करें"),
                     canNavigateBack = true,
                     onNavigateBack = onNavigateBack
                 )
@@ -294,7 +301,7 @@ fun MedicineDetailsScreen(
                         contentPadding = PaddingValues(18.dp)
                     ) {
                         Text(
-                            text = "Medicine Information",
+                            text = tr("Medicine Information", "दवा की जानकारी"),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = PlusJakartaSansFamily,
                                 fontWeight = FontWeight.Bold
@@ -310,8 +317,8 @@ fun MedicineDetailsScreen(
                                 name = it
                                 medicineViewModel.clearError()
                             },
-                            label = { Text("Medicine Name *") },
-                            placeholder = { Text("e.g. Paracetamol, Metformin") },
+                            label = { Text(tr("Medicine Name *", "दवा का नाम *")) },
+                            placeholder = { Text(tr("e.g. Paracetamol, Metformin", "उदा. पैरासिटामोल, मेटफॉर्मिन")) },
                             leadingIcon = {
                                 Icon(Icons.Default.Medication, contentDescription = null, tint = palette.accent)
                             },
@@ -329,8 +336,8 @@ fun MedicineDetailsScreen(
                                 dosage = it
                                 medicineViewModel.clearError()
                             },
-                            label = { Text("Dosage *") },
-                            placeholder = { Text("e.g. 500 mg, 1 tablet, 5 ml") },
+                            label = { Text(tr("Dosage *", "खुराक *")) },
+                            placeholder = { Text(tr("e.g. 500 mg, 1 tablet, 5 ml", "उदा. 500 mg, 1 गोली, 5 ml")) },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
@@ -340,7 +347,7 @@ fun MedicineDetailsScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Text(
-                            text = "Stock Supply Plan (Max 100 doses)",
+                            text = tr("Stock Supply Plan (Max 100 doses)", "स्टॉक सप्लाई योजना (अधिकतम 100 खुराक)"),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.textSecondary
                         )
@@ -371,7 +378,7 @@ fun MedicineDetailsScreen(
                                     ),
                                     label = {
                                         Text(
-                                            text = supplyType.label,
+                                            text = supplyType.localizedLabel(),
                                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
                                         )
                                     },
@@ -402,13 +409,16 @@ fun MedicineDetailsScreen(
                                 }
                                 medicineViewModel.clearError()
                             },
-                            label = { Text("Current stock (Max 100 doses)") },
+                            label = { Text(tr("Current stock (Max 100 doses)", "वर्तमान स्टॉक (अधिकतम 100 खुराक)")) },
                             placeholder = { Text("0 - 100") },
                             singleLine = true,
                             isError = stockError != null,
                             supportingText = {
                                 Text(
-                                    text = stockError ?: "15–30 Days or 2–3 Months supply (Max 100 doses)",
+                                    text = stockError ?: tr(
+                                        "15–30 Days or 2–3 Months supply (Max 100 doses)",
+                                        "15–30 दिन या 2–3 महीने की सप्लाई (अधिकतम 100 खुराक)"
+                                    ),
                                     color = if (stockError != null) {
                                         if (palette.isDark) Color(0xFFFCA5A5) else StatusError
                                     } else {
@@ -430,8 +440,11 @@ fun MedicineDetailsScreen(
                     // Optional Details Card (Refill Alert, Formulation & Notes)
                     EmeraldExpandableFeatureCard(
                         icon = Icons.Default.Medication,
-                        title = "Refill Alert, Form & Notes",
-                        subtitle = "${selectedForm.displayName} • Refill alert at ${refillAtText.ifBlank { "5" }}",
+                        title = tr("Refill Alert, Form & Notes", "रिफिल अलर्ट, प्रकार और नोट्स"),
+                        subtitle = tr(
+                            "${selectedForm.localizedDisplayName()} • Refill alert at ${refillAtText.ifBlank { "5" }}",
+                            "${selectedForm.localizedDisplayName()} • ${refillAtText.ifBlank { "5" }} पर रिफिल अलर्ट"
+                        ),
                         expanded = expandedMedSection == "options" || refillError != null,
                         onToggle = { toggleMedSection("options") }
                     ) {
@@ -443,7 +456,7 @@ fun MedicineDetailsScreen(
                                 refillError = validateStockInput(digitsOnly)
                                 medicineViewModel.clearError()
                             },
-                            label = { Text("Refill alert at") },
+                            label = { Text(tr("Refill alert at", "रिफिल अलर्ट सीमा")) },
                             placeholder = { Text("5") },
                             singleLine = true,
                             isError = refillError != null,
@@ -465,7 +478,7 @@ fun MedicineDetailsScreen(
                         Spacer(modifier = Modifier.height(14.dp))
 
                         Text(
-                            text = "Formulation",
+                            text = tr("Formulation", "दवा का प्रकार"),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.textSecondary
                         )
@@ -488,7 +501,7 @@ fun MedicineDetailsScreen(
                                     ),
                                     label = {
                                         Text(
-                                            text = form.displayName,
+                                            text = form.localizedDisplayName(),
                                             style = MaterialTheme.typography.labelMedium.copy(
                                                 fontSize = 13.sp,
                                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
@@ -510,8 +523,8 @@ fun MedicineDetailsScreen(
                         OutlinedTextField(
                             value = notes,
                             onValueChange = { notes = it },
-                            label = { Text("Notes / Instructions") },
-                            placeholder = { Text("Take after meals with water") },
+                            label = { Text(tr("Notes / Instructions", "नोट्स / निर्देश")) },
+                            placeholder = { Text(tr("Take after meals with water", "भोजन के बाद पानी के साथ लें")) },
                             maxLines = 3,
                             shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
@@ -525,13 +538,16 @@ fun MedicineDetailsScreen(
                     val activeSlotCountSummary = slotTimes.values.count { it.isNotBlank() }
                     EmeraldExpandableFeatureCard(
                         icon = Icons.Default.AccessTime,
-                        title = "Reminder Schedule",
-                        subtitle = "$activeSlotCountSummary reminder slot(s) enabled",
+                        title = tr("Reminder Schedule", "रिमाइंडर समय-सारणी"),
+                        subtitle = tr("$activeSlotCountSummary reminder slot(s) enabled", "$activeSlotCountSummary रिमाइंडर स्लॉट चालू"),
                         expanded = expandedMedSection == "schedule",
                         onToggle = { toggleMedSection("schedule") }
                     ) {
                         Text(
-                            text = "Enable slots and adjust reminder times for this medicine",
+                            text = tr(
+                                "Enable slots and adjust reminder times for this medicine",
+                                "इस दवा के लिए स्लॉट चुनें और रिमाइंडर समय बदलें"
+                            ),
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                             color = palette.textSecondary
                         )
@@ -568,7 +584,7 @@ fun MedicineDetailsScreen(
                                     )
                                     Column {
                                         Text(
-                                            text = slot.title,
+                                            text = slot.localizedTitle(),
                                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                             color = palette.textPrimary
                                         )
@@ -576,7 +592,7 @@ fun MedicineDetailsScreen(
                                             text = if (isEnabled && !currentSlotTime.isNullOrBlank()) {
                                                 ReminderScheduler.formatDisplayTime(context, currentSlotTime)
                                             } else {
-                                                "Disabled"
+                                                tr("Disabled", "बंद")
                                             },
                                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                                             color = if (isEnabled) palette.accent else palette.textMuted
@@ -601,7 +617,7 @@ fun MedicineDetailsScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Change Time", style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp))
+                                        Text(tr("Change Time", "समय बदलें"), style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp))
                                     }
                                 }
                             }
@@ -613,9 +629,14 @@ fun MedicineDetailsScreen(
                     // 3. Linked Medical Facility & Doctor Info Card (1-tap expandable box)
                     EmeraldExpandableFeatureCard(
                         icon = Icons.Default.LocalPharmacy,
-                        title = "Pharmacy & Doctor Info",
+                        title = tr("Pharmacy & Doctor Info", "फ़ार्मेसी और डॉक्टर की जानकारी"),
                         subtitle = pharmacyName.ifBlank {
-                            doctorName.ifBlank { "Optional pharmacy, WhatsApp & doctor contact" }
+                            doctorName.ifBlank {
+                                tr(
+                                    "Optional pharmacy, WhatsApp & doctor contact",
+                                    "वैकल्पिक फ़ार्मेसी, WhatsApp और डॉक्टर संपर्क"
+                                )
+                            }
                         },
                         expanded = expandedMedSection == "facility" ||
                             pharmacyPhoneError != null ||
@@ -628,7 +649,7 @@ fun MedicineDetailsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Nearby Pharmacies",
+                                text = tr("Nearby Pharmacies", "नज़दीकी फ़ार्मेसी"),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                 color = palette.textSecondary,
                                 modifier = Modifier.weight(1f)
@@ -652,7 +673,7 @@ fun MedicineDetailsScreen(
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
-                                    text = if (showPharmacyPicker) "Hide" else "Pharmacies",
+                                    text = if (showPharmacyPicker) tr("Hide", "छुपाएं") else tr("Pharmacies", "फ़ार्मेसी"),
                                     color = palette.accent,
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontSize = 13.sp,
@@ -671,7 +692,7 @@ fun MedicineDetailsScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = "Tap a pharmacy to link it:",
+                                    text = tr("Tap a pharmacy to link it:", "लिंक करने के लिए किसी फ़ार्मेसी पर टैप करें:"),
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Medium
@@ -709,7 +730,7 @@ fun MedicineDetailsScreen(
                                                     color = palette.textPrimary
                                                 )
                                                 Text(
-                                                    text = "${p.distanceKm} km away • ${p.phone}",
+                                                    text = tr("${p.distanceKm} km away • ${p.phone}", "${p.distanceKm} किमी दूर • ${p.phone}"),
                                                     style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                                                     color = palette.textSecondary
                                                 )
@@ -728,7 +749,7 @@ fun MedicineDetailsScreen(
                         OutlinedTextField(
                             value = pharmacyName,
                             onValueChange = { pharmacyName = it },
-                            label = { Text("Pharmacy Name") },
+                            label = { Text(tr("Pharmacy Name", "फ़ार्मेसी का नाम")) },
                             leadingIcon = { Icon(Icons.Default.LocalPharmacy, contentDescription = null, tint = palette.accent) },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
@@ -745,18 +766,27 @@ fun MedicineDetailsScreen(
                                 val digitsOnly = raw.filter { it.isDigit() }
                                 if (digitsOnly.length > 10) {
                                     pharmacyContact = digitsOnly.take(10)
-                                    pharmacyPhoneError = ValidationUtils.INVALID_PHONE_MESSAGE
-                                    invalidPhonePopupMessage = ValidationUtils.INVALID_PHONE_MESSAGE
+                                    pharmacyPhoneError = ValidationUtils.invalidPhoneMessage()
+                                    invalidPhonePopupMessage = ValidationUtils.invalidPhoneMessage()
                                 } else {
                                     pharmacyContact = digitsOnly
                                     pharmacyPhoneError = if (digitsOnly.length in 1..9) {
-                                        "Must be 10 digits (${digitsOnly.length}/10)"
+                                        AppLanguageManager.tr(
+                                            "Must be 10 digits (${digitsOnly.length}/10)",
+                                            "10 अंक होने चाहिए (${digitsOnly.length}/10)"
+                                        )
                                     } else {
                                         null
                                     }
                                 }
                             },
-                            label = { Text("Pharmacy Phone (10 digits)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = {
+                                Text(
+                                    tr("Pharmacy Phone (10 digits)", "फ़ार्मेसी फ़ोन (10 अंक)"),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
                             leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = palette.accent) },
                             isError = pharmacyPhoneError != null,
                             supportingText = pharmacyPhoneError?.let { { Text(it, color = medPhoneErrText) } },
@@ -800,7 +830,7 @@ fun MedicineDetailsScreen(
                                 .height(46.dp)
                         ) {
                             Text(
-                                text = "Order on WhatsApp",
+                                text = tr("Order on WhatsApp", "WhatsApp पर ऑर्डर करें"),
                                 fontFamily = PlusJakartaSansFamily,
                                 fontWeight = FontWeight.Bold
                             )
@@ -808,7 +838,7 @@ fun MedicineDetailsScreen(
                         if (normalizedWhatsAppNumber == null) {
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Pharmacy number add karein",
+                                text = tr("Add pharmacy phone number", "फ़ार्मेसी का फ़ोन नंबर जोड़ें"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.textMuted
                             )
@@ -819,8 +849,8 @@ fun MedicineDetailsScreen(
                         OutlinedTextField(
                             value = doctorName,
                             onValueChange = { doctorName = it },
-                            label = { Text("Prescribing Doctor Name") },
-                            placeholder = { Text("Dr. Sharma") },
+                            label = { Text(tr("Prescribing Doctor Name", "डॉक्टर का नाम")) },
+                            placeholder = { Text(tr("Dr. Sharma", "डॉ. शर्मा")) },
                             leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = palette.accent) },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
@@ -836,18 +866,27 @@ fun MedicineDetailsScreen(
                                 val digitsOnly = raw.filter { it.isDigit() }
                                 if (digitsOnly.length > 10) {
                                     doctorContact = digitsOnly.take(10)
-                                    doctorPhoneError = ValidationUtils.INVALID_PHONE_MESSAGE
-                                    invalidPhonePopupMessage = ValidationUtils.INVALID_PHONE_MESSAGE
+                                    doctorPhoneError = ValidationUtils.invalidPhoneMessage()
+                                    invalidPhonePopupMessage = ValidationUtils.invalidPhoneMessage()
                                 } else {
                                     doctorContact = digitsOnly
                                     doctorPhoneError = if (digitsOnly.length in 1..9) {
-                                        "Must be 10 digits (${digitsOnly.length}/10)"
+                                        AppLanguageManager.tr(
+                                            "Must be 10 digits (${digitsOnly.length}/10)",
+                                            "10 अंक होने चाहिए (${digitsOnly.length}/10)"
+                                        )
                                     } else {
                                         null
                                     }
                                 }
                             },
-                            label = { Text("Doctor Phone (10 digits)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = {
+                                Text(
+                                    tr("Doctor Phone (10 digits)", "डॉक्टर का फ़ोन (10 अंक)"),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
                             leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = palette.accent) },
                             isError = doctorPhoneError != null,
                             supportingText = doctorPhoneError?.let { { Text(it, color = medPhoneErrText) } },
@@ -863,7 +902,7 @@ fun MedicineDetailsScreen(
 
                     // Save Button
                     EmeraldPrimaryButton(
-                        text = if (isNew) "Save Medicine" else "Update Medicine",
+                        text = if (isNew) tr("Save Medicine", "दवा सहेजें") else tr("Update Medicine", "दवा अपडेट करें"),
                         onClick = {
                             stockError = validateStockInput(stockCountText)
                             refillError = validateStockInput(refillAtText)
@@ -919,7 +958,7 @@ fun MedicineDetailsScreen(
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Delete Medicine", fontWeight = FontWeight.Bold)
+                            Text(tr("Delete Medicine", "दवा हटाएं"), fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -933,7 +972,7 @@ fun MedicineDetailsScreen(
                         onDismissRequest = { invalidPhonePopupMessage = null },
                         title = {
                             Text(
-                                text = "Invalid Number",
+                                text = tr("Invalid Number", "अमान्य नंबर"),
                                 fontFamily = PlusJakartaSansFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = palette.textPrimary
@@ -948,7 +987,7 @@ fun MedicineDetailsScreen(
                         },
                         confirmButton = {
                             EmeraldPrimaryButton(
-                                text = "OK",
+                                text = tr("OK", "ठीक है"),
                                 onClick = { invalidPhonePopupMessage = null },
                                 height = 42.dp,
                                 cornerRadius = 12.dp

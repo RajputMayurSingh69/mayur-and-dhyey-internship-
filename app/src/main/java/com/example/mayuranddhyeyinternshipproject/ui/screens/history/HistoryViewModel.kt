@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseRecord
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.HistoryRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.MedicineRepository
@@ -25,11 +26,13 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-enum class HistoryDateFilter(val label: String) {
-    ALL("All Time"),
-    TODAY("Today"),
-    LAST_7_DAYS("Last 7 Days"),
-    LAST_30_DAYS("Last 30 Days")
+enum class HistoryDateFilter(val label: String, val labelHi: String) {
+    ALL("All Time", "सभी समय"),
+    TODAY("Today", "आज"),
+    LAST_7_DAYS("Last 7 Days", "पिछले 7 दिन"),
+    LAST_30_DAYS("Last 30 Days", "पिछले 30 दिन");
+
+    fun localizedLabel(): String = AppLanguageManager.tr(label, labelHi)
 }
 
 sealed interface HistoryUiEvent {
@@ -96,7 +99,14 @@ class HistoryViewModel(
         val uid = authRepository.getCurrentUserId()
         if (uid.isNullOrBlank()) {
             viewModelScope.launch {
-                _eventFlow.emit(HistoryUiEvent.ReportError("Please sign in to export your report."))
+                _eventFlow.emit(
+                    HistoryUiEvent.ReportError(
+                        AppLanguageManager.tr(
+                            "Please sign in to export your report.",
+                            "अपनी रिपोर्ट एक्सपोर्ट करने के लिए कृपया साइन इन करें।"
+                        )
+                    )
+                )
             }
             return
         }
@@ -124,7 +134,14 @@ class HistoryViewModel(
                 _eventFlow.emit(HistoryUiEvent.ReportSaved(saved))
             } catch (_: Exception) {
                 _uiState.update { it.copy(isGeneratingReport = false) }
-                _eventFlow.emit(HistoryUiEvent.ReportError("Report generate nahi ho payi. Dobara try karein."))
+                _eventFlow.emit(
+                    HistoryUiEvent.ReportError(
+                        AppLanguageManager.tr(
+                            "Failed to generate report. Please try again.",
+                            "रिपोर्ट बनाने में विफल रहा। कृपया पुनः प्रयास करें।"
+                        )
+                    )
+                )
             }
         }
     }

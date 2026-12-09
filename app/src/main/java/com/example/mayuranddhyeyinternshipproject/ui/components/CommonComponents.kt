@@ -88,7 +88,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.R
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.NotificationRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
@@ -576,6 +578,7 @@ fun EmeraldBottomBar(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val isCompactBar = items.size > 5
             items.forEach { item ->
                 val contentColor = if (item.selected) palette.accent else palette.textMuted
                 Column(
@@ -612,20 +615,20 @@ fun EmeraldBottomBar(
                             imageVector = item.icon,
                             contentDescription = item.label,
                             tint = contentColor,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(if (isCompactBar) 20.dp else 22.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = item.label,
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = 13.sp,
+                            fontSize = if (isCompactBar) 11.sp else 13.sp,
                             fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Medium
                         ),
                         color = contentColor,
                         maxLines = 1,
                         softWrap = false,
-                        overflow = TextOverflow.Clip
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -716,7 +719,7 @@ fun MedMateTopAppBar(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = tr("Back", "वापस"),
                     tint = palette.accent,
                     modifier = Modifier.size(20.dp)
                 )
@@ -773,7 +776,7 @@ fun MedMateTopAppBar(
             ) {
                 Icon(
                     imageVector = Icons.Default.Share,
-                    contentDescription = "Share summary",
+                    contentDescription = tr("Share summary", "सारांश साझा करें"),
                     tint = palette.textPrimary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -797,7 +800,7 @@ fun MedMateTopAppBar(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Notifications,
-                        contentDescription = "Notifications",
+                        contentDescription = tr("Notifications", "सूचनाएं"),
                         tint = palette.textPrimary,
                         modifier = Modifier.size(20.dp)
                     )
@@ -825,7 +828,7 @@ fun MedMateTopAppBar(
             ) {
                 Icon(
                     imageVector = Icons.Default.Settings,
-                    contentDescription = "Settings",
+                    contentDescription = tr("Settings", "सेटिंग्स"),
                     tint = palette.textPrimary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -872,7 +875,7 @@ fun LoadingOverlay(isLoading: Boolean) {
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "Please wait...",
+                        text = tr("Please wait...", "कृपया प्रतीक्षा करें..."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.textPrimary
                     )
@@ -969,8 +972,8 @@ fun DoseFeedbackDialog(
             StatusError
         )
         else -> Quadruple(
-            "Medicine Recorded",
-            "Your dose intake has been recorded in your history.",
+            tr("Medicine Recorded", "दवाई दर्ज हो गई"),
+            tr("Your dose intake has been recorded in your history.", "आपकी खुराक आपके इतिहास में दर्ज हो गई है।"),
             Icons.Default.CheckCircle,
             StatusSuccess
         )
@@ -980,7 +983,7 @@ fun DoseFeedbackDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             EmeraldPrimaryButton(
-                text = "Got It",
+                text = tr("Got It", "समझ गया"),
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
                 height = 46.dp,
@@ -1084,7 +1087,9 @@ object TopNotificationBannerState {
     private val _isVisible = MutableStateFlow(false)
     val isVisible: StateFlow<Boolean> = _isVisible.asStateFlow()
 
-    private val _bannerText = MutableStateFlow("No upcoming doses scheduled")
+    private val _bannerText = MutableStateFlow(
+        AppLanguageManager.tr("No upcoming doses scheduled", "कोई आगामी खुराक निर्धारित नहीं है")
+    )
     val bannerText: StateFlow<String> = _bannerText.asStateFlow()
 
     private val _nextDoseText = MutableStateFlow<String?>(null)
@@ -1104,7 +1109,7 @@ object TopNotificationBannerState {
             val latestNotif = NotificationRepository.notificationsFlow.value.firstOrNull()
             val resolved = _nextDoseText.value
                 ?: latestNotif?.let { "${it.title}: ${it.message}" }
-                ?: "No upcoming medicines right now"
+                ?: AppLanguageManager.tr("No upcoming medicines right now", "अभी कोई आगामी दवाई नहीं है")
             _bannerText.value = resolved
             _isVisible.value = true
         }
@@ -1219,8 +1224,8 @@ fun EmeraldExpandableFeatureCard(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     accentColor: Color? = null,
-    openButtonLabel: String = "Open",
-    closeButtonLabel: String = "Hide",
+    openButtonLabel: String = tr("Open", "खोलें"),
+    closeButtonLabel: String = tr("Hide", "छुपाएं"),
     cornerRadius: Dp = 22.dp,
     elevated: Boolean = false,
     content: @Composable ColumnScope.() -> Unit

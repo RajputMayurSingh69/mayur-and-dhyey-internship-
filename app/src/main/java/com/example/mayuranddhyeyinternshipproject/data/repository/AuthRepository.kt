@@ -7,6 +7,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
@@ -403,21 +404,74 @@ class AuthRepository(
     }
 
     /**
-     * Sends password reset email for forgot password flow.
-     * Always returns uniform message to avoid revealing which emails exist.
+     * Sends password reset email for forgot password flow, enforcing a limit of
+     * 1 request per 24 hours (next day) and up to 5 requests per calendar month.
+     * Always returns uniform message on non-network lookup to avoid revealing which emails exist.
      */
-    suspend fun sendPasswordResetEmail(email: String): Result<String> {
+    suspend fun sendPasswordResetEmail(
+        email: String,
+        securityPreferences: SecurityPreferences? = null
+    ): Result<String> {
         val cleanEmail = email.trim()
         validateEmail(cleanEmail)?.let { return Result.failure(IllegalArgumentException(it)) }
 
+        val currentUsage = securityPreferences?.getPasswordResetUsage(cleanEmail)
+            ?: PasswordResetUsageRecord()
+        if (securityPreferences != null) {
+            val quotaStatus = PasswordResetQuotaPolicy.evaluate(currentUsage)
+            if (!quotaStatus.canRequestReset) {
+                return Result.failure(
+                    IllegalStateException(
+                        quotaStatus.blockedReason ?: AppLanguageManager.tr(
+                            "Password reset limit reached.",
+                            "पासवर्ड रीसेट सीमा पूरी हो गई है।"
+                        )
+                    )
+                )
+            }
+        }
+
+        val recordAndBuildSuccessMessage: () -> String = {
+            if (securityPreferences != null) {
+                val updated = PasswordResetQuotaPolicy.recordResetSent(currentUsage)
+                securityPreferences.savePasswordResetUsage(cleanEmail, updated)
+                val remaining = (PasswordResetQuotaPolicy.MAX_RESETS_PER_MONTH - updated.monthlyCount).coerceAtLeast(0)
+                AppLanguageManager.tr(
+                    "If an account exists for this email, a reset link has been sent. ($remaining/${PasswordResetQuotaPolicy.MAX_RESETS_PER_MONTH} left this month • Next use available after 24 hours tomorrow)",
+                    "यदि इस ईमेल का खाता मौजूद है, तो रीसेट लिंक भेज दिया गया है। (इस महीने $remaining/${PasswordResetQuotaPolicy.MAX_RESETS_PER_MONTH} शेष • अगला उपयोग 24 घंटे बाद कल किया जा सकेगा)"
+                )
+            } else {
+                AppLanguageManager.tr(
+                    "If an account exists for this email, a reset link has been sent.",
+                    "यदि इस ईमेल का खाता मौजूद है, तो रीसेट लिंक भेज दिया गया है।"
+                )
+            }
+        }
+
         return try {
             auth.sendPasswordResetEmail(cleanEmail).await()
-            Result.success("If an account exists for this email, a reset link has been sent.")
+            Result.success(recordAndBuildSuccessMessage())
         } catch (e: FirebaseNetworkException) {
-            Result.failure(IllegalStateException("Network connection error. Please check your internet connection."))
+            Result.failure(
+                IllegalStateException(
+                    AppLanguageManager.tr(
+                        "Network connection error. Please check your internet connection.",
+                        "नेटवर्क कनेक्शन त्रुटि। कृपया अपना इंटरनेट कनेक्शन जांचें।"
+                    )
+                )
+            )
+        } catch (e: FirebaseTooManyRequestsException) {
+            Result.failure(
+                IllegalStateException(
+                    AppLanguageManager.tr(
+                        "Too many reset requests right now. Please wait 24 hours and try again tomorrow.",
+                        "अभी बहुत अधिक रीसेट अनुरोध हो गए हैं। कृपया 24 घंटे प्रतीक्षा करें और कल पुनः प्रयास करें।"
+                    )
+                )
+            )
         } catch (e: Exception) {
             // Return success message even on user-not-found to prevent user enumeration
-            Result.success("If an account exists for this email, a reset link has been sent.")
+            Result.success(recordAndBuildSuccessMessage())
         }
     }
 
@@ -675,35 +729,57 @@ class AuthRepository(
 
     private fun mapAuthError(e: Exception): String {
         return when (e) {
-            is FirebaseAuthUserCollisionException ->
-                "Account already exists with this email, please sign in"
-            is FirebaseAuthWeakPasswordException ->
-                "Password is too weak. Please choose a stronger password."
-            is FirebaseAuthInvalidUserException ->
-                "No account found with this email. Please create an account first."
-            is FirebaseAuthInvalidCredentialsException ->
-                "Incorrect email or password. Please check and try again."
-            is FirebaseNetworkException ->
-                "Network connection error. Please check your internet connection."
+            is FirebaseAuthUserCollisionException -> AppLanguageManager.tr(
+                "Account already exists with this email, please sign in",
+                "इस ईमेल से पहले से खाता मौजूद है, कृपया साइन इन करें"
+            )
+            is FirebaseAuthWeakPasswordException -> AppLanguageManager.tr(
+                "Password is too weak. Please choose a stronger password.",
+                "पासवर्ड बहुत कमज़ोर है। कृपया अधिक मज़बूत पासवर्ड चुनें।"
+            )
+            is FirebaseAuthInvalidUserException -> AppLanguageManager.tr(
+                "No account found with this email. Please create an account first.",
+                "इस ईमेल से कोई खाता नहीं मिला। कृपया पहले खाता बनाएं।"
+            )
+            is FirebaseAuthInvalidCredentialsException -> AppLanguageManager.tr(
+                "Incorrect email or password. Please check and try again.",
+                "गलत ईमेल या पासवर्ड। कृपया जांचें और पुनः प्रयास करें।"
+            )
+            is FirebaseNetworkException -> AppLanguageManager.tr(
+                "Network connection error. Please check your internet connection.",
+                "नेटवर्क कनेक्शन त्रुटि। कृपया अपना इंटरनेट कनेक्शन जांचें।"
+            )
             else -> {
                 val msg = e.localizedMessage?.lowercase(Locale.ROOT) ?: ""
                 when {
                     msg.contains("no user record") ||
-                    msg.contains("user-not-found") ->
-                        "No account found with this email. Please create an account first."
+                    msg.contains("user-not-found") -> AppLanguageManager.tr(
+                        "No account found with this email. Please create an account first.",
+                        "इस ईमेल से कोई खाता नहीं मिला। कृपया पहले खाता बनाएं।"
+                    )
                     msg.contains("invalid-credential") ||
                     msg.contains("invalid credential") ||
                     msg.contains("wrong password") ||
-                    msg.contains("password is invalid") ->
-                        "Incorrect password. Please try again or reset your password."
-                    msg.contains("already in use") || msg.contains("email-already-in-use") ->
-                        "Account already exists with this email, please sign in"
-                    msg.contains("network") ->
-                        "Network connection error. Please check your internet connection."
-                    msg.contains("too many requests") || msg.contains("too-many-requests") ->
-                        "Too many attempts. Please try again later."
-                    else ->
-                        "An error occurred. Please try again."
+                    msg.contains("password is invalid") -> AppLanguageManager.tr(
+                        "Incorrect password. Please try again or reset your password.",
+                        "गलत पासवर्ड। कृपया पुनः प्रयास करें या पासवर्ड रीसेट करें।"
+                    )
+                    msg.contains("already in use") || msg.contains("email-already-in-use") -> AppLanguageManager.tr(
+                        "Account already exists with this email, please sign in",
+                        "इस ईमेल से पहले से खाता मौजूद है, कृपया साइन इन करें"
+                    )
+                    msg.contains("network") -> AppLanguageManager.tr(
+                        "Network connection error. Please check your internet connection.",
+                        "नेटवर्क कनेक्शन त्रुटि। कृपया अपना इंटरनेट कनेक्शन जांचें।"
+                    )
+                    msg.contains("too many requests") || msg.contains("too-many-requests") -> AppLanguageManager.tr(
+                        "Too many attempts. Please try again later.",
+                        "बहुत अधिक प्रयास। कृपया कुछ समय बाद पुनः प्रयास करें।"
+                    )
+                    else -> AppLanguageManager.tr(
+                        "An error occurred. Please try again.",
+                        "एक त्रुटि हुई। कृपया पुनः प्रयास करें।"
+                    )
                 }
             }
         }
