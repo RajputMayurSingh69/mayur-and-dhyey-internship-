@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mayuranddhyeyinternshipproject.R
 import com.example.mayuranddhyeyinternshipproject.data.repository.DrugInfoErrorType
+import com.example.mayuranddhyeyinternshipproject.data.repository.LocalAppLanguage
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
@@ -77,9 +78,10 @@ fun DawaiJaankariScreen(
 ) {
     val palette = MedMateColors.current
     val context = LocalContext.current
+    val currentLanguage = LocalAppLanguage.current
     val uiState by viewModel.uiState.collectAsState()
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(currentLanguage) {
         viewModel.attachContext(context)
     }
 

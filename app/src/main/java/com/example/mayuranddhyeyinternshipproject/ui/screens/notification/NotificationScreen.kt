@@ -43,6 +43,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.model.MedMateNotification
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguage
+import com.example.mayuranddhyeyinternshipproject.data.repository.LegacyDataLocalizer
+import com.example.mayuranddhyeyinternshipproject.data.repository.LocalAppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.NotificationRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
@@ -229,8 +232,13 @@ fun NotificationItemCard(
     onDelete: () -> Unit
 ) {
     val palette = MedMateColors.current
-    val formattedTime = remember(notification.timestamp) {
-        val sdf = SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault())
+    val currentLang = LocalAppLanguage.current
+    val isHindi = currentLang == AppLanguage.HINDI
+    val displayNotification = remember(notification, isHindi) {
+        LegacyDataLocalizer.localizeNotification(notification, isHindi)
+    }
+    val formattedTime = remember(notification.timestamp, currentLang) {
+        val sdf = SimpleDateFormat("dd MMM, hh:mm a", Locale.forLanguageTag(currentLang.code))
         sdf.format(Date(notification.timestamp))
     }
 
@@ -266,7 +274,7 @@ fun NotificationItemCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = notification.title,
+                        text = displayNotification.title,
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontFamily = PlusJakartaSansFamily,
                             fontWeight = FontWeight.Bold
@@ -291,7 +299,7 @@ fun NotificationItemCard(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = notification.message,
+                    text = displayNotification.message,
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textSecondary
                 )

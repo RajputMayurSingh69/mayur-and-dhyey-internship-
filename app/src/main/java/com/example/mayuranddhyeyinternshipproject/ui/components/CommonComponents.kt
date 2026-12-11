@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.R
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
+import com.example.mayuranddhyeyinternshipproject.data.repository.LegacyDataLocalizer
 import com.example.mayuranddhyeyinternshipproject.data.repository.NotificationRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
@@ -1084,6 +1085,12 @@ fun ExitConfirmationDialog(
  * tapping the bell again while visible opens the full NotificationScreen.
  */
 object TopNotificationBannerState {
+    private sealed interface BannerSource {
+        data object None : BannerSource
+        data class NextDose(val medicineName: String, val displayTime: String) : BannerSource
+        data class AllCompleted(val totalDoses: Int) : BannerSource
+    }
+
     private val _isVisible = MutableStateFlow(false)
     val isVisible: StateFlow<Boolean> = _isVisible.asStateFlow()
 
@@ -1092,13 +1099,55 @@ object TopNotificationBannerState {
     )
     val bannerText: StateFlow<String> = _bannerText.asStateFlow()
 
-    private val _nextDoseText = MutableStateFlow<String?>(null)
+    @Volatile
+    private var currentSource: BannerSource = BannerSource.None
+
+    private fun resolveSourceText(): String? {
+        return when (val src = currentSource) {
+            is BannerSource.NextDose -> AppLanguageManager.tr(
+                "Next: ${src.medicineName} at ${src.displayTime}",
+                "अगली खुराक: ${src.medicineName} (${src.displayTime})"
+            )
+            is BannerSource.AllCompleted -> AppLanguageManager.tr(
+                "All ${src.totalDoses} doses completed today",
+                "आज की सभी ${src.totalDoses} खुराकें पूरी हो गईं"
+            )
+            is BannerSource.None -> null
+        }
+    }
+
+    fun updateNextDose(medicineName: String, displayTime: String) {
+        currentSource = BannerSource.NextDose(medicineName, displayTime)
+        val formatted = resolveSourceText()
+        if (!_isVisible.value && !formatted.isNullOrBlank()) {
+            _bannerText.value = formatted
+        }
+    }
+
+    fun updateAllCompleted(totalDoses: Int) {
+        currentSource = BannerSource.AllCompleted(totalDoses)
+        val formatted = resolveSourceText()
+        if (!_isVisible.value && !formatted.isNullOrBlank()) {
+            _bannerText.value = formatted
+        }
+    }
 
     fun updateNextDoseText(text: String?) {
-        _nextDoseText.value = text
-        if (!_isVisible.value && !text.isNullOrBlank()) {
+        if (text == null) {
+            currentSource = BannerSource.None
+        } else if (!_isVisible.value && text.isNotBlank()) {
             _bannerText.value = text
         }
+    }
+
+    fun refreshForLanguage() {
+        val isHindi = AppLanguageManager.isHindi()
+        val latestNotif = NotificationRepository.notificationsFlow.value.firstOrNull()?.let {
+            LegacyDataLocalizer.localizeNotification(it, isHindi)
+        }
+        _bannerText.value = resolveSourceText()
+            ?: latestNotif?.let { "${it.title}: ${it.message}" }
+            ?: AppLanguageManager.tr("No upcoming medicines right now", "अभी कोई आगामी दवाई नहीं है")
     }
 
     fun onBellClicked(onOpenNotificationScreen: () -> Unit) {
@@ -1106,8 +1155,11 @@ object TopNotificationBannerState {
             _isVisible.value = false
             onOpenNotificationScreen()
         } else {
-            val latestNotif = NotificationRepository.notificationsFlow.value.firstOrNull()
-            val resolved = _nextDoseText.value
+            val isHindi = AppLanguageManager.isHindi()
+            val latestNotif = NotificationRepository.notificationsFlow.value.firstOrNull()?.let {
+                LegacyDataLocalizer.localizeNotification(it, isHindi)
+            }
+            val resolved = resolveSourceText()
                 ?: latestNotif?.let { "${it.title}: ${it.message}" }
                 ?: AppLanguageManager.tr("No upcoming medicines right now", "अभी कोई आगामी दवाई नहीं है")
             _bannerText.value = resolved

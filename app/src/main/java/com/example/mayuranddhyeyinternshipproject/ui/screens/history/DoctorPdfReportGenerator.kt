@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseRecord
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
@@ -319,8 +320,9 @@ object DoctorPdfReportGenerator {
     }
 
     /**
-     * Generates the A4 PDF on [Dispatchers.IO], stores it in Downloads (API 29+) or app-specific
-     * external files directory (API 28-), and prepares a FileProvider URI for sharing.
+     * Generates the A4 PDF on [Dispatchers.IO], stores the temporary FileProvider copy inside
+     * private internal storage (`filesDir/reports/`) to avoid external storage exposure,
+     * saves a user-accessible copy in Downloads on API 29+, and cleans up stale temporary PDFs.
      */
     suspend fun generateAndSaveReport(
         context: Context,
@@ -331,15 +333,23 @@ object DoctorPdfReportGenerator {
         val fileStamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(nowMillis))
         val fileName = "MedMate_Report_$fileStamp.pdf"
 
-        val externalDocsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
-        val shareFile = if (externalDocsDir != null) {
-            if (!externalDocsDir.exists()) externalDocsDir.mkdirs()
-            File(externalDocsDir, fileName)
-        } else {
-            val internalReportsDir = File(context.filesDir, "reports")
-            if (!internalReportsDir.exists()) internalReportsDir.mkdirs()
-            File(internalReportsDir, fileName)
+        val internalReportsDir = File(context.filesDir, "reports")
+        if (!internalReportsDir.exists()) internalReportsDir.mkdirs()
+        internalReportsDir.listFiles()?.forEach { old ->
+            if (old.isFile && old.name.startsWith("MedMate_Report_") && old.name != fileName) {
+                old.delete()
+            }
         }
+        // Clean up any legacy external-files-dir PDFs from older builds
+        context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
+            ?.listFiles()
+            ?.forEach { legacy ->
+                if (legacy.isFile && legacy.name.startsWith("MedMate_Report_") && legacy.name.endsWith(".pdf")) {
+                    legacy.delete()
+                }
+            }
+
+        val shareFile = File(internalReportsDir, fileName)
 
         shareFile.outputStream().use { out ->
             out.write(pdfBytes)
@@ -366,6 +376,7 @@ object DoctorPdfReportGenerator {
         )
     }
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     private fun saveToMediaStoreDownloads(
         context: Context,
         fileName: String,
@@ -867,7 +878,9 @@ object DoctorPdfReportGenerator {
             putExtra(Intent.EXTRA_SUBJECT, AppLanguageManager.tr("MedMate - Medicine Adherence Report", "MedMate - दवा पालन रिपोर्ट"))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, AppLanguageManager.tr("Share Doctor Report (PDF)", "डॉक्टर रिपोर्ट (PDF) साझा करें")))
+        try {
+            context.startActivity(Intent.createChooser(intent, AppLanguageManager.tr("Share Doctor Report (PDF)", "डॉक्टर रिपोर्ट (PDF) साझा करें")))
+        } catch (_: ActivityNotFoundException) {}
     }
 
     private data class MutableMedicineAcc(

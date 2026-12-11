@@ -77,14 +77,30 @@ class MediInfoAssetsAndGuidesTest {
             assertTrue(guide.id.startsWith("guide_"))
             assertTrue(guide.displayName.isNotBlank())
             assertTrue(guide.displayNameHi.isNotBlank())
+            assertTrue(guide.genericNameHi.isNotBlank())
+            assertTrue(guide.commonBrandsHi.isNotBlank())
+            assertTrue(guide.usesEn.isNotBlank() && guide.usesHi.isNotBlank())
             assertTrue(guide.properUseEn.isNotBlank() && guide.properUseHi.isNotBlank())
             assertTrue(guide.overdoseDamageEn.isNotBlank() && guide.overdoseDamageHi.isNotBlank())
             assertTrue(guide.sideEffectsEn.isNotBlank() && guide.sideEffectsHi.isNotBlank())
+            assertTrue(guide.warningsEn.isNotBlank() && guide.warningsHi.isNotBlank())
+            assertTrue(guide.whenDoctorEn.isNotBlank() && guide.whenDoctorHi.isNotBlank())
             assertTrue(guide.sources.isNotBlank())
 
+            val mappedEn = MedicineImageResolver.findMappedFileName(imagesJson, guide.displayName, guide.genericName)
             assertNotNull(
                 "No image mapped for guide ${guide.id}",
-                MedicineImageResolver.findMappedFileName(imagesJson, guide.displayName, guide.genericName)
+                mappedEn
+            )
+            val mappedHi = MedicineImageResolver.findMappedFileName(
+                imagesJson,
+                guide.localizedDisplayName(true),
+                guide.localizedGenericName(true)
+            )
+            assertEquals(
+                "Hindi name did not resolve to same image for guide ${guide.id}",
+                mappedEn,
+                mappedHi
             )
             assertTrue(
                 "No YouTube videos mapped for guide ${guide.id}",

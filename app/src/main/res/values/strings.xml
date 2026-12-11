@@ -102,5 +102,6 @@
     <string name="medicine_detail_brands_prefix">Common Brands: %1$s</string>
     <string name="medicine_detail_section_overdosage">Overdosage &amp; Excess Risk (FDA Label)</string>
     <string name="medicine_detail_section_do_not_use">Do Not Use If (FDA Label)</string>
+    <string name="medicine_detail_fda_english_notice">Detailed regulatory label fields below come directly from the official US openFDA database in English.</string>
     <string name="dawai_jaankari_verified_badge">Verified Guide</string>
 </resources>

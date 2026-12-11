@@ -11,6 +11,7 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.DrugInfoErrorT
 import com.example.mayuranddhyeyinternshipproject.data.repository.DrugInfoRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.DrugInfoRepositoryProvider
 import com.example.mayuranddhyeyinternshipproject.data.repository.DrugInfoSearchResult
+import com.example.mayuranddhyeyinternshipproject.data.repository.LegacyDataLocalizer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,12 +81,15 @@ class MedicineInfoDetailViewModel(
     val uiState: StateFlow<MedicineDetailUiState> = _uiState.asStateFlow()
 
     private var loadedMedicineId: String? = null
+    private var loadedIsHindi: Boolean? = null
 
     fun load(medicineId: String, context: Context, forceReload: Boolean = false) {
-        if (!forceReload && loadedMedicineId == medicineId && _uiState.value.detail != null) {
+        val isHindi = AppLanguageManager.isHindi()
+        if (!forceReload && loadedMedicineId == medicineId && loadedIsHindi == isHindi && _uiState.value.detail != null) {
             return
         }
         loadedMedicineId = medicineId
+        loadedIsHindi = isHindi
         val appContext = context.applicationContext
 
         _uiState.update {
@@ -126,7 +130,6 @@ class MedicineInfoDetailViewModel(
                     genericName = guide.genericName
                 )
 
-                // Render verified guide immediately, then enrich with official openFDA label if online
                 val fallbackDetail = guide.toFallbackDrugDetail(isHindi)
                 _uiState.update {
                     it.copy(
@@ -140,20 +143,23 @@ class MedicineInfoDetailViewModel(
                     )
                 }
 
-                val queryTerm = guide.keys.firstOrNull() ?: guide.genericName
-                val fdaSearch = repository.searchDrugs(queryTerm)
-                if (fdaSearch is DrugInfoSearchResult.Success) {
-                    val firstMatch = fdaSearch.items.firstOrNull()
-                    if (firstMatch != null) {
-                        val fdaDetailRes = repository.getDrugDetail(firstMatch.id)
-                        if (fdaDetailRes is DrugDetailResult.Success) {
-                            val enriched = fdaDetailRes.detail.copy(
-                                brandName = guide.localizedDisplayName(isHindi),
-                                genericName = guide.genericName,
-                                dosageForm = guide.localizedDosageForm(isHindi)
-                            )
-                            _uiState.update { current ->
-                                current.copy(detail = enriched)
+                // In Hindi mode, keep the 100% localized verified guide without overwriting it with raw English FDA text.
+                if (!isHindi) {
+                    val queryTerm = guide.keys.firstOrNull() ?: guide.genericName
+                    val fdaSearch = repository.searchDrugs(queryTerm)
+                    if (fdaSearch is DrugInfoSearchResult.Success) {
+                        val firstMatch = fdaSearch.items.firstOrNull()
+                        if (firstMatch != null) {
+                            val fdaDetailRes = repository.getDrugDetail(firstMatch.id)
+                            if (fdaDetailRes is DrugDetailResult.Success) {
+                                val enriched = fdaDetailRes.detail.copy(
+                                    brandName = guide.localizedDisplayName(false),
+                                    genericName = guide.localizedGenericName(false),
+                                    dosageForm = guide.localizedDosageForm(false)
+                                )
+                                _uiState.update { current ->
+                                    current.copy(detail = enriched)
+                                }
                             }
                         }
                     }
@@ -178,10 +184,28 @@ class MedicineInfoDetailViewModel(
                         brandName = result.detail.brandName,
                         genericName = result.detail.genericName
                     )
+                    val resolvedDetail = if (guide != null) {
+                        guide.toFallbackDrugDetail(isHindi).let { guideDetail ->
+                            if (isHindi) guideDetail else result.detail.copy(
+                                brandName = guide.localizedDisplayName(false),
+                                genericName = guide.localizedGenericName(false),
+                                dosageForm = guide.localizedDosageForm(false)
+                            )
+                        }
+                    } else {
+                        result.detail.copy(
+                            dosageForm = LegacyDataLocalizer.localizeDosageForm(result.detail.dosageForm, isHindi),
+                            manufacturer = if (isHindi && result.detail.manufacturer == DrugInfoRepository.DEFAULT_MANUFACTURER) {
+                                "अज्ञात निर्माता"
+                            } else {
+                                result.detail.manufacturer
+                            }
+                        )
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            detail = result.detail,
+                            detail = resolvedDetail,
                             verifiedGuide = guide,
                             localBitmap = bitmap,
                             videos = videos,

@@ -177,7 +177,10 @@ object PasswordResetQuotaPolicy {
 
     private fun nextMonthLabelFor(epochMillis: Long, timeZone: TimeZone): String {
         val nextMonthStart = nextMonthStartMillisFor(epochMillis, timeZone)
-        val formatter = SimpleDateFormat("MMM d, yyyy", Locale.US).apply {
+        val formatter = SimpleDateFormat(
+            "MMM d, yyyy",
+            Locale.forLanguageTag(AppLanguageManager.currentLanguage.code)
+        ).apply {
             this.timeZone = timeZone
         }
         return formatter.format(nextMonthStart)

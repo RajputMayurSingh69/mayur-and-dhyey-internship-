@@ -100,7 +100,7 @@ fun MedicineInfoDetailScreen(
     val videoOpenErrorText = stringResource(R.string.medicine_detail_video_open_error)
     var fullTextDialog by remember { mutableStateOf<FullTextDialogData?>(null) }
 
-    LaunchedEffect(medicineId) {
+    LaunchedEffect(medicineId, isHindi) {
         viewModel.load(medicineId = medicineId, context = context)
     }
 
@@ -383,7 +383,7 @@ fun MedicineInfoDetailScreen(
                                     categoryText = uiState.verifiedGuide?.localizedCategory(isHindi)
                                 )
 
-                                val commonBrands = uiState.verifiedGuide?.commonBrands.orEmpty()
+                                val commonBrands = uiState.verifiedGuide?.localizedCommonBrands(isHindi).orEmpty()
                                 if (commonBrands.isNotBlank()) {
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
@@ -401,41 +401,122 @@ fun MedicineInfoDetailScreen(
                             }
                         }
 
-                        // Verified Safe-Use & Overdose Risk Card (NHS / MedlinePlus / Mayo Clinic / FDA)
-                        uiState.verifiedGuide?.let { guide ->
+                        val guide = uiState.verifiedGuide
+                        if (guide != null) {
+                            val guideUsesText = guide.localizedUses(isHindi)
+                            if (guideUsesText.isNotBlank()) {
+                                val (guideUsesPreview, guideUsesHasMore) = remember(guideUsesText) {
+                                    MediInfoTextFormatter.preview500(guideUsesText)
+                                }
+                                LabelSectionCard(
+                                    title = usesTitle,
+                                    previewText = guideUsesPreview,
+                                    showReadFull = guideUsesHasMore,
+                                    onReadFullClick = {
+                                        fullTextDialog = FullTextDialogData(
+                                            title = usesTitle,
+                                            body = guideUsesText
+                                        )
+                                    }
+                                )
+                            }
+
+                            // Verified Safe-Use & Overdose Risk Card (NHS / MedlinePlus / Mayo Clinic / FDA)
                             VerifiedGuideCard(
                                 guide = guide,
                                 isHindi = isHindi
                             )
-                        }
 
-                        // Verified Safe-Use YouTube Videos Card (placed high for quick visual access)
-                        if (uiState.videos.isNotEmpty()) {
-                            SafeUseVideosCard(
-                                videos = uiState.videos,
-                                isHindi = isHindi,
-                                onVideoClick = { video ->
-                                    val opened = openYouTubeVideo(context, video.youtubeId)
-                                    if (!opened) {
-                                        coroutineScope.launch {
-                                            snackbarHostState.showSnackbar(videoOpenErrorText)
+                            // Verified Safe-Use YouTube Videos Card (placed high for quick visual access)
+                            if (uiState.videos.isNotEmpty()) {
+                                SafeUseVideosCard(
+                                    videos = uiState.videos,
+                                    isHindi = isHindi,
+                                    onVideoClick = { video ->
+                                        val opened = openYouTubeVideo(context, video.youtubeId)
+                                        if (!opened) {
+                                            coroutineScope.launch {
+                                                snackbarHostState.showSnackbar(videoOpenErrorText)
+                                            }
                                         }
                                     }
+                                )
+                                Text(
+                                    text = stringResource(R.string.medicine_detail_video_note),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp
+                                    ),
+                                    color = palette.textSecondary,
+                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                )
+                            }
+
+                            val guideWarnings = guide.localizedWarnings(isHindi)
+                            if (guideWarnings.isNotBlank()) {
+                                ExpandableSafetySectionCard(
+                                    title = stringResource(R.string.medicine_detail_section_warnings),
+                                    fullText = guideWarnings
+                                )
+                            }
+
+                            val guideWhenDoctor = guide.localizedWhenDoctor(isHindi)
+                            if (guideWhenDoctor.isNotBlank()) {
+                                ExpandableSafetySectionCard(
+                                    title = stringResource(R.string.medicine_detail_section_when_doctor),
+                                    fullText = guideWhenDoctor
+                                )
+                            }
+                        } else {
+                            // Uncurated openFDA label fallback
+                            if (isHindi) {
+                                EmeraldCard(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    containerColor = palette.refillWarningBg,
+                                    borderColor = palette.refillWarningText.copy(alpha = 0.30f),
+                                    showGlow = false,
+                                    cornerRadius = 16.dp,
+                                    contentPadding = PaddingValues(12.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.medicine_detail_fda_english_notice),
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = 12.sp,
+                                            lineHeight = 17.sp
+                                        ),
+                                        color = palette.textPrimary
+                                    )
                                 }
-                            )
-                            Text(
-                                text = stringResource(R.string.medicine_detail_video_note),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontSize = 12.sp,
-                                    lineHeight = 17.sp
-                                ),
-                                color = palette.textSecondary,
-                                modifier = Modifier.padding(horizontal = 4.dp)
-                            )
+                            }
+
+                            // Verified Safe-Use YouTube Videos Card if matched locally
+                            if (uiState.videos.isNotEmpty()) {
+                                SafeUseVideosCard(
+                                    videos = uiState.videos,
+                                    isHindi = isHindi,
+                                    onVideoClick = { video ->
+                                        val opened = openYouTubeVideo(context, video.youtubeId)
+                                        if (!opened) {
+                                            coroutineScope.launch {
+                                                snackbarHostState.showSnackbar(videoOpenErrorText)
+                                            }
+                                        }
+                                    }
+                                )
+                                Text(
+                                    text = stringResource(R.string.medicine_detail_video_note),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp
+                                    ),
+                                    color = palette.textSecondary,
+                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                )
+                            }
                         }
 
-                        // Official openFDA Label Details (shown whenever FDA label fields exist)
-                        if (!detail.id.startsWith(VerifiedMedicineGuideResolver.GUIDE_ID_PREFIX)) {
+                        // Official openFDA Label Details (shown for uncurated FDA medicines, or English-only extra label sections)
+                        if (guide == null && !detail.id.startsWith(VerifiedMedicineGuideResolver.GUIDE_ID_PREFIX)) {
                             if (detail.indicationsText.isNotBlank()) {
                                 LabelSectionCard(
                                     title = usesTitle,

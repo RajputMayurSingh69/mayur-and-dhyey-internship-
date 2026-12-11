@@ -102,5 +102,6 @@
     <string name="medicine_detail_brands_prefix">प्रमुख ब्रांड: %1$s</string>
     <string name="medicine_detail_section_overdosage">ओवरडोज़ और अधिक खुराक जोखिम (FDA लेबल)</string>
     <string name="medicine_detail_section_do_not_use">कब उपयोग न करें (FDA लेबल)</string>
+    <string name="medicine_detail_fda_english_notice">यह दवाई आधिकारिक अमेरिकी FDA लेबल से ली गई है, इसलिए नीचे दिया गया मूल चिकित्सकीय विवरण अंग्रेज़ी में है।</string>
     <string name="dawai_jaankari_verified_badge">सत्यापित गाइड</string>
 </resources>

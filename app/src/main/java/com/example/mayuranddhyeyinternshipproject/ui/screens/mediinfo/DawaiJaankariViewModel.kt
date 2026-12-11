@@ -10,6 +10,7 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.DrugInfoReposi
 import com.example.mayuranddhyeyinternshipproject.data.repository.DrugInfoRepositoryProvider
 import com.example.mayuranddhyeyinternshipproject.data.repository.DrugInfoSearchResult
 import com.example.mayuranddhyeyinternshipproject.data.repository.DrugSummary
+import com.example.mayuranddhyeyinternshipproject.data.repository.LegacyDataLocalizer
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +42,7 @@ class DawaiJaankariViewModel(
 
     private val queryFlow = MutableStateFlow("")
     private var appContext: Context? = null
+    private var lastLoadedIsHindi: Boolean? = null
 
     init {
         viewModelScope.launch {
@@ -63,8 +65,9 @@ class DawaiJaankariViewModel(
 
     fun attachContext(context: Context) {
         val hadContext = appContext != null
+        val isHindi = AppLanguageManager.isHindi()
         appContext = context.applicationContext
-        if (!hadContext) {
+        if (!hadContext || lastLoadedIsHindi != isHindi) {
             val current = _uiState.value.searchQuery.trim()
             viewModelScope.launch {
                 if (current.isEmpty()) {
@@ -103,6 +106,7 @@ class DawaiJaankariViewModel(
     private suspend fun loadFeatured() {
         val ctx = appContext
         val isHindi = AppLanguageManager.isHindi()
+        lastLoadedIsHindi = isHindi
         val curatedGuides = if (ctx != null) {
             VerifiedMedicineGuideResolver.loadAllGuides(ctx)
         } else {
@@ -110,9 +114,10 @@ class DawaiJaankariViewModel(
         }
         val curatedItems = curatedGuides.map { it.toDrugSummary(isHindi) }
         val curatedIds = curatedItems.mapTo(HashSet()) { it.id }
+        val guidesById = curatedGuides.associateBy { it.id }
 
         if (curatedItems.isNotEmpty()) {
-            val initialThumbs = loadThumbnailsFor(ctx, curatedItems)
+            val initialThumbs = loadThumbnailsFor(ctx, curatedItems, guidesById)
             _uiState.update {
                 it.copy(
                     results = curatedItems,
@@ -123,41 +128,38 @@ class DawaiJaankariViewModel(
                     errorType = null
                 )
             }
+            return
         }
 
         val apiResult = repository.loadFeaturedDrugs()
         when (apiResult) {
             is DrugInfoSearchResult.Success -> {
-                val combined = (curatedItems + apiResult.items).distinctBy { it.id }
-                val thumbs = loadThumbnailsFor(ctx, combined)
+                val localizedItems = apiResult.items.map { localizeApiSummary(it, isHindi) }
+                val thumbs = loadThumbnailsFor(ctx, localizedItems)
                 _uiState.update {
                     it.copy(
-                        results = combined,
-                        verifiedGuideIds = curatedIds,
+                        results = localizedItems,
+                        verifiedGuideIds = emptySet(),
                         thumbnails = thumbs,
                         isLoading = false,
-                        isEmpty = combined.isEmpty(),
+                        isEmpty = localizedItems.isEmpty(),
                         errorType = null
                     )
                 }
             }
             is DrugInfoSearchResult.Empty -> {
-                if (curatedItems.isEmpty()) {
-                    _uiState.update {
-                        it.copy(results = emptyList(), isLoading = false, isEmpty = true, errorType = null)
-                    }
+                _uiState.update {
+                    it.copy(results = emptyList(), isLoading = false, isEmpty = true, errorType = null)
                 }
             }
             is DrugInfoSearchResult.Error -> {
-                if (curatedItems.isEmpty()) {
-                    _uiState.update {
-                        it.copy(
-                            results = emptyList(),
-                            isLoading = false,
-                            isEmpty = false,
-                            errorType = apiResult.type
-                        )
-                    }
+                _uiState.update {
+                    it.copy(
+                        results = emptyList(),
+                        isLoading = false,
+                        isEmpty = false,
+                        errorType = apiResult.type
+                    )
                 }
             }
         }
@@ -166,11 +168,14 @@ class DawaiJaankariViewModel(
     private suspend fun executeSearch(trimmedQuery: String) {
         val ctx = appContext
         val isHindi = AppLanguageManager.isHindi()
-        val matchedGuides = if (ctx != null) {
-            VerifiedMedicineGuideResolver.searchGuides(ctx, trimmedQuery)
+        lastLoadedIsHindi = isHindi
+        val allGuides = if (ctx != null) {
+            VerifiedMedicineGuideResolver.loadAllGuides(ctx)
         } else {
             emptyList()
         }
+        val guidesById = allGuides.associateBy { it.id }
+        val matchedGuides = VerifiedMedicineGuideResolver.matchGuidesInList(allGuides, trimmedQuery)
         val guideItems = matchedGuides.map { it.toDrugSummary(isHindi) }
         val guideIds = guideItems.mapTo(HashSet()) { it.id }
 
@@ -185,12 +190,30 @@ class DawaiJaankariViewModel(
         val apiResult = repository.searchDrugs(trimmedQuery)
         when (apiResult) {
             is DrugInfoSearchResult.Success -> {
-                val combined = (guideItems + apiResult.items).distinctBy { it.id }
-                val thumbs = loadThumbnailsFor(ctx, combined)
+                val extraGuides = mutableListOf<DrugSummary>()
+                val extraGuideIds = mutableSetOf<String>()
+                val unguidedApiItems = apiResult.items.mapNotNull { item ->
+                    val matched = VerifiedMedicineGuideResolver.findBestMatchInList(
+                        guides = allGuides,
+                        brandName = item.brandName,
+                        genericName = item.genericName
+                    )
+                    if (matched != null) {
+                        if (matched.id !in guideIds && extraGuideIds.add(matched.id)) {
+                            extraGuides.add(matched.toDrugSummary(isHindi))
+                        }
+                        null
+                    } else {
+                        localizeApiSummary(item, isHindi)
+                    }
+                }
+                val combined = (guideItems + extraGuides + unguidedApiItems).distinctBy { it.id }
+                val combinedGuideIds = guideIds + extraGuideIds
+                val thumbs = loadThumbnailsFor(ctx, combined, guidesById)
                 _uiState.update {
                     it.copy(
                         results = combined,
-                        verifiedGuideIds = guideIds,
+                        verifiedGuideIds = combinedGuideIds,
                         thumbnails = thumbs,
                         isLoading = false,
                         isEmpty = combined.isEmpty(),
@@ -200,7 +223,7 @@ class DawaiJaankariViewModel(
             }
             is DrugInfoSearchResult.Empty -> {
                 if (guideItems.isNotEmpty()) {
-                    val thumbs = loadThumbnailsFor(ctx, guideItems)
+                    val thumbs = loadThumbnailsFor(ctx, guideItems, guidesById)
                     _uiState.update {
                         it.copy(
                             results = guideItems,
@@ -226,7 +249,7 @@ class DawaiJaankariViewModel(
             }
             is DrugInfoSearchResult.Error -> {
                 if (guideItems.isNotEmpty()) {
-                    val thumbs = loadThumbnailsFor(ctx, guideItems)
+                    val thumbs = loadThumbnailsFor(ctx, guideItems, guidesById)
                     _uiState.update {
                         it.copy(
                             results = guideItems,
@@ -253,17 +276,32 @@ class DawaiJaankariViewModel(
         }
     }
 
+    private fun localizeApiSummary(item: DrugSummary, isHindi: Boolean): DrugSummary {
+        val localizedForm = LegacyDataLocalizer.localizeDosageForm(item.dosageForm, isHindi)
+        val localizedMfg = if (isHindi && item.manufacturer == DrugInfoRepository.DEFAULT_MANUFACTURER) {
+            "अज्ञात निर्माता"
+        } else {
+            item.manufacturer
+        }
+        return item.copy(
+            dosageForm = localizedForm,
+            manufacturer = localizedMfg
+        )
+    }
+
     private suspend fun loadThumbnailsFor(
         ctx: Context?,
-        items: List<DrugSummary>
+        items: List<DrugSummary>,
+        guidesById: Map<String, VerifiedMedicineGuide> = emptyMap()
     ): Map<String, Bitmap> {
         if (ctx == null || items.isEmpty()) return emptyMap()
         val result = LinkedHashMap<String, Bitmap>(items.size)
         for (item in items) {
+            val guide = guidesById[item.id]
             val bmp = MedicineImageResolver.loadBitmapForMedicine(
                 context = ctx,
-                brandName = item.brandName,
-                genericName = item.genericName
+                brandName = guide?.displayName ?: item.brandName,
+                genericName = guide?.genericName ?: item.genericName
             )
             if (bmp != null) {
                 result[item.id] = bmp

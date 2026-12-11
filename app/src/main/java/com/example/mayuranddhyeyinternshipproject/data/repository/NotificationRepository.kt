@@ -64,6 +64,10 @@ class NotificationRepository(context: Context) {
 
         @Volatile
         private var isInitialized = false
+
+        fun clearSessionFlow() {
+            _notificationsFlow.value = emptyList()
+        }
     }
 
     init {

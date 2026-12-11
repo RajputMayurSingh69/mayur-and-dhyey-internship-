@@ -32,6 +32,7 @@ import com.example.mayuranddhyeyinternshipproject.reminder.AlarmStateManager
 import com.example.mayuranddhyeyinternshipproject.reminder.MedicineAlarmPopupContent
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldFloatingNotificationPill
 import com.example.mayuranddhyeyinternshipproject.ui.components.EyeComfortWarmFilterOverlay
+import com.example.mayuranddhyeyinternshipproject.ui.components.TopNotificationBannerState
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateTheme
 import com.example.mayuranddhyeyinternshipproject.widget.MedMateWidget
 import kotlinx.coroutines.launch
@@ -95,6 +96,7 @@ class MainActivity : ComponentActivity() {
                                     if (newLang != selectedLanguage) {
                                         selectedLanguage = newLang
                                         AppLanguageManager.setLanguage(this@MainActivity, newLang)
+                                        TopNotificationBannerState.refreshForLanguage()
                                         lifecycleScope.launch {
                                             try {
                                                 MedMateWidget().updateAll(applicationContext)

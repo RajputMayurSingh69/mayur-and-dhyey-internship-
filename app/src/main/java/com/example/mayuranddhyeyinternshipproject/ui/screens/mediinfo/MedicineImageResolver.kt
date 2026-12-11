@@ -8,6 +8,7 @@ import com.squareup.moshi.Types
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Resolves owner-provided local medicine photos mapped inside assets/medicine_images.json
@@ -25,6 +26,10 @@ object MedicineImageResolver {
         String::class.java
     )
     private val mapAdapter by lazy { moshi.adapter<Map<String, String>>(mapType) }
+    private val bitmapCache = ConcurrentHashMap<String, Bitmap>()
+
+    @Volatile
+    private var cachedMappingJson: String? = null
 
     fun normalizeMedicineKey(name: String): String {
         return name.trim()
@@ -93,8 +98,9 @@ object MedicineImageResolver {
         genericName: String
     ): Bitmap? = withContext(Dispatchers.IO) {
         val assetManager = context.assets
-        val jsonText = try {
+        val jsonText = cachedMappingJson ?: try {
             assetManager.open(MAPPING_ASSET_FILE).bufferedReader().use { it.readText() }
+                .also { if (it.isNotBlank()) cachedMappingJson = it }
         } catch (_: Exception) {
             return@withContext null
         }
@@ -105,9 +111,13 @@ object MedicineImageResolver {
             return@withContext null
         }
 
+        bitmapCache[sanitizedFileName]?.let { return@withContext it }
+
         return@withContext try {
             assetManager.open("$IMAGES_ASSET_FOLDER/$sanitizedFileName").use { stream ->
-                BitmapFactory.decodeStream(stream)
+                BitmapFactory.decodeStream(stream)?.also { decoded ->
+                    bitmapCache[sanitizedFileName] = decoded
+                }
             }
         } catch (_: Exception) {
             null

@@ -77,6 +77,9 @@ import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionKeys
 import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionnaireCatalog
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.data.model.WellnessLog
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguage
+import com.example.mayuranddhyeyinternshipproject.data.repository.LegacyDataLocalizer
+import com.example.mayuranddhyeyinternshipproject.data.repository.LocalAppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
@@ -882,6 +885,10 @@ private fun WellnessSectionCard(
 @Composable
 private fun WellnessLogRow(log: WellnessLog) {
     val palette = MedMateColors.current
+    val isHindi = LocalAppLanguage.current == AppLanguage.HINDI
+    val displayLog = remember(log, isHindi) {
+        LegacyDataLocalizer.localizeWellnessLog(log, isHindi)
+    }
     EmeraldCard(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 18.dp,
@@ -913,16 +920,16 @@ private fun WellnessLogRow(log: WellnessLog) {
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = log.title,
+                        text = displayLog.title,
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontFamily = PlusJakartaSansFamily,
                             fontWeight = FontWeight.Bold
                         ),
                         color = palette.textPrimary
                     )
-                    if (log.notes.isNotBlank()) {
+                    if (displayLog.notes.isNotBlank()) {
                         Text(
-                            text = "${log.date} • ${log.notes}",
+                            text = "${displayLog.date} • ${displayLog.notes}",
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                             color = palette.textSecondary
                         )
@@ -931,7 +938,7 @@ private fun WellnessLogRow(log: WellnessLog) {
             }
             Spacer(modifier = Modifier.width(8.dp))
             EmeraldStatusBadge(
-                text = log.value,
+                text = displayLog.value,
                 containerColor = palette.accentSoft,
                 contentColor = palette.accent,
                 borderColor = palette.cardBorder

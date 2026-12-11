@@ -247,8 +247,9 @@ fun HomeScreen(
         }
     }
 
-    // Keep the top floating notification pill synced with the user's next pending medicine
-    LaunchedEffect(uiState.slotMedicines, uiState.totalDosesToday, uiState.takenDosesToday) {
+    // Keep the top floating notification pill synced with the user's next pending medicine and live language
+    val liveBannerLang = LocalAppLanguage.current
+    LaunchedEffect(uiState.slotMedicines, uiState.totalDosesToday, uiState.takenDosesToday, liveBannerLang) {
         val pendingDoses = uiState.slotMedicines.values.flatten().filter { !it.isTaken }
         if (pendingDoses.isNotEmpty()) {
             val cal = java.util.Calendar.getInstance()
@@ -265,20 +266,10 @@ fun HomeScreen(
                 ?: pendingDoses.minByOrNull { toMinutes(it.scheduledTime) }
             if (nextDose != null) {
                 val displayTime = ReminderScheduler.formatDisplayTime(context, nextDose.scheduledTime)
-                TopNotificationBannerState.updateNextDoseText(
-                    AppLanguageManager.tr(
-                        "Next: ${nextDose.medicine.name} at $displayTime",
-                        "अगली खुराक: ${nextDose.medicine.name} ($displayTime)"
-                    )
-                )
+                TopNotificationBannerState.updateNextDose(nextDose.medicine.name, displayTime)
             }
         } else if (uiState.totalDosesToday > 0) {
-            TopNotificationBannerState.updateNextDoseText(
-                AppLanguageManager.tr(
-                    "All ${uiState.totalDosesToday} doses completed today",
-                    "आज की सभी ${uiState.totalDosesToday} खुराकें पूरी हो गईं"
-                )
-            )
+            TopNotificationBannerState.updateAllCompleted(uiState.totalDosesToday)
         } else {
             TopNotificationBannerState.updateNextDoseText(null)
         }

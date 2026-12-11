@@ -1,6 +1,7 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.auth
 
 import android.app.Activity
+import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -256,12 +257,7 @@ fun LoginScreen(
         authViewModel.clearError()
         authViewModel.clearInfo()
         try {
-            val webClientId = try {
-                val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
-                if (resId != 0) context.getString(resId) else null
-            } catch (e: Exception) {
-                null
-            } ?: "93847664545-d6vj2485tfiiio2g8dqbapqatt09im73.apps.googleusercontent.com"
+            val webClientId = resolveGoogleWebClientId(context)
 
             val gsoBuilder = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                 .requestEmail()
@@ -1232,4 +1228,14 @@ fun LoginScreen(
 
         LoadingOverlay(isLoading = uiState.isLoading)
     }
+}
+
+private fun resolveGoogleWebClientId(context: Context): String {
+    val appCtx = context.applicationContext
+    return try {
+        val resId = appCtx.resources.getIdentifier("default_web_client_id", "string", appCtx.packageName)
+        if (resId != 0) appCtx.getString(resId) else null
+    } catch (_: Exception) {
+        null
+    } ?: "93847664545-d6vj2485tfiiio2g8dqbapqatt09im73.apps.googleusercontent.com"
 }

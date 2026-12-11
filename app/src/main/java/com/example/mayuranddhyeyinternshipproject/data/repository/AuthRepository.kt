@@ -2,6 +2,7 @@ package com.example.mayuranddhyeyinternshipproject.data.repository
 
 import android.app.Activity
 import android.content.Context
+import com.example.mayuranddhyeyinternshipproject.ui.components.TopNotificationBannerState
 import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
@@ -526,6 +527,9 @@ class AuthRepository(
 
     fun signOut(context: Context? = null) {
         auth.signOut()
+        NotificationRepository.clearSessionFlow()
+        TopNotificationBannerState.dismiss()
+        TopNotificationBannerState.updateNextDoseText(null)
         if (context != null) {
             val appContext = context.applicationContext
             try {
@@ -551,7 +555,11 @@ class AuthRepository(
                 MedicineStockStatePrefs.clearAll(appContext)
             } catch (ignored: Exception) {}
             try {
+                val notificationRepo = NotificationRepository(appContext)
                 CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        notificationRepo.clearAllNotifications()
+                    } catch (ignored: Exception) {}
                     try {
                         com.example.mayuranddhyeyinternshipproject.widget.WidgetCacheSyncHelper.clearOnSignOut(appContext)
                     } catch (ignored: Exception) {}

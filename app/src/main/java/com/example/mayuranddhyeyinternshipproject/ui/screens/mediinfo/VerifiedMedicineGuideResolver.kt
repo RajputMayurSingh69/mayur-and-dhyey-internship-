@@ -16,27 +16,44 @@ data class VerifiedMedicineGuide(
     val displayName: String,
     val displayNameHi: String = "",
     val genericName: String,
+    val genericNameHi: String = "",
     val dosageFormEn: String,
     val dosageFormHi: String = "",
     val categoryEn: String,
     val categoryHi: String = "",
     val commonBrands: String = "",
+    val commonBrandsHi: String = "",
+    val usesEn: String = "",
+    val usesHi: String = "",
     val properUseEn: String,
     val properUseHi: String = "",
     val overdoseDamageEn: String,
     val overdoseDamageHi: String = "",
     val sideEffectsEn: String,
     val sideEffectsHi: String = "",
+    val warningsEn: String = "",
+    val warningsHi: String = "",
+    val whenDoctorEn: String = "",
+    val whenDoctorHi: String = "",
     val sources: String = "NHS • MedlinePlus • Mayo Clinic • FDA"
 ) {
     fun localizedDisplayName(isHindi: Boolean): String =
         if (isHindi && displayNameHi.isNotBlank()) displayNameHi else displayName
+
+    fun localizedGenericName(isHindi: Boolean): String =
+        if (isHindi && genericNameHi.isNotBlank()) genericNameHi else genericName
 
     fun localizedCategory(isHindi: Boolean): String =
         if (isHindi && categoryHi.isNotBlank()) categoryHi else categoryEn
 
     fun localizedDosageForm(isHindi: Boolean): String =
         if (isHindi && dosageFormHi.isNotBlank()) dosageFormHi else dosageFormEn
+
+    fun localizedCommonBrands(isHindi: Boolean): String =
+        if (isHindi && commonBrandsHi.isNotBlank()) commonBrandsHi else commonBrands
+
+    fun localizedUses(isHindi: Boolean): String =
+        if (isHindi && usesHi.isNotBlank()) usesHi else usesEn.ifBlank { localizedCategory(isHindi) }
 
     fun localizedProperUse(isHindi: Boolean): String =
         if (isHindi && properUseHi.isNotBlank()) properUseHi else properUseEn
@@ -47,10 +64,16 @@ data class VerifiedMedicineGuide(
     fun localizedSideEffects(isHindi: Boolean): String =
         if (isHindi && sideEffectsHi.isNotBlank()) sideEffectsHi else sideEffectsEn
 
+    fun localizedWarnings(isHindi: Boolean): String =
+        if (isHindi && warningsHi.isNotBlank()) warningsHi else warningsEn
+
+    fun localizedWhenDoctor(isHindi: Boolean): String =
+        if (isHindi && whenDoctorHi.isNotBlank()) whenDoctorHi else whenDoctorEn
+
     fun toDrugSummary(isHindi: Boolean): DrugSummary = DrugSummary(
         id = id,
         brandName = localizedDisplayName(isHindi),
-        genericName = genericName,
+        genericName = localizedGenericName(isHindi),
         manufacturer = localizedCategory(isHindi),
         dosageForm = localizedDosageForm(isHindi)
     )
@@ -58,14 +81,14 @@ data class VerifiedMedicineGuide(
     fun toFallbackDrugDetail(isHindi: Boolean): DrugDetail = DrugDetail(
         id = id,
         brandName = localizedDisplayName(isHindi),
-        genericName = genericName,
+        genericName = localizedGenericName(isHindi),
         manufacturer = sources,
         dosageForm = localizedDosageForm(isHindi),
-        indicationsText = localizedCategory(isHindi),
+        indicationsText = localizedUses(isHindi),
         dosageText = localizedProperUse(isHindi),
         adverseReactionsText = localizedSideEffects(isHindi),
-        warningsText = "",
-        whenToSeeDoctorText = "",
+        warningsText = localizedWarnings(isHindi),
+        whenToSeeDoctorText = localizedWhenDoctor(isHindi),
         overdosageText = localizedOverdoseDamage(isHindi)
     )
 }
@@ -121,6 +144,10 @@ object VerifiedMedicineGuideResolver {
             val genericKey = MedicineImageResolver.normalizeMedicineKey(guide.genericName)
             val brandsKey = MedicineImageResolver.normalizeMedicineKey(guide.commonBrands)
             val catKey = MedicineImageResolver.normalizeMedicineKey(guide.categoryEn)
+            val displayHi = guide.displayNameHi.trim()
+            val brandsHi = guide.commonBrandsHi.trim()
+            val catHi = guide.categoryHi.trim()
+            val rawTrim = query.trim()
             guide.keys.any { k ->
                 val normK = MedicineImageResolver.normalizeMedicineKey(k)
                 normK.contains(clean) || (clean.length >= 4 && clean.contains(normK))
@@ -128,7 +155,8 @@ object VerifiedMedicineGuideResolver {
                 nameKey.contains(clean) ||
                 genericKey.contains(clean) ||
                 brandsKey.contains(clean) ||
-                catKey.contains(clean)
+                catKey.contains(clean) ||
+                (rawTrim.length >= 2 && (displayHi.contains(rawTrim) || brandsHi.contains(rawTrim) || catHi.contains(rawTrim)))
         }
     }
 
