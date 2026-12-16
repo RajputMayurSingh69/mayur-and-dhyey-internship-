@@ -164,7 +164,7 @@ fun MedicineDetailsScreen(
                 TimeSlot.entries.forEach { slot ->
                     if (draft.suggestedSlots.contains(slot)) {
                         val defaultTime = uiState.userDefaultTimes[slot.name]?.takeIf { it.isNotBlank() }
-                            ?: String.format("%02d:%02d", slot.defaultHour, slot.defaultMinute)
+                            ?: String.format(java.util.Locale.US, "%02d:%02d", slot.defaultHour, slot.defaultMinute)
                         slotTimes[slot.name] = defaultTime
                     } else {
                         slotTimes[slot.name] = ""

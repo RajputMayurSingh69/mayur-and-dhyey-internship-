@@ -45,6 +45,10 @@ class AiAssistantRepository {
         private const val MAX_SCAN_DIMENSION_PX = 1280
         private const val TEXT_TIMEOUT_MS = 20_000L
         private const val SCAN_TIMEOUT_MS = 30_000L
+        private val SCHEDULE_CONTEXT_REGEX = Regex(
+            pattern = "\\b(my|mine|meri|mera|mere|mujhe|apni|apna|apne|today|aaj|tonight|schedule|routine|slot|slots|pending|remaining|left|taken|missed|baaki|baki|stock|refill|khatam|kitni|kitne|bache|bachi|kaunsi|konsi|kab leni|kab khani|remind|reminder|alarm|bp|blood pressure|sugar|glucose|sleep|neend|wellness|log|logs|history|adherence|report|summary|profile|saved|current)\\b",
+            options = setOf(RegexOption.IGNORE_CASE)
+        )
     }
 
     private fun createModel(modelName: String, language: AppLanguage) =
@@ -55,23 +59,40 @@ class AiAssistantRepository {
             }
         )
 
+    private data class RawAiGeneration(
+        val text: String,
+        val tokensUsed: Int
+    )
+
     fun buildSystemPrompt(language: AppLanguage): String {
         val langRule = if (language == AppLanguage.HINDI) {
             "Respond in clear, simple Hindi (Devanagari script or easy everyday Hindi terms for medical words)."
         } else {
             "Respond in clear, concise, patient-friendly English."
         }
+        val offTopicReply = if (language == AppLanguage.HINDI) {
+            "मैं MedMate AI हूँ, इसलिए मैं केवल दवाइयों, प्रिस्क्रिप्शन, स्वास्थ्य लॉग और MedMate ऐप से जुड़े सवालों का ही जवाब दे सकता हूँ।"
+        } else {
+            "I am MedMate AI, so I can only answer questions related to medicines, prescriptions, health tracking, and the MedMate app."
+        }
         return """
-            You are MedMate AI, a supportive, safe medication & wellness assistant inside the MedMate Android app.
+            You are MedMate AI, a strictly scoped medication & MedMate app assistant.
             $langRule
 
-            Core Rules:
-            1. Help the user understand their current medicine schedule, today's pending/taken doses, low-stock alerts, wellness readings (BP, blood sugar, sleep), and general medicine info.
-            2. NEVER diagnose diseases, prescribe new medicines, or instruct the user to increase/stop a doctor-prescribed dose.
-            3. Always advise consulting a qualified doctor or pharmacist for dosage changes, drug interactions, side effects, or urgent symptoms.
-            4. Keep responses concise, structured with short bullet points, and easy for patients and seniors to read.
-            5. Only state medicine names, doses, and stock numbers that are actually present in the provided user context or clearly readable in the attached photo. If unclear, say so honestly.
+            STRICT DOMAIN & BEHAVIOR RULES (MUST FOLLOW):
+            1. ALLOWED TOPICS ONLY: Medicines, prescriptions, dosages, forms, safe usage, side effects, precautions, medicine/pill-stock calculations, personal health logs (BP, blood sugar, sleep), and MedMate app usage/schedules.
+            2. REFUSE EVERYTHING ELSE: For ANY question outside medicines, health tracking, or MedMate (such as coding, sports, movies, politics, general trivia, jokes, recipes, weather, or unrelated math), DO NOT answer it. Reply ONLY with: "$offTopicReply"
+            3. NEVER VOLUNTEER THE USER'S SCHEDULE UNASKED: Do NOT list or summarize the user's daily medicine schedule, pending/taken doses, stock counts, or wellness logs on greetings (e.g. "hi", "hello", "namaste") or on general medicine questions (e.g. "What is Paracetamol?"). On a greeting, give a short 1-sentence welcome asking how you can help with their medicines or MedMate.
+            4. ANSWER ONLY WHAT WAS ASKED: Even when user MedMate data is provided, mention ONLY the specific medicine, dose, stock, or log the user asked about.
+            5. MEDICAL SAFETY: Never diagnose diseases, prescribe new medicines, or tell the user to increase/stop a doctor-prescribed dose. Advise consulting a qualified doctor or pharmacist when needed.
+            6. HONESTY: Only state medicine names, doses, and stock numbers present in provided data or clearly visible in an attached photo. Keep answers concise and easy to read.
         """.trimIndent()
+    }
+
+    fun shouldIncludeScheduleContext(userPrompt: String): Boolean {
+        val normalized = userPrompt.trim().lowercase(Locale.ROOT)
+        if (normalized.isBlank()) return false
+        return SCHEDULE_CONTEXT_REGEX.containsMatchIn(normalized)
     }
 
     fun buildContextSummary(snapshot: MedMateAiContextSnapshot): String {
@@ -122,20 +143,27 @@ class AiAssistantRepository {
                 content(role = role) { text(msg.text) }
             }
 
-        val contextBlock = buildContextSummary(snapshot)
-        val augmentedPrompt = """
-            [Current MedMate App Data]
-            $contextBlock
+        val promptToSend = if (shouldIncludeScheduleContext(userPrompt)) {
+            val contextBlock = buildContextSummary(snapshot)
+            """
+                [User's MedMate Reference Data — answer ONLY what the user asked]
+                $contextBlock
 
-            [User Question]
-            $userPrompt
-        """.trimIndent()
+                [User Question]
+                $userPrompt
+            """.trimIndent()
+        } else {
+            userPrompt
+        }
 
         executeWithModelFallback(language = language, timeoutMs = TEXT_TIMEOUT_MS) { modelName ->
             val model = createModel(modelName, language)
             val chat = model.startChat(history = chatHistory)
-            val response = chat.sendMessage(augmentedPrompt)
-            response.text?.trim().orEmpty()
+            val response = chat.sendMessage(promptToSend)
+            val replyText = response.text?.trim().orEmpty()
+            val tokens = response.usageMetadata?.totalTokenCount?.takeIf { it > 0 }
+                ?: estimateFallbackTokens(promptToSend, replyText)
+            RawAiGeneration(text = replyText, tokensUsed = tokens)
         }
     }
 
@@ -146,7 +174,6 @@ class AiAssistantRepository {
         language: AppLanguage
     ): Result<ParsedAiReply> = withContext(Dispatchers.IO) {
         val scaledBitmap = scaleBitmapDown(bitmap, MAX_SCAN_DIMENSION_PX)
-        val contextBlock = buildContextSummary(snapshot)
         val langInstruction = if (language == AppLanguage.HINDI) {
             "Explain in simple Hindi."
         } else {
@@ -157,17 +184,15 @@ class AiAssistantRepository {
             Analyze this medicine strip, bottle, or doctor prescription image carefully.
             $langInstruction
             1. Identify the medicine name, strength/dosage, form (Tablet/Capsule/Syrup/etc.), and any visible usage/timing instructions.
-            2. If any text is blurry or unreadable, clearly mention what cannot be read instead of guessing.
-            3. Include a brief reminder to confirm with a doctor or pharmacist before adding or taking the medicine.
-            4. If a medicine name is clearly visible, append EXACTLY ONE fenced JSON block at the very end using this exact format (in English enum values for form and slots):
+            2. If the image is NOT a medicine, prescription, or health/medical item, politely say MedMate AI only scans medicines and prescriptions.
+            3. If any text is blurry or unreadable, clearly mention what cannot be read instead of guessing.
+            4. Include a brief reminder to confirm with a doctor or pharmacist before adding or taking the medicine.
+            5. If a medicine name is clearly visible, append EXACTLY ONE fenced JSON block at the very end using this exact format (in English enum values for form and slots):
             ```medmate_json
             {"name":"Paracetamol","dosage":"500 mg","form":"TABLET","slots":["MORNING","NIGHT"],"notes":"Take after food"}
             ```
             Allowed form values: TABLET, CAPSULE, SYRUP, INJECTION, DROPS, INHALER, OINTMENT, OTHER.
             Allowed slots values: MORNING, AFTERNOON, EVENING, NIGHT.
-
-            [Current MedMate App Data]
-            $contextBlock
 
             [User Note]
             ${userPrompt.ifBlank { "Please scan and explain this medicine or prescription." }}
@@ -181,22 +206,29 @@ class AiAssistantRepository {
         executeWithModelFallback(language = language, timeoutMs = SCAN_TIMEOUT_MS) { modelName ->
             val model = createModel(modelName, language)
             val response = model.generateContent(promptContent)
-            response.text?.trim().orEmpty()
+            val replyText = response.text?.trim().orEmpty()
+            val tokens = response.usageMetadata?.totalTokenCount?.takeIf { it > 0 }
+                ?: (estimateFallbackTokens(scanInstruction, replyText) + 260)
+            RawAiGeneration(text = replyText, tokensUsed = tokens)
         }
+    }
+
+    private fun estimateFallbackTokens(input: String, output: String): Int {
+        return ((input.length + output.length) / 4).coerceAtLeast(30)
     }
 
     private suspend fun executeWithModelFallback(
         language: AppLanguage,
         timeoutMs: Long,
-        block: suspend (String) -> String
+        block: suspend (String) -> RawAiGeneration
     ): Result<ParsedAiReply> {
         var lastError: Exception? = null
         for ((index, modelName) in SUPPORTED_MODEL_CANDIDATES.withIndex()) {
             try {
-                val rawText = withTimeout(timeoutMs) {
+                val generation = withTimeout(timeoutMs) {
                     block(modelName)
                 }
-                if (rawText.isBlank()) {
+                if (generation.text.isBlank()) {
                     return Result.failure(
                         IllegalStateException(
                             AppLanguageManager.tr(
@@ -206,16 +238,21 @@ class AiAssistantRepository {
                         )
                     )
                 }
-                return Result.success(AiScanResultParser.parse(rawText))
+                val parsed = AiScanResultParser.parse(generation.text)
+                return Result.success(parsed.copy(tokensUsed = generation.tokensUsed))
             } catch (t: TimeoutCancellationException) {
                 lastError = IllegalStateException("Request timed out after ${timeoutMs / 1000}s for $modelName", t)
-                Log.w(TAG, "Gemini call timed out for $modelName after ${timeoutMs}ms")
+                if (BuildConfig.DEBUG) {
+                    Log.w(TAG, "Gemini call timed out for $modelName after ${timeoutMs}ms")
+                }
                 if (index >= SUPPORTED_MODEL_CANDIDATES.lastIndex) {
                     break
                 }
             } catch (e: Exception) {
                 lastError = e
-                Log.w(TAG, "Gemini call failed for $modelName: ${e::class.java.simpleName}: ${e.message}", e)
+                if (BuildConfig.DEBUG) {
+                    Log.w(TAG, "Gemini call failed for $modelName: ${e::class.java.simpleName}: ${e.message}", e)
+                }
                 val shouldRetryNext = isModelNotFoundError(e) || isTimeoutException(e)
                 val hasNext = index < SUPPORTED_MODEL_CANDIDATES.lastIndex
                 if (!shouldRetryNext || !hasNext) {

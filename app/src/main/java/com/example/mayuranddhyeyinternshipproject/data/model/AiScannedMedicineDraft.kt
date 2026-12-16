@@ -51,7 +51,8 @@ object AiMedicinePrefillHolder {
 
 data class ParsedAiReply(
     val displayText: String,
-    val scannedDraft: ScannedMedicineDraft?
+    val scannedDraft: ScannedMedicineDraft?,
+    val tokensUsed: Int = 0
 )
 
 /**
