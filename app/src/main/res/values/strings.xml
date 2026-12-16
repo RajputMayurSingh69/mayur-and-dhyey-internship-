@@ -104,4 +104,20 @@
     <string name="medicine_detail_section_do_not_use">Do Not Use If (FDA Label)</string>
     <string name="medicine_detail_fda_english_notice">Detailed regulatory label fields below come directly from the official US openFDA database in English.</string>
     <string name="dawai_jaankari_verified_badge">Verified Guide</string>
+
+    <!-- Feedback -->
+    <string name="feedback_card_title" translatable="false">Feedback</string>
+    <string name="feedback_card_subtitle" translatable="false">Tell us what could be better.</string>
+    <string name="feedback_card_button" translatable="false">Write feedback</string>
+    <string name="feedback_screen_heading" translatable="false">Write your feedback</string>
+    <string name="feedback_privacy_note" translatable="false">Please do not write personal medicine details. Only the app admins can read this.</string>
+    <string name="feedback_input_placeholder" translatable="false">Share your thoughts or suggestions...</string>
+    <string name="feedback_counter_format" translatable="false">%1$d/1000</string>
+    <string name="feedback_send_button" translatable="false">Send</string>
+    <string name="feedback_empty_error" translatable="false">Please write something before sending.</string>
+    <string name="feedback_daily_limit_error" translatable="false">You have reached today\'s limit. Please try again tomorrow.</string>
+    <string name="feedback_send_failed_error" translatable="false">Could not send right now. Please try again later.</string>
+    <string name="feedback_success_title" translatable="false">Thank you! Your feedback has been received.</string>
+    <string name="feedback_ok_button" translatable="false">OK</string>
+    <string name="feedback_back_desc" translatable="false">Back</string>
 </resources>

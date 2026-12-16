@@ -12,6 +12,7 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.DrugInfoSearch
 import com.example.mayuranddhyeyinternshipproject.data.repository.DrugSummary
 import com.example.mayuranddhyeyinternshipproject.data.repository.LegacyDataLocalizer
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,21 +44,22 @@ class DawaiJaankariViewModel(
     private val queryFlow = MutableStateFlow("")
     private var appContext: Context? = null
     private var lastLoadedIsHindi: Boolean? = null
+    private var activeLoadJob: Job? = null
 
     init {
-        viewModelScope.launch {
-            loadFeatured()
-        }
         viewModelScope.launch {
             queryFlow
                 .drop(1)
                 .debounce(SEARCH_DEBOUNCE_MS)
                 .distinctUntilChanged()
                 .collectLatest { query ->
-                    if (query.isEmpty()) {
-                        loadFeatured()
-                    } else {
-                        executeSearch(query)
+                    activeLoadJob?.cancel()
+                    activeLoadJob = viewModelScope.launch {
+                        if (query.isEmpty()) {
+                            loadFeatured()
+                        } else {
+                            executeSearch(query)
+                        }
                     }
                 }
         }
@@ -69,7 +71,8 @@ class DawaiJaankariViewModel(
         appContext = context.applicationContext
         if (!hadContext || lastLoadedIsHindi != isHindi) {
             val current = _uiState.value.searchQuery.trim()
-            viewModelScope.launch {
+            activeLoadJob?.cancel()
+            activeLoadJob = viewModelScope.launch {
                 if (current.isEmpty()) {
                     loadFeatured()
                 } else {
@@ -94,7 +97,8 @@ class DawaiJaankariViewModel(
 
     fun retrySearch() {
         val current = _uiState.value.searchQuery.trim()
-        viewModelScope.launch {
+        activeLoadJob?.cancel()
+        activeLoadJob = viewModelScope.launch {
             if (current.isEmpty()) {
                 loadFeatured()
             } else {
@@ -132,10 +136,32 @@ class DawaiJaankariViewModel(
         }
 
         val apiResult = repository.loadFeaturedDrugs()
+        val latestCtx = appContext
+        val latestCuratedGuides = if (latestCtx != null) {
+            VerifiedMedicineGuideResolver.loadAllGuides(latestCtx)
+        } else {
+            emptyList()
+        }
+        if (latestCuratedGuides.isNotEmpty()) {
+            val refreshedItems = latestCuratedGuides.map { it.toDrugSummary(isHindi) }
+            val refreshedIds = refreshedItems.mapTo(HashSet()) { it.id }
+            val refreshedThumbs = loadThumbnailsFor(latestCtx, refreshedItems, latestCuratedGuides.associateBy { it.id })
+            _uiState.update {
+                it.copy(
+                    results = refreshedItems,
+                    verifiedGuideIds = refreshedIds,
+                    thumbnails = refreshedThumbs,
+                    isLoading = false,
+                    isEmpty = false,
+                    errorType = null
+                )
+            }
+            return
+        }
         when (apiResult) {
             is DrugInfoSearchResult.Success -> {
                 val localizedItems = apiResult.items.map { localizeApiSummary(it, isHindi) }
-                val thumbs = loadThumbnailsFor(ctx, localizedItems)
+                val thumbs = loadThumbnailsFor(latestCtx, localizedItems)
                 _uiState.update {
                     it.copy(
                         results = localizedItems,

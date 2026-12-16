@@ -61,6 +61,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalDrink
@@ -157,6 +158,7 @@ fun HomeScreen(
     onNavigateToNotifications: () -> Unit = {},
     onNavigateToDawaiJaankari: () -> Unit = {},
     onNavigateToAiAssistant: () -> Unit = {},
+    onNavigateToFeedback: () -> Unit = {},
     onAddMedicine: () -> Unit,
     onExitApp: () -> Unit
 ) {
@@ -804,6 +806,58 @@ fun HomeScreen(
                                 }
                             }
                         }
+                    }
+                }
+
+                // 4. Feedback Card
+                item {
+                    EmeraldCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 20.dp,
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            EmeraldIconBox(
+                                size = 44.dp,
+                                cornerRadius = 14.dp,
+                                containerColor = palette.accentSoft,
+                                borderColor = palette.cardBorder
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Feedback,
+                                    contentDescription = null,
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.feedback_card_title),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = palette.textPrimary
+                                )
+                                Text(
+                                    text = stringResource(R.string.feedback_card_subtitle),
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontSize = 16.sp
+                                    ),
+                                    color = palette.textSecondary
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        EmeraldPillButton(
+                            text = stringResource(R.string.feedback_card_button),
+                            onClick = onNavigateToFeedback,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }

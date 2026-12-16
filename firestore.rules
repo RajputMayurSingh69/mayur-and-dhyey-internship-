@@ -87,6 +87,15 @@ service cloud.firestore {
     // Subcollection: users/{userId}/usage/{usageId}
     // Access: Cloud Functions / Admin SDK only (all client access denied)
     //
+    // Collection: feedback
+    // Document ID: {feedbackId} (auto-generated)
+    // Fields:
+    //   - userId: string (required, 1..100 chars, must equal request.auth.uid)
+    //   - message: string (required, 1..1000 chars, trimmed non-empty)
+    //   - appVersion: string (required, 1..50 chars, trimmed non-empty)
+    //   - createdAt: timestamp (required, must equal request.time server timestamp)
+    // Access: Authenticated users may create only; read, update, and delete denied for all clients
+    //
     // ===============================================================
 
     // ===============================================================
@@ -420,6 +429,32 @@ service cloud.firestore {
              (!('userId' in data) || data.userId == userId);
     }
 
+    // Validate feedback submission schema and constraints
+    function isValidFeedback(data) {
+      let requiredFields = ['userId', 'message', 'appVersion', 'createdAt'];
+
+      return data.keys().hasAll(requiredFields) &&
+             data.keys().hasOnly(requiredFields) &&
+             // userId must match authenticated caller
+             data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 100 &&
+             data.userId == request.auth.uid &&
+             // message must be trimmed non-empty and within 1..1000 chars
+             data.message is string &&
+             data.message.size() >= 1 &&
+             data.message.size() <= 1000 &&
+             data.message.trim().size() >= 1 &&
+             // appVersion must be non-empty and within 1..50 chars
+             data.appVersion is string &&
+             data.appVersion.size() >= 1 &&
+             data.appVersion.size() <= 50 &&
+             data.appVersion.trim().size() >= 1 &&
+             // createdAt must be server timestamp
+             data.createdAt is timestamp &&
+             data.createdAt == request.time;
+    }
+
     // ===============================================================
     // Rules Definition (Deny by Default)
     // ===============================================================
@@ -484,6 +519,15 @@ service cloud.firestore {
       match /usage/{usageId} {
         allow read, write: if false;
       }
+    }
+
+    // User feedback submissions: authenticated users can create valid feedback only;
+    // only Admin SDK / Firebase Console can read, update, or delete feedback.
+    match /feedback/{feedbackId} {
+      allow read, update, delete: if false;
+      allow create: if isAuthenticated() &&
+                       isNotRateLimited(request.auth.uid) &&
+                       isValidFeedback(request.resource.data);
     }
   }
 }

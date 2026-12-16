@@ -155,6 +155,7 @@ object WidgetCacheSyncHelper {
         val dao = db.widgetDao()
         dao.clearAllTodayDoses()
         dao.clearAllPendingSyncs()
+        db.aiChatDao().clearAllMessages()
         try {
             MedMateWidget().updateAll(appContext)
         } catch (_: Exception) {

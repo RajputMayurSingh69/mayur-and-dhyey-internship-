@@ -117,10 +117,10 @@ class AiAssistantViewModel(
                 }
         }
         viewModelScope.launch {
-            val today = historyRepository.getTodayDateString()
             historyRepository.getHistoryStream(uid)
                 .catch { }
                 .collect { records ->
+                    val today = historyRepository.getTodayDateString()
                     contextSnapshot = contextSnapshot.copy(
                         todayRecords = records.filter { it.date == today }
                     )
@@ -166,6 +166,11 @@ class AiAssistantViewModel(
 
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    fun reportError(message: String) {
+        if (message.isBlank()) return
+        _uiState.update { it.copy(errorMessage = message) }
     }
 
     fun sendMessage(rawPrompt: String) {

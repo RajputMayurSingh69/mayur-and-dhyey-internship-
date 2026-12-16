@@ -12,6 +12,7 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.DrugInfoReposi
 import com.example.mayuranddhyeyinternshipproject.data.repository.DrugInfoRepositoryProvider
 import com.example.mayuranddhyeyinternshipproject.data.repository.DrugInfoSearchResult
 import com.example.mayuranddhyeyinternshipproject.data.repository.LegacyDataLocalizer
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -82,6 +83,7 @@ class MedicineInfoDetailViewModel(
 
     private var loadedMedicineId: String? = null
     private var loadedIsHindi: Boolean? = null
+    private var activeLoadJob: Job? = null
 
     fun load(medicineId: String, context: Context, forceReload: Boolean = false) {
         val isHindi = AppLanguageManager.isHindi()
@@ -100,7 +102,8 @@ class MedicineInfoDetailViewModel(
             )
         }
 
-        viewModelScope.launch {
+        activeLoadJob?.cancel()
+        activeLoadJob = viewModelScope.launch {
             if (medicineId.startsWith(VerifiedMedicineGuideResolver.GUIDE_ID_PREFIX)) {
                 val guide = VerifiedMedicineGuideResolver.findById(appContext, medicineId)
                 if (guide == null) {
@@ -118,7 +121,6 @@ class MedicineInfoDetailViewModel(
                     return@launch
                 }
 
-                val isHindi = AppLanguageManager.isHindi()
                 val bitmap = MedicineImageResolver.loadBitmapForMedicine(
                     context = appContext,
                     brandName = guide.displayName,

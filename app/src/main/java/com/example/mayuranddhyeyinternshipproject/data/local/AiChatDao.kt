@@ -20,4 +20,7 @@ interface AiChatDao {
 
     @Query("DELETE FROM ai_chat_messages WHERE userId = :userId")
     suspend fun clearMessages(userId: String)
+
+    @Query("DELETE FROM ai_chat_messages")
+    suspend fun clearAllMessages()
 }

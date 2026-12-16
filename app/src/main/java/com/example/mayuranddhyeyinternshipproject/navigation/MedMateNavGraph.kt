@@ -24,6 +24,7 @@ import com.example.mayuranddhyeyinternshipproject.ui.screens.ai.AiAssistantScree
 import com.example.mayuranddhyeyinternshipproject.ui.screens.auth.AuthTab
 import com.example.mayuranddhyeyinternshipproject.ui.screens.auth.AuthViewModel
 import com.example.mayuranddhyeyinternshipproject.ui.screens.auth.LoginScreen
+import com.example.mayuranddhyeyinternshipproject.ui.screens.feedback.FeedbackScreen
 import com.example.mayuranddhyeyinternshipproject.ui.screens.history.HistoryViewModel
 import com.example.mayuranddhyeyinternshipproject.ui.screens.history.MedicineHistoryScreen
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.HomeScreen
@@ -293,6 +294,7 @@ fun MedMateNavGraph(
                 onNavigateToNotifications = { navController.navigate(Screen.Notification.route) },
                 onNavigateToDawaiJaankari = { navigateToMainTab(Screen.DawaiJaankari.route) },
                 onNavigateToAiAssistant = { navController.navigate(Screen.AiAssistant.route) },
+                onNavigateToFeedback = { navController.navigate(Screen.Feedback.route) },
                 onAddMedicine = {
                     navController.navigate(Screen.MedicineDetails.createRoute("new"))
                 },
@@ -455,6 +457,16 @@ fun MedMateNavGraph(
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToAddMedicineWithPrefill = {
                     navController.navigate(Screen.MedicineDetails.createRoute("new"))
+                }
+            )
+        }
+
+        // Feedback Screen
+        composable(Screen.Feedback.route) {
+            FeedbackScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onFeedbackSubmitted = {
+                    navController.popBackStack(Screen.Home.route, inclusive = false)
                 }
             )
         }

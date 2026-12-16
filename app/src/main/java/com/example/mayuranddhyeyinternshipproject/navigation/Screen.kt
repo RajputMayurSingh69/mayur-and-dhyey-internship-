@@ -28,4 +28,5 @@ sealed class Screen(val route: String) {
         fun createRoute(medicineId: String) = "medicine_info_detail/$medicineId"
     }
     object AiAssistant : Screen("ai_assistant")
+    object Feedback : Screen("feedback")
 }

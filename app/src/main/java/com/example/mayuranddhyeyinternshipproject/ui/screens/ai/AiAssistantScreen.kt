@@ -83,6 +83,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mayuranddhyeyinternshipproject.data.model.AiMedicinePrefillHolder
 import com.example.mayuranddhyeyinternshipproject.data.model.ScannedMedicineDraft
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
@@ -135,6 +136,13 @@ fun AiAssistantScreen(
         if (uri != null) {
             pendingCameraUri = uri
             takePictureLauncher.launch(uri)
+        } else {
+            viewModel.reportError(
+                AppLanguageManager.tr(
+                    "Unable to open camera capture. Please check storage and try again.",
+                    "कैमरा कैप्चर शुरू नहीं हो सका। कृपया पुनः प्रयास करें।"
+                )
+            )
         }
     }
 
@@ -143,6 +151,13 @@ fun AiAssistantScreen(
     ) { granted ->
         if (granted) {
             launchCameraCapture()
+        } else {
+            viewModel.reportError(
+                AppLanguageManager.tr(
+                    "Camera permission is required to scan medicine strips. You can also choose a photo from Gallery.",
+                    "दवाई की स्ट्रिप स्कैन करने के लिए कैमरा अनुमति आवश्यक है। आप गैलरी से भी फोटो चुन सकते हैं।"
+                )
+            )
         }
     }
 
@@ -396,6 +411,46 @@ fun AiAssistantScreen(
                     if (uiState.isSending) {
                         item(key = "typing_indicator") {
                             AiThinkingBubble()
+                        }
+                    }
+                }
+
+                // Error Banner (e.g., image load failure, camera permission denied, AI error)
+                AnimatedVisibility(visible = uiState.errorMessage != null) {
+                    uiState.errorMessage?.let { errMsg ->
+                        val errTint = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
+                        EmeraldCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            containerColor = StatusError.copy(alpha = if (palette.isDark) 0.16f else 0.08f),
+                            borderColor = errTint.copy(alpha = 0.35f),
+                            showGlow = false,
+                            cornerRadius = 14.dp,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = errMsg,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = errTint,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { viewModel.clearError() },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = tr("Dismiss", "बंद करें"),
+                                        tint = errTint,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -901,6 +956,11 @@ private fun AiThinkingBubble() {
 private fun createTempScanUri(context: Context): Uri? {
     return try {
         val dir = File(context.cacheDir, "ai_scans").apply { mkdirs() }
+        dir.listFiles()?.forEach { old ->
+            if (old.isFile && old.name.startsWith("rx_scan_")) {
+                old.delete()
+            }
+        }
         val file = File(dir, "rx_scan_${System.currentTimeMillis()}.jpg")
         FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     } catch (_: Exception) {
