@@ -66,6 +66,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mayuranddhyeyinternshipproject.data.model.AiMedicinePrefillHolder
 import com.example.mayuranddhyeyinternshipproject.data.model.MedicineForm
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
@@ -144,14 +145,33 @@ fun MedicineDetailsScreen(
 
     var showPharmacyPicker by remember { mutableStateOf(false) }
     var expandedMedSection by rememberSaveable { mutableStateOf<String?>(null) }
+    var hasAppliedAiPrefill by rememberSaveable { mutableStateOf(false) }
 
     fun toggleMedSection(key: String) {
         expandedMedSection = if (expandedMedSection == key) null else key
     }
 
-    // Load initial medicine if editing
+    // Load initial medicine if editing, or apply AI scanned prefill if adding new
     LaunchedEffect(medicineId) {
         medicineViewModel.loadMedicine(medicineId)
+        if (isNew && !hasAppliedAiPrefill) {
+            AiMedicinePrefillHolder.consume()?.let { draft ->
+                hasAppliedAiPrefill = true
+                name = draft.name
+                dosage = draft.dosage
+                selectedForm = draft.form
+                notes = draft.notes
+                TimeSlot.entries.forEach { slot ->
+                    if (draft.suggestedSlots.contains(slot)) {
+                        val defaultTime = uiState.userDefaultTimes[slot.name]?.takeIf { it.isNotBlank() }
+                            ?: String.format("%02d:%02d", slot.defaultHour, slot.defaultMinute)
+                        slotTimes[slot.name] = defaultTime
+                    } else {
+                        slotTimes[slot.name] = ""
+                    }
+                }
+            }
+        }
     }
 
     // Populate fields when medicine is loaded, or apply user's personalized Q&A default times for new meds
@@ -186,14 +206,11 @@ fun MedicineDetailsScreen(
                 slotTimes[slot.name] = med.reminderTimes[slot.name] ?: ""
             }
         } else if (isNew) {
-            uiState.userDefaultTimes[TimeSlot.MORNING.name]?.takeIf { it.isNotBlank() }?.let {
-                if (!slotTimes[TimeSlot.MORNING.name].isNullOrBlank()) {
-                    slotTimes[TimeSlot.MORNING.name] = it
-                }
-            }
-            uiState.userDefaultTimes[TimeSlot.NIGHT.name]?.takeIf { it.isNotBlank() }?.let {
-                if (!slotTimes[TimeSlot.NIGHT.name].isNullOrBlank()) {
-                    slotTimes[TimeSlot.NIGHT.name] = it
+            TimeSlot.entries.forEach { slot ->
+                if (!slotTimes[slot.name].isNullOrBlank()) {
+                    uiState.userDefaultTimes[slot.name]?.takeIf { it.isNotBlank() }?.let {
+                        slotTimes[slot.name] = it
+                    }
                 }
             }
         }

@@ -20,6 +20,7 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
+import com.example.mayuranddhyeyinternshipproject.ui.screens.ai.AiAssistantScreen
 import com.example.mayuranddhyeyinternshipproject.ui.screens.auth.AuthTab
 import com.example.mayuranddhyeyinternshipproject.ui.screens.auth.AuthViewModel
 import com.example.mayuranddhyeyinternshipproject.ui.screens.auth.LoginScreen
@@ -291,6 +292,7 @@ fun MedMateNavGraph(
                 onNavigateToProfile = { navigateToMainTab(Screen.Profile.route) },
                 onNavigateToNotifications = { navController.navigate(Screen.Notification.route) },
                 onNavigateToDawaiJaankari = { navigateToMainTab(Screen.DawaiJaankari.route) },
+                onNavigateToAiAssistant = { navController.navigate(Screen.AiAssistant.route) },
                 onAddMedicine = {
                     navController.navigate(Screen.MedicineDetails.createRoute("new"))
                 },
@@ -444,6 +446,16 @@ fun MedMateNavGraph(
             MedicineInfoDetailScreen(
                 medicineId = medId,
                 onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        // MedMate AI Health Assistant & Prescription Scanner
+        composable(Screen.AiAssistant.route) {
+            AiAssistantScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToAddMedicineWithPrefill = {
+                    navController.navigate(Screen.MedicineDetails.createRoute("new"))
+                }
             )
         }
     }

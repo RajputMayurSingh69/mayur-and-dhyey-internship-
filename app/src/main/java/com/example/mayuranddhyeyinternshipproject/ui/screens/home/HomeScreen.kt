@@ -57,6 +57,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Favorite
@@ -155,6 +156,7 @@ fun HomeScreen(
     onNavigateToProfile: () -> Unit,
     onNavigateToNotifications: () -> Unit = {},
     onNavigateToDawaiJaankari: () -> Unit = {},
+    onNavigateToAiAssistant: () -> Unit = {},
     onAddMedicine: () -> Unit,
     onExitApp: () -> Unit
 ) {
@@ -539,6 +541,69 @@ fun HomeScreen(
                         takenDoses = uiState.takenDosesToday,
                         onAddMedicineClick = onAddMedicine
                     )
+                }
+
+                // 1A. MedMate AI Assistant & Prescription Scanner Card
+                item {
+                    EmeraldCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        elevated = true,
+                        onClick = onNavigateToAiAssistant,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 10.dp)
+                            ) {
+                                EmeraldIconBox(
+                                    size = 42.dp,
+                                    cornerRadius = 14.dp,
+                                    containerColor = palette.accentSoft,
+                                    borderColor = palette.cardBorder,
+                                    glowColor = palette.cardGlow
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = tr("MedMate AI Assistant", "MedMate AI सहायक"),
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontFamily = PlusJakartaSansFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = palette.textPrimary
+                                    )
+                                    Text(
+                                        text = tr(
+                                            "Ask about doses or scan Rx photo",
+                                            "दवाओं पर पूछें या पर्चा स्कैन करें"
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                                        color = palette.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            EmeraldPillButton(
+                                text = tr("Ask AI", "AI से पूछें"),
+                                onClick = onNavigateToAiAssistant
+                            )
+                        }
+                    }
                 }
 
                 // 1B. Personalized Wellness & Care Focus Card (from 10-question onboarding)

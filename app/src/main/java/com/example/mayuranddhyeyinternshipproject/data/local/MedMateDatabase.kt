@@ -4,16 +4,19 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.room.withTransaction
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [TodayDose::class, PendingSync::class],
-    version = 1,
+    entities = [TodayDose::class, PendingSync::class, AiChatMessageEntity::class],
+    version = 2,
     exportSchema = false
 )
 abstract class MedMateDatabase : RoomDatabase() {
 
     abstract fun widgetDao(): MedMateWidgetDao
+    abstract fun aiChatDao(): AiChatDao
 
     /**
      * Synchronizes today's doses from the Home screen snapshot into Room while preserving any
@@ -82,6 +85,25 @@ abstract class MedMateDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: MedMateDatabase? = null
 
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_chat_messages` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `userId` TEXT NOT NULL,
+                        `role` TEXT NOT NULL,
+                        `text` TEXT NOT NULL,
+                        `scannedMedicineJson` TEXT,
+                        `hasImageAttachment` INTEGER NOT NULL,
+                        `isError` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): MedMateDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -89,6 +111,7 @@ abstract class MedMateDatabase : RoomDatabase() {
                     MedMateDatabase::class.java,
                     "medmate_widget.db"
                 )
+                    .addMigrations(MIGRATION_1_2)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }
