@@ -1,13 +1,18 @@
 package com.example.mayuranddhyeyinternshipproject.data.model
 
 import com.example.mayuranddhyeyinternshipproject.data.repository.AiAssistantRepository
+import com.example.mayuranddhyeyinternshipproject.data.repository.AiDailyQuotaPolicy
+import com.example.mayuranddhyeyinternshipproject.data.repository.AiDailyUsageRecord
+import com.example.mayuranddhyeyinternshipproject.data.repository.AiQuotaLevel
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.MedMateAiContextSnapshot
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.TimeZone
 
 class AiScanResultParserTest {
 
@@ -114,5 +119,53 @@ class AiScanResultParserTest {
 
         val hindiPrompt = repo.buildSystemPrompt(AppLanguage.HINDI)
         assertTrue(hindiPrompt.contains("Hindi"))
+        assertTrue(hindiPrompt.contains("STRICT DOMAIN"))
+        assertTrue(hindiPrompt.contains("NEVER VOLUNTEER"))
+    }
+
+    @Test
+    fun shouldIncludeScheduleContext_onlyTriggersForPersonalOrScheduleQueries() {
+        val repo = AiAssistantRepository()
+        assertFalse(repo.shouldIncludeScheduleContext("hi"))
+        assertFalse(repo.shouldIncludeScheduleContext("What is Paracetamol used for?"))
+        assertFalse(repo.shouldIncludeScheduleContext("What is the pharmacology of Paracetamol?"))
+        assertFalse(repo.shouldIncludeScheduleContext("Tell me about cardiology"))
+        assertFalse(repo.shouldIncludeScheduleContext("Who won the cricket match?"))
+        assertTrue(repo.shouldIncludeScheduleContext("Which medicines are left for me today?"))
+        assertTrue(repo.shouldIncludeScheduleContext("Check my low stock medicines"))
+        assertTrue(repo.shouldIncludeScheduleContext("Aaj meri kaunsi dawai baaki hai?"))
+    }
+
+    @Test
+    fun dailyQuotaPolicy_tracksNormalLowExhaustedAndDayReset() {
+        val tz = TimeZone.getTimeZone("UTC")
+        val day1Millis = 1_765_843_200_000L // 2025-12-16
+        val day2Millis = day1Millis + 24L * 60L * 60L * 1000L
+
+        var record = AiDailyUsageRecord()
+        val initial = AiDailyQuotaPolicy.evaluate(record, day1Millis, tz)
+        assertEquals(AiQuotaLevel.NORMAL, initial.level)
+        assertEquals(AiDailyQuotaPolicy.DAILY_REQUEST_LIMIT, initial.requestsRemaining)
+        assertTrue(initial.canSend)
+
+        // Consume enough requests to enter LOW threshold (<= 25% remaining)
+        repeat(19) {
+            record = AiDailyQuotaPolicy.recordSuccess(record, tokensConsumed = 500, nowMillis = day1Millis, timeZone = tz)
+        }
+        val lowStatus = AiDailyQuotaPolicy.evaluate(record, day1Millis, tz)
+        assertEquals(AiQuotaLevel.LOW, lowStatus.level)
+        assertTrue(lowStatus.canSend)
+
+        // Exhaust tokens completely
+        record = AiDailyQuotaPolicy.recordSuccess(record, tokensConsumed = 35_000, nowMillis = day1Millis, timeZone = tz)
+        val exhaustedStatus = AiDailyQuotaPolicy.evaluate(record, day1Millis, tz)
+        assertEquals(AiQuotaLevel.EXHAUSTED, exhaustedStatus.level)
+        assertFalse(exhaustedStatus.canSend)
+
+        // Next day resets cleanly to NORMAL
+        val nextDayStatus = AiDailyQuotaPolicy.evaluate(record, day2Millis, tz)
+        assertEquals(AiQuotaLevel.NORMAL, nextDayStatus.level)
+        assertEquals(AiDailyQuotaPolicy.DAILY_REQUEST_LIMIT, nextDayStatus.requestsRemaining)
+        assertTrue(nextDayStatus.canSend)
     }
 }

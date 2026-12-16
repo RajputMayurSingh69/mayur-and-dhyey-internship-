@@ -96,6 +96,26 @@ class SecurityPreferences(context: Context) {
             .apply()
     }
 
+    fun getAiDailyUsage(userId: String): AiDailyUsageRecord {
+        val suffix = emailQuotaKeySuffix(userId.ifBlank { "guest" })
+        return AiDailyUsageRecord(
+            dayKey = prefs.getString("${KEY_AI_DAY_PREFIX}$suffix", "") ?: "",
+            requestsUsed = prefs.getInt("${KEY_AI_REQ_PREFIX}$suffix", 0),
+            tokensUsed = prefs.getInt("${KEY_AI_TOK_PREFIX}$suffix", 0),
+            lowWarningShownForDay = prefs.getBoolean("${KEY_AI_WARN_PREFIX}$suffix", false)
+        )
+    }
+
+    fun saveAiDailyUsage(userId: String, record: AiDailyUsageRecord) {
+        val suffix = emailQuotaKeySuffix(userId.ifBlank { "guest" })
+        prefs.edit()
+            .putString("${KEY_AI_DAY_PREFIX}$suffix", record.dayKey)
+            .putInt("${KEY_AI_REQ_PREFIX}$suffix", record.requestsUsed)
+            .putInt("${KEY_AI_TOK_PREFIX}$suffix", record.tokensUsed)
+            .putBoolean("${KEY_AI_WARN_PREFIX}$suffix", record.lowWarningShownForDay)
+            .apply()
+    }
+
     private fun emailQuotaKeySuffix(email: String): String {
         val normalized = email.trim().lowercase(Locale.ROOT)
         if (normalized.isEmpty()) return ""
@@ -120,5 +140,9 @@ class SecurityPreferences(context: Context) {
         private const val KEY_PWD_RESET_COUNT_PREFIX = "pref_pwd_reset_count_"
         private const val KEY_PWD_RESET_LAST_TS_PREFIX = "pref_pwd_reset_last_ts_"
         private const val KEY_PWD_RESET_LAST_DAY_PREFIX = "pref_pwd_reset_last_day_"
+        private const val KEY_AI_DAY_PREFIX = "pref_ai_day_"
+        private const val KEY_AI_REQ_PREFIX = "pref_ai_req_"
+        private const val KEY_AI_TOK_PREFIX = "pref_ai_tok_"
+        private const val KEY_AI_WARN_PREFIX = "pref_ai_warn_"
     }
 }

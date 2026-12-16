@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,15 +43,18 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -83,6 +87,8 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mayuranddhyeyinternshipproject.data.model.AiMedicinePrefillHolder
 import com.example.mayuranddhyeyinternshipproject.data.model.ScannedMedicineDraft
+import com.example.mayuranddhyeyinternshipproject.data.repository.AiQuotaLevel
+import com.example.mayuranddhyeyinternshipproject.data.repository.AiQuotaStatus
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
@@ -109,6 +115,7 @@ fun AiAssistantScreen(
     var inputText by rememberSaveable { mutableStateOf("") }
     var showScanSourceDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
+    var showPhotoEditor by remember { mutableStateOf(false) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
 
     val listState = rememberLazyListState()
@@ -315,6 +322,19 @@ fun AiAssistantScreen(
         )
     }
 
+    if (showPhotoEditor) {
+        uiState.pendingScanBitmap?.let { bmp ->
+            PhotoCropRotateDialog(
+                sourceBitmap = bmp,
+                onDismiss = { showPhotoEditor = false },
+                onApply = { editedBitmap ->
+                    showPhotoEditor = false
+                    viewModel.updatePendingImage(editedBitmap)
+                }
+            )
+        }
+    }
+
     EmeraldScreenBackground {
         Scaffold(
             topBar = {
@@ -363,7 +383,12 @@ fun AiAssistantScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Daily AI Token & Quota Bar (with automatic low-quota warning)
+                AiDailyQuotaBanner(quota = uiState.quotaStatus)
+
+                Spacer(modifier = Modifier.height(8.dp))
 
                 // Chat Messages List or Welcome Suggestions
                 LazyColumn(
@@ -400,9 +425,33 @@ fun AiAssistantScreen(
                     }
                 }
 
-                // Pending Scanned Photo Preview
+                // Pending Scanned Photo Preview (with direct Edit / Crop & Rotate button)
                 AnimatedVisibility(visible = uiState.pendingScanBitmap != null || uiState.isDecodingImage) {
-                    uiState.pendingScanBitmap?.let { bmp ->
+                    val bmp = uiState.pendingScanBitmap
+                    if (bmp == null) {
+                        EmeraldCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            cornerRadius = 16.dp,
+                            showGlow = false,
+                            contentPadding = PaddingValues(12.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(
+                                    color = palette.accent,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = tr("Loading photo...", "फोटो लोड हो रही है..."),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = palette.textSecondary
+                                )
+                            }
+                        }
+                    } else {
                         EmeraldCard(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -423,9 +472,14 @@ fun AiAssistantScreen(
                                         .size(52.dp)
                                         .clip(RoundedCornerShape(10.dp))
                                         .border(1.dp, palette.cardBorder, RoundedCornerShape(10.dp))
+                                        .clickable { showPhotoEditor = true }
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { showPhotoEditor = true }
+                                ) {
                                     Text(
                                         text = tr("Photo ready to scan", "स्कैन के लिए फोटो तैयार"),
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
@@ -433,12 +487,40 @@ fun AiAssistantScreen(
                                     )
                                     Text(
                                         text = tr(
-                                            "Tap Send to extract medicine details",
-                                            "दवा की जानकारी निकालने के लिए भेजें दबाएं"
+                                            "Tap Edit to crop/rotate or Send to scan",
+                                            "क्रॉप/घुमाने के लिए संपादित करें या भेजें दबाएं"
                                         ),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = palette.textSecondary
+                                        color = palette.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
+                                }
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { showPhotoEditor = true },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = palette.accentSoft,
+                                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.4f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Crop,
+                                            contentDescription = tr("Edit photo", "फोटो संपादित करें"),
+                                            tint = palette.accent,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = tr("Edit", "संपादित"),
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = palette.accent
+                                        )
+                                    }
                                 }
                                 IconButton(onClick = { viewModel.clearPendingImage() }) {
                                     Icon(
@@ -510,7 +592,9 @@ fun AiAssistantScreen(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    val canSend = !uiState.isSending && (inputText.isNotBlank() || uiState.pendingScanBitmap != null)
+                    val canSend = uiState.quotaStatus.canSend &&
+                        !uiState.isSending &&
+                        (inputText.isNotBlank() || uiState.pendingScanBitmap != null)
                     Box(
                         modifier = Modifier
                             .size(46.dp)
@@ -559,7 +643,8 @@ private fun AiTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 36.dp, start = 16.dp, end = 16.dp, bottom = 10.dp),
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         EmeraldIconBox(
@@ -609,6 +694,101 @@ private fun AiTopBar(
                     modifier = Modifier.size(20.dp)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun AiDailyQuotaBanner(quota: AiQuotaStatus) {
+    val palette = MedMateColors.current
+    val isLow = quota.level == AiQuotaLevel.LOW
+    val isExhausted = quota.level == AiQuotaLevel.EXHAUSTED
+    val statusColor = when {
+        isExhausted -> if (palette.isDark) Color(0xFFFCA5A5) else StatusError
+        isLow -> palette.refillWarningText
+        else -> palette.accent
+    }
+    val containerColor = when {
+        isExhausted -> StatusError.copy(alpha = if (palette.isDark) 0.16f else 0.08f)
+        isLow -> palette.refillWarningBg
+        else -> palette.card
+    }
+    val borderColor = when {
+        isExhausted -> StatusError.copy(alpha = 0.40f)
+        isLow -> palette.refillWarningText.copy(alpha = 0.45f)
+        else -> palette.cardBorder
+    }
+
+    EmeraldCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        containerColor = containerColor,
+        borderColor = borderColor,
+        showGlow = false,
+        cornerRadius = 14.dp,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isLow || isExhausted) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = statusColor,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                }
+                Text(
+                    text = tr(
+                        "Daily AI Quota: ${quota.requestsRemaining}/${quota.requestLimit} left",
+                        "दैनिक AI कोटा: ${quota.requestsRemaining}/${quota.requestLimit} शेष"
+                    ),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = if (isLow || isExhausted) statusColor else palette.textPrimary
+                )
+            }
+            Text(
+                text = tr(
+                    "${quota.tokensRemaining} / ${quota.tokenLimit} tok",
+                    "${quota.tokensRemaining} / ${quota.tokenLimit} टोकन"
+                ),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.textSecondary
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        LinearProgressIndicator(
+            progress = { quota.remainingFraction },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(CircleShape),
+            color = statusColor,
+            trackColor = palette.ringTrack
+        )
+        if (isLow || isExhausted) {
+            Spacer(modifier = Modifier.height(5.dp))
+            Text(
+                text = if (isExhausted) {
+                    tr(
+                        "Daily token limit reached. Quota resets automatically tomorrow.",
+                        "आज की दैनिक टोकन सीमा समाप्त हो गई है। कोटा कल अपने आप रीसेट होगा।"
+                    )
+                } else {
+                    tr(
+                        "Low token warning: Use focused medicine questions so today's quota lasts.",
+                        "कम टोकन चेतावनी: कृपया केवल ज़रूरी दवाइयों के सवाल पूछें।"
+                    )
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = statusColor
+            )
         }
     }
 }

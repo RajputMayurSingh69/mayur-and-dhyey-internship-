@@ -527,6 +527,7 @@ class AuthRepository(
 
     fun signOut(context: Context? = null) {
         auth.signOut()
+        com.example.mayuranddhyeyinternshipproject.data.model.AiMedicinePrefillHolder.consume()
         NotificationRepository.clearSessionFlow()
         TopNotificationBannerState.dismiss()
         TopNotificationBannerState.updateNextDoseText(null)
@@ -553,6 +554,12 @@ class AuthRepository(
                 com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler(appContext)
                     .cancelAllScheduledReminders()
                 MedicineStockStatePrefs.clearAll(appContext)
+            } catch (ignored: Exception) {}
+            try {
+                val scanDir = java.io.File(appContext.cacheDir, "ai_scans")
+                if (scanDir.exists()) {
+                    scanDir.deleteRecursively()
+                }
             } catch (ignored: Exception) {}
             try {
                 val notificationRepo = NotificationRepository(appContext)
