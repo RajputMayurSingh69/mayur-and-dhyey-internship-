@@ -46,7 +46,7 @@ class AiAssistantRepository {
         private const val TEXT_TIMEOUT_MS = 20_000L
         private const val SCAN_TIMEOUT_MS = 30_000L
         private val SCHEDULE_CONTEXT_REGEX = Regex(
-            pattern = "\\b(my|mine|meri|mera|mere|mujhe|apni|apna|apne|today|aaj|tonight|schedule|routine|slot|slots|pending|remaining|left|taken|missed|baaki|baki|stock|refill|khatam|kitni|kitne|bache|bachi|kaunsi|konsi|kab leni|kab khani|remind|reminder|alarm|bp|blood pressure|sugar|glucose|sleep|neend|wellness|log|logs|history|adherence|report|summary|profile|saved|current)\\b",
+            pattern = "\\b(my|mine|meri|mera|mere|mujhe|apni|apna|apne|today|aaj|tonight|schedule|routine|slot|slots|pending|remaining|left|taken|missed|baaki|baki|stock|refill|khatam|kitni|kitne|bache|bachi|kaunsi|konsi|kab leni|kab khani|remind|reminder|alarm|bp|blood pressure|sugar|glucose|sleep|neend|wellness|log|logs|history|adherence|report|summary|profile|saved|current)\\b|(?:आज|मेरी|मेरा|मेरे|मुझे|अपनी|अपना|अपने|खुराक|स्टॉक|रिफिल|बाकी|छूट|ली गई|मौजूदा|कौनसी|सुबह|दोपहर|शाम|रात|बीपी|शुगर|ग्लूकोज|नींद|लॉग|सारांश|रिपोर्ट)",
             options = setOf(RegexOption.IGNORE_CASE)
         )
     }

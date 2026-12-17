@@ -134,6 +134,12 @@ class AiScanResultParserTest {
         assertTrue(repo.shouldIncludeScheduleContext("Which medicines are left for me today?"))
         assertTrue(repo.shouldIncludeScheduleContext("Check my low stock medicines"))
         assertTrue(repo.shouldIncludeScheduleContext("Aaj meri kaunsi dawai baaki hai?"))
+        assertTrue(repo.shouldIncludeScheduleContext("आज मेरी कौनसी दवाइयां लेनी बाकी हैं?"))
+        assertTrue(repo.shouldIncludeScheduleContext("मेरी कम स्टॉक वाली दवाइयां चेक करें"))
+        assertTrue(repo.shouldIncludeScheduleContext("मेरी मौजूदा दवाइयां और उनका समय समझाएं"))
+        assertTrue(repo.shouldIncludeScheduleContext("मेरे हाल के BP और शुगर लॉग का सारांश बताएं"))
+        assertFalse(repo.shouldIncludeScheduleContext("नमस्ते"))
+        assertFalse(repo.shouldIncludeScheduleContext("पैरासिटामोल किस काम आती है?"))
     }
 
     @Test
