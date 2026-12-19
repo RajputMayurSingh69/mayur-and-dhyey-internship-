@@ -2,7 +2,14 @@ package com.example.mayuranddhyeyinternshipproject.ui.components
 
 import android.graphics.BlurMaskFilter
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -16,22 +23,27 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -57,7 +69,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,19 +88,28 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import com.example.mayuranddhyeyinternshipproject.R
 import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
@@ -546,94 +570,340 @@ fun EmeraldStatusBadge(
     }
 }
 
-data class EmeraldNavItem(
+data class LiquidNavItem(
+    val route: String,
     val label: String,
-    val icon: ImageVector,
-    val selected: Boolean,
-    val onClick: () -> Unit
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
 )
 
+private object LiquidNavMotionRegistry {
+    var lastSelectedIndex: Int = -1
+}
+
 /**
- * Shared Emerald Bioluminescent bottom navigation bar with hairline top border and active glow.
+ * Liquid Wave Curve bottom navigation bar (Style 1) with morphed cubic Bezier wave cutout,
+ * spring-animated floating orb, lifted active icon, and MedMate Emerald Bioluminescent tokens.
  */
 @Composable
-fun EmeraldBottomBar(
-    items: List<EmeraldNavItem>,
+fun LiquidWaveBottomNav(
+    items: List<LiquidNavItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (items.isEmpty()) return
+
     val palette = MedMateColors.current
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(palette.bottomNavBg)
-    ) {
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = palette.bottomNavBorder
+    val isDark = palette.isDark
+
+    val navBackground = if (isDark) Color(0xFF0C1916) else Color(0xFFFFFFFF)
+    val topBorderColor = if (isDark) Color(0x2434D399) else Color(0x140F2620)
+    val primaryColor = if (isDark) Color(0xFF2EE59D) else Color(0xFF0F766E)
+    val tealColor = Color(0xFF14B8A6)
+    val inactiveColor = if (isDark) Color(0xFF8FB8AA) else Color(0xFF4B6B63)
+    val shadowBlack = Color.Black.copy(alpha = 0.08f)
+
+    val safeSelectedIndex = selectedIndex.coerceIn(0, items.lastIndex)
+    val density = LocalDensity.current
+    var navWidthPx by remember { mutableFloatStateOf(0f) }
+
+    val previousIndex = remember(safeSelectedIndex) {
+        val prev = LiquidNavMotionRegistry.lastSelectedIndex
+        if (prev in items.indices) prev else safeSelectedIndex
+    }
+    var hasInitialized by remember { mutableIntStateOf(-1) }
+    val cxAnimatable = remember { Animatable(0f) }
+
+    val springSpec = remember {
+        spring<Float>(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
         )
-        Row(
+    }
+
+    LaunchedEffect(navWidthPx, safeSelectedIndex, items.size) {
+        if (navWidthPx <= 0f) return@LaunchedEffect
+        val colWidth = navWidthPx / items.size.toFloat()
+        val targetCx = colWidth * (safeSelectedIndex + 0.5f)
+        if (hasInitialized < 0) {
+            val startCx = colWidth * (previousIndex + 0.5f)
+            cxAnimatable.snapTo(startCx)
+            hasInitialized = 1
+            if (previousIndex != safeSelectedIndex) {
+                cxAnimatable.animateTo(targetValue = targetCx, animationSpec = springSpec)
+            }
+        } else {
+            cxAnimatable.animateTo(targetValue = targetCx, animationSpec = springSpec)
+        }
+        LiquidNavMotionRegistry.lastSelectedIndex = safeSelectedIndex
+    }
+
+    val curveHeightDp = 68.dp
+    val totalNavHeightDp = 80.dp
+    val orbSizeDp = 44.dp
+    val orbRadiusPx = with(density) { (orbSizeDp / 2f).toPx() }
+    val orbTopPx = with(density) { (-6).dp.toPx().roundToInt() }
+    val orbSizePx = with(density) { orbSizeDp.toPx() }
+    val orbBlurPx = with(density) { 22.dp.toPx() }
+    val orbGlowOffsetYPx = with(density) { 10.dp.toPx() }
+    val orbInsetHighlightWidthPx = with(density) { 2.dp.toPx() }
+    val orbInsetRadiusPx = orbRadiusPx - orbInsetHighlightWidthPx / 2f
+
+    val curveFillPath = remember { Path() }
+    val curveStrokePath = remember { Path() }
+    val halfWidthPx = with(density) { 34.dp.toPx() }
+    val dipDepthPx = with(density) { 28.dp.toPx() }
+    val ctrl1Px = with(density) { 12.dp.toPx() }
+    val ctrl2Px = with(density) { 20.dp.toPx() }
+    val borderStrokeWidthPx = with(density) { 1.dp.toPx() }
+    val halfBorderPx = borderStrokeWidthPx / 2f
+    val dropBlurPx = with(density) { 18.dp.toPx() }
+    val dropOffsetYPx = with(density) { (-8).dp.toPx() }
+
+    val curveShadowPaint = remember(isDark) {
+        Paint().asFrameworkPaint().apply {
+            isAntiAlias = true
+            color = shadowBlack.toArgb()
+            if (dropBlurPx > 0f) {
+                maskFilter = BlurMaskFilter(dropBlurPx, BlurMaskFilter.Blur.NORMAL)
+            }
+        }
+    }
+
+    val orbShadowPaint = remember(primaryColor) {
+        Paint().asFrameworkPaint().apply {
+            isAntiAlias = true
+            color = primaryColor.copy(alpha = 0.35f).toArgb()
+            if (orbBlurPx > 0f) {
+                maskFilter = BlurMaskFilter(orbBlurPx, BlurMaskFilter.Blur.NORMAL)
+            }
+        }
+    }
+
+    val orbBrush = remember(primaryColor, tealColor, orbSizePx) {
+        Brush.linearGradient(
+            colors = listOf(primaryColor, tealColor),
+            start = Offset.Zero,
+            end = Offset(orbSizePx, orbSizePx)
+        )
+    }
+
+    val labelLiftSpring = remember {
+        spring<Dp>(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        )
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth()
+    ) {
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 4.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+                .height(totalNavHeightDp)
+                .onSizeChanged { navWidthPx = it.width.toFloat() }
         ) {
-            val isCompactBar = items.size > 5
-            items.forEach { item ->
-                val contentColor = if (item.selected) palette.accent else palette.textMuted
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Tab,
-                            onClick = item.onClick
-                        )
-                        .padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 34.dp, height = 26.dp)
-                            .then(
-                                if (item.selected && palette.isDark) {
-                                    Modifier.bioluminescentGlow(
-                                        glowColor = palette.accent.copy(alpha = 0.30f),
-                                        cornerRadius = 13.dp,
-                                        blurRadius = 10.dp
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.label,
-                            tint = contentColor,
-                            modifier = Modifier.size(if (isCompactBar) 20.dp else 22.dp)
+            val useCompactLabel = maxWidth < 370.dp
+            val labelFontSize = if (useCompactLabel) 8.sp else 9.sp
+
+            // 1. Bottom-anchored 68dp curved wave canvas with dynamic shadow and hairline border
+            Canvas(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(curveHeightDp)
+                    .zIndex(1f)
+            ) {
+                val w = size.width
+                val h = size.height
+                if (w <= 0f || h <= 0f) return@Canvas
+                val cx = if (cxAnimatable.value > 0f) {
+                    cxAnimatable.value
+                } else {
+                    (w / items.size.toFloat()) * (safeSelectedIndex + 0.5f)
+                }
+
+                curveFillPath.reset()
+                curveFillPath.moveTo(0f, 0f)
+                curveFillPath.lineTo(cx - halfWidthPx, 0f)
+                curveFillPath.cubicTo(
+                    cx - halfWidthPx + ctrl1Px, 0f,
+                    cx - ctrl2Px, dipDepthPx,
+                    cx, dipDepthPx
+                )
+                curveFillPath.cubicTo(
+                    cx + ctrl2Px, dipDepthPx,
+                    cx + halfWidthPx - ctrl1Px, 0f,
+                    cx + halfWidthPx, 0f
+                )
+                curveFillPath.lineTo(w, 0f)
+                curveFillPath.lineTo(w, h)
+                curveFillPath.lineTo(0f, h)
+                curveFillPath.close()
+
+                // Drop shadow (0, -8dp, 18dp, black 8%) hugging the live curve path
+                drawIntoCanvas { canvas ->
+                    canvas.nativeCanvas.save()
+                    canvas.nativeCanvas.translate(0f, dropOffsetYPx)
+                    canvas.nativeCanvas.drawPath(curveFillPath.asAndroidPath(), curveShadowPaint)
+                    canvas.nativeCanvas.restore()
+                }
+
+                drawPath(path = curveFillPath, color = navBackground)
+
+                // Crisp 1dp top border following the cubic dip wave
+                curveStrokePath.reset()
+                curveStrokePath.moveTo(0f, halfBorderPx)
+                curveStrokePath.lineTo(cx - halfWidthPx, halfBorderPx)
+                curveStrokePath.cubicTo(
+                    cx - halfWidthPx + ctrl1Px, halfBorderPx,
+                    cx - ctrl2Px, dipDepthPx + halfBorderPx,
+                    cx, dipDepthPx + halfBorderPx
+                )
+                curveStrokePath.cubicTo(
+                    cx + ctrl2Px, dipDepthPx + halfBorderPx,
+                    cx + halfWidthPx - ctrl1Px, halfBorderPx,
+                    cx + halfWidthPx, halfBorderPx
+                )
+                curveStrokePath.lineTo(w, halfBorderPx)
+                drawPath(
+                    path = curveStrokePath,
+                    color = topBorderColor,
+                    style = Stroke(width = borderStrokeWidthPx, cap = StrokeCap.Round)
+                )
+            }
+
+            // 2. Floating 44dp glowing orb centered on active cx, top = -6dp
+            Box(
+                modifier = Modifier
+                    .zIndex(2f)
+                    .offset {
+                        val fallbackCx = if (navWidthPx > 0f) {
+                            (navWidthPx / items.size.toFloat()) * (safeSelectedIndex + 0.5f)
+                        } else 0f
+                        val cx = if (cxAnimatable.value > 0f) cxAnimatable.value else fallbackCx
+                        IntOffset((cx - orbRadiusPx).roundToInt(), orbTopPx)
+                    }
+                    .size(orbSizeDp)
+                    .drawBehind {
+                        drawIntoCanvas { canvas ->
+                            canvas.nativeCanvas.drawCircle(
+                                size.width / 2f,
+                                size.height / 2f + orbGlowOffsetYPx,
+                                orbRadiusPx,
+                                orbShadowPaint
+                            )
+                        }
+                        drawCircle(brush = orbBrush, radius = orbRadiusPx)
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.25f),
+                            radius = orbInsetRadiusPx,
+                            style = Stroke(width = orbInsetHighlightWidthPx)
                         )
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = item.label,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = if (isCompactBar) 11.sp else 13.sp,
-                            fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Medium
-                        ),
-                        color = contentColor,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
+            )
+
+            // 3. Equal-width 6-column tab grid anchored in the bottom 68dp bar
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(curveHeightDp)
+                    .padding(top = 7.dp, bottom = 14.dp)
+                    .zIndex(3f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.forEachIndexed { index, item ->
+                    val isSelected = index == safeSelectedIndex
+                    val interactionSource = remember(index) { MutableInteractionSource() }
+                    val isPressed by interactionSource.collectIsPressedAsState()
+                    val pressScale by animateFloatAsState(
+                        targetValue = if (isPressed) 0.92f else 1f,
+                        animationSpec = tween(durationMillis = 100),
+                        label = "navPressScale"
                     )
+                    val iconLift by animateDpAsState(
+                        targetValue = if (isSelected) (-20).dp else 0.dp,
+                        animationSpec = labelLiftSpring,
+                        label = "navIconLift"
+                    )
+                    val iconTint by animateColorAsState(
+                        targetValue = if (isSelected) Color.White else inactiveColor,
+                        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+                        label = "navIconTint"
+                    )
+                    val labelColor by animateColorAsState(
+                        targetValue = if (isSelected) primaryColor else inactiveColor,
+                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                        label = "navLabelColor"
+                    )
+                    val labelAlpha by animateFloatAsState(
+                        targetValue = if (isSelected) 1f else 0.72f,
+                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                        label = "navLabelAlpha"
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = pressScale
+                                scaleY = pressScale
+                            }
+                            .semantics { contentDescription = item.label }
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                role = Role.Tab,
+                                onClick = { onSelect(index) }
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .graphicsLayer {
+                                    translationY = iconLift.toPx()
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
+                                contentDescription = null,
+                                tint = iconTint,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = item.label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = labelFontSize,
+                                lineHeight = (labelFontSize.value + 2f).sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                letterSpacing = (-0.15).sp
+                            ),
+                            color = labelColor.copy(alpha = labelAlpha),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
+
+        // Seamless bottom gesture inset extension so curved bar floats above system navigation bar
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(navBackground)
+                .windowInsetsBottomHeight(WindowInsets.navigationBars)
+        )
     }
 }
 

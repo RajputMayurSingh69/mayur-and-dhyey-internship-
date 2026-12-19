@@ -56,6 +56,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
@@ -70,6 +71,11 @@ import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Vaccines
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -128,17 +134,17 @@ import com.example.mayuranddhyeyinternshipproject.reminder.AlarmActionHandler
 import com.example.mayuranddhyeyinternshipproject.reminder.AlarmStateManager
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.DoseFeedbackDialog
-import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldBottomBar
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldFloatingAddButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
-import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldNavItem
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPillButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmptyStateView
 import com.example.mayuranddhyeyinternshipproject.ui.components.ExitConfirmationDialog
+import com.example.mayuranddhyeyinternshipproject.ui.components.LiquidNavItem
+import com.example.mayuranddhyeyinternshipproject.ui.components.LiquidWaveBottomNav
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateShareHelper
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.components.TopNotificationBannerState
@@ -1641,44 +1647,57 @@ fun MedMateBottomNavigation(
     onNavigateToMediInfo: () -> Unit = {},
     onNavigateToProfile: () -> Unit
 ) {
-    EmeraldBottomBar(
-        items = listOf(
-            EmeraldNavItem(
-                label = tr("Home", "होम"),
-                icon = Icons.Default.Home,
-                selected = selectedTab == BottomNavTab.HOME,
-                onClick = onNavigateToHome
-            ),
-            EmeraldNavItem(
-                label = tr("History", "इतिहास"),
-                icon = Icons.Default.History,
-                selected = selectedTab == BottomNavTab.HISTORY,
-                onClick = onNavigateToHistory
-            ),
-            EmeraldNavItem(
-                label = tr("Meds", "दवाइयां"),
-                icon = Icons.Default.Medication,
-                selected = selectedTab == BottomNavTab.MEDICINES,
-                onClick = onNavigateToMedicines
-            ),
-            EmeraldNavItem(
-                label = tr("Care", "देखभाल"),
-                icon = Icons.Default.Favorite,
-                selected = selectedTab == BottomNavTab.WELLNESS,
-                onClick = onNavigateToWellness
-            ),
-            EmeraldNavItem(
-                label = stringResource(R.string.medi_info_section_name),
-                icon = Icons.AutoMirrored.Filled.MenuBook,
-                selected = selectedTab == BottomNavTab.MEDI_INFO,
-                onClick = onNavigateToMediInfo
-            ),
-            EmeraldNavItem(
-                label = tr("Profile", "प्रोफ़ाइल"),
-                icon = Icons.Default.Person,
-                selected = selectedTab == BottomNavTab.PROFILE,
-                onClick = onNavigateToProfile
-            )
+    val items = listOf(
+        LiquidNavItem(
+            route = "home",
+            label = tr("Home", "होम"),
+            selectedIcon = Icons.Filled.Home,
+            unselectedIcon = Icons.Outlined.Home
+        ),
+        LiquidNavItem(
+            route = "history",
+            label = tr("History", "इतिहास"),
+            selectedIcon = Icons.Filled.History,
+            unselectedIcon = Icons.Outlined.History
+        ),
+        LiquidNavItem(
+            route = "medicines",
+            label = tr("Meds", "दवाइयां"),
+            selectedIcon = Icons.Filled.Medication,
+            unselectedIcon = Icons.Outlined.Medication
+        ),
+        LiquidNavItem(
+            route = "wellness",
+            label = tr("Care", "देखभाल"),
+            selectedIcon = Icons.Filled.Favorite,
+            unselectedIcon = Icons.Outlined.FavoriteBorder
+        ),
+        LiquidNavItem(
+            route = "medi_info",
+            label = stringResource(R.string.medi_info_section_name),
+            selectedIcon = Icons.AutoMirrored.Filled.MenuBook,
+            unselectedIcon = Icons.AutoMirrored.Outlined.MenuBook
+        ),
+        LiquidNavItem(
+            route = "profile",
+            label = tr("Profile", "प्रोफ़ाइल"),
+            selectedIcon = Icons.Filled.Person,
+            unselectedIcon = Icons.Outlined.Person
         )
+    )
+
+    val callbacks = listOf(
+        onNavigateToHome,
+        onNavigateToHistory,
+        onNavigateToMedicines,
+        onNavigateToWellness,
+        onNavigateToMediInfo,
+        onNavigateToProfile
+    )
+
+    LiquidWaveBottomNav(
+        items = items,
+        selectedIndex = selectedTab.ordinal,
+        onSelect = { index -> callbacks.getOrNull(index)?.invoke() }
     )
 }
