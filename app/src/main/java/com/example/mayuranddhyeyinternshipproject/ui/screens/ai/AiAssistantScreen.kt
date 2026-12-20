@@ -8,6 +8,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -68,6 +76,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -76,6 +85,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -91,13 +101,18 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.AiQuotaLevel
 import com.example.mayuranddhyeyinternshipproject.data.repository.AiQuotaStatus
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
+import com.example.mayuranddhyeyinternshipproject.ui.components.AppDialog
+import com.example.mayuranddhyeyinternshipproject.ui.components.Chip
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPillButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
+import com.example.mayuranddhyeyinternshipproject.ui.components.IconTile
 import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
 import java.io.File
@@ -189,35 +204,29 @@ fun AiAssistantScreen(
     }
 
     if (showClearDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            title = {
-                Text(
-                    text = tr("Clear AI Chat?", "AI चैट साफ़ करें?"),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = palette.textPrimary
-                )
-            },
-            text = {
-                Text(
-                    text = tr(
-                        "This removes all saved AI chat messages from this device.",
-                        "इससे इस डिवाइस पर सेव किए गए सभी AI चैट संदेश हट जाएंगे।"
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textSecondary
-                )
-            },
-            confirmButton = {
-                EmeraldPillButton(
-                    text = tr("Clear", "साफ़ करें"),
-                    onClick = {
-                        showClearDialog = false
-                        viewModel.clearChatHistory()
-                    }
-                )
-            },
-            dismissButton = {
+        AppDialog(onDismissRequest = { showClearDialog = false }) {
+            Text(
+                text = tr("Clear AI Chat?", "AI चैट साफ़ करें?"),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = tr(
+                    "This removes all saved AI chat messages from this device.",
+                    "इससे इस डिवाइस पर सेव किए गए सभी AI चैट संदेश हट जाएंगे।"
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+            ) {
                 OutlinedButton(
                     onClick = { showClearDialog = false },
                     shape = RoundedCornerShape(14.dp),
@@ -225,11 +234,15 @@ fun AiAssistantScreen(
                 ) {
                     Text(tr("Cancel", "रद्द करें"), color = palette.textPrimary)
                 }
-            },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = palette.elevatedCard,
-            tonalElevation = 0.dp
-        )
+                EmeraldPillButton(
+                    text = tr("Clear", "साफ़ करें"),
+                    onClick = {
+                        showClearDialog = false
+                        viewModel.clearChatHistory()
+                    }
+                )
+            }
+        }
     }
 
     if (showScanSourceDialog) {
@@ -818,11 +831,20 @@ private fun AiDailyQuotaBanner(quota: AiQuotaStatus) {
             )
         }
         Spacer(modifier = Modifier.height(6.dp))
+        val reducedMotionQuota = LocalReducedMotion.current
+        val animatedQuotaFraction by animateFloatAsState(
+            targetValue = quota.remainingFraction,
+            animationSpec = tween(
+                durationMillis = if (reducedMotionQuota) MedMateMotion.REDUCED_FEEDBACK_MS else MedMateMotion.QUOTA_BAR_MS,
+                easing = FastOutSlowInEasing
+            ),
+            label = "aiQuotaBar"
+        )
         LinearProgressIndicator(
-            progress = { quota.remainingFraction },
+            progress = { animatedQuotaFraction },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(5.dp)
+                .height(6.dp)
                 .clip(CircleShape),
             color = statusColor,
             trackColor = palette.ringTrack
@@ -929,22 +951,11 @@ private fun AiWelcomeSection(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             quickPrompts.forEach { prompt ->
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { onQuickPrompt(prompt) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = palette.card,
-                    border = BorderStroke(1.dp, palette.cardBorder),
-                    tonalElevation = 0.dp
-                ) {
-                    Text(
-                        text = prompt,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                        color = palette.textPrimary,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                    )
-                }
+                Chip(
+                    text = prompt,
+                    selected = false,
+                    onClick = { onQuickPrompt(prompt) }
+                )
             }
         }
     }
@@ -956,33 +967,62 @@ private fun AiChatBubble(
     onAddScannedMedicine: (ScannedMedicineDraft) -> Unit
 ) {
     val palette = MedMateColors.current
+    val reducedMotion = LocalReducedMotion.current
+    var alreadyAnimated by rememberSaveable(message.id) { mutableStateOf(false) }
+    val skipAnim = reducedMotion || alreadyAnimated
+    val alphaAnim = remember(message.id) { Animatable(if (skipAnim) 1f else 0f) }
+    val riseAnim = remember(message.id) { Animatable(if (skipAnim) 0f else 1f) }
+    val risePx = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
+
+    LaunchedEffect(message.id) {
+        if (!skipAnim) {
+            alphaAnim.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+            alreadyAnimated = true
+        } else {
+            alphaAnim.snapTo(1f)
+            alreadyAnimated = true
+        }
+    }
+    LaunchedEffect(message.id) {
+        if (!skipAnim) {
+            riseAnim.animateTo(0f, tween(320, easing = FastOutSlowInEasing))
+        } else {
+            riseAnim.snapTo(0f)
+        }
+    }
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = alphaAnim.value
+                translationY = risePx * riseAnim.value
+            },
         horizontalArrangement = if (message.isUser) Arrangement.End else Arrangement.Start
     ) {
         if (message.isUser) {
-            Surface(
-                modifier = Modifier.widthIn(max = 300.dp),
-                shape = RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp),
-                color = palette.accentSoft,
-                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f)),
-                tonalElevation = 0.dp
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 300.dp)
+                    .clip(RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp))
+                    .background(palette.primaryButtonBrush)
+                    .padding(horizontal = 15.dp, vertical = 12.dp)
             ) {
-                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Column {
                     if (message.hasImageAttachment) {
                         EmeraldStatusBadge(
                             text = tr("Photo Attached", "फोटो संलग्न"),
                             leadingIcon = Icons.Default.CameraAlt,
-                            containerColor = palette.card,
-                            contentColor = palette.accent
+                            containerColor = Color.White.copy(alpha = 0.22f),
+                            contentColor = Color.White,
+                            borderColor = Color.White.copy(alpha = 0.35f)
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                     }
                     Text(
                         text = message.text,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textPrimary
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp, lineHeight = 21.sp),
+                        color = Color.White
                     )
                 }
             }
@@ -1107,27 +1147,65 @@ private fun ScannedMedicineDraftCard(
 @Composable
 private fun AiThinkingBubble() {
     val palette = MedMateColors.current
+    val animate = com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive.current && !LocalReducedMotion.current
+
+    val d0: Float
+    val d1: Float
+    val d2: Float
+    if (animate) {
+        val inf = rememberInfiniteTransition(label = "aiTypingDots")
+        d0 = inf.animateFloat(
+            initialValue = 0f,
+            targetValue = -1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 550, delayMillis = 0, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "dot_0"
+        ).value
+        d1 = inf.animateFloat(
+            initialValue = 0f,
+            targetValue = -1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 550, delayMillis = 150, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "dot_1"
+        ).value
+        d2 = inf.animateFloat(
+            initialValue = 0f,
+            targetValue = -1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 550, delayMillis = 300, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "dot_2"
+        ).value
+    } else {
+        d0 = 0f; d1 = 0f; d2 = 0f
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Start
     ) {
         EmeraldCard(
-            cornerRadius = 18.dp,
+            cornerRadius = 20.dp,
             showGlow = false,
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(
-                    color = palette.accent,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = tr("MedMate AI is thinking...", "MedMate AI सोच रहा है..."),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.textSecondary
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                listOf(d0, d1, d2).forEach { frac ->
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .graphicsLayer { translationY = frac * 5f }
+                            .background(palette.textSecondary, CircleShape)
+                    )
+                }
             }
         }
     }

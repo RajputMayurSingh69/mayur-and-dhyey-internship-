@@ -78,6 +78,11 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.LocalAppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
+import com.example.mayuranddhyeyinternshipproject.ui.components.AppDialog
+import com.example.mayuranddhyeyinternshipproject.ui.components.BarChart
+import com.example.mayuranddhyeyinternshipproject.ui.components.BarChartEntry
+import com.example.mayuranddhyeyinternshipproject.ui.components.Chip
+import com.example.mayuranddhyeyinternshipproject.ui.components.CountUpText
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
@@ -85,7 +90,7 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBac
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmptyStateView
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
-import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
+import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.BottomNavTab
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.DoseStatusChip
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.MedMateBottomNavigation
@@ -315,6 +320,7 @@ fun MedicineHistoryScreen(
                     subtitle = tr("Past doses and intake compliance", "पिछली खुराकें और समयपालन रिकॉर्ड"),
                     canNavigateBack = true,
                     onNavigateBack = onNavigateBack,
+                    useLargeTitle = true,
                     showNotificationIcon = true,
                     onNotificationClick = onNavigateToNotifications
                 )
@@ -341,6 +347,7 @@ fun MedicineHistoryScreen(
             ) {
                 // 1. Insights: Current Streak & Weekly Score 2-Column Cards
                 item {
+                    ScreenRevealItem(index = 0) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -365,8 +372,8 @@ fun MedicineHistoryScreen(
                                 verticalAlignment = Alignment.Bottom,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Text(
-                                    text = "${insights.currentStreakDays}",
+                                CountUpText(
+                                    targetValue = insights.currentStreakDays,
                                     style = MaterialTheme.typography.headlineMedium.copy(
                                         fontFamily = PlusJakartaSansFamily,
                                         fontSize = 26.sp,
@@ -410,8 +417,9 @@ fun MedicineHistoryScreen(
                                 maxLines = 1
                             )
                             Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "${insights.weeklyScorePct}%",
+                            CountUpText(
+                                targetValue = insights.weeklyScorePct,
+                                suffix = "%",
                                 style = MaterialTheme.typography.headlineMedium.copy(
                                     fontFamily = PlusJakartaSansFamily,
                                     fontSize = 26.sp,
@@ -428,6 +436,7 @@ fun MedicineHistoryScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                    }
                     }
                 }
 
@@ -453,84 +462,26 @@ fun MedicineHistoryScreen(
                         expanded = expandedToolKey == "chart",
                         onToggle = { toggleTool("chart") }
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(142.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            insights.weeklyBars.forEach { bar ->
+                        val chartEntries = remember(insights.weeklyBars, selectedBar) {
+                            insights.weeklyBars.map { bar ->
                                 val isHighlighted = if (selectedBar != null) {
                                     bar.dateKey == selectedBar.dateKey
                                 } else {
                                     bar.isToday
                                 }
-                                val targetRatio = (bar.percentage / 100f).coerceAtLeast(0.12f)
-                                val animatedRatio by animateFloatAsState(
-                                    targetValue = targetRatio,
-                                    animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
-                                    label = "bar_${bar.dateKey}"
+                                BarChartEntry(
+                                    key = bar.dateKey,
+                                    label = bar.label,
+                                    percentage = bar.percentage,
+                                    isHighlighted = isHighlighted,
+                                    isToday = bar.isToday
                                 )
-
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null
-                                        ) { selectedChartBarKey = bar.dateKey },
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Bottom
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(26.dp)
-                                            .height(112.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.ringTrack)
-                                            .padding(2.dp),
-                                        contentAlignment = Alignment.BottomCenter
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .fillMaxHeight(animatedRatio)
-                                                .then(
-                                                    if (isHighlighted) {
-                                                        Modifier.bioluminescentGlow(
-                                                            glowColor = palette.buttonGlow,
-                                                            cornerRadius = 13.dp,
-                                                            blurRadius = 10.dp
-                                                        )
-                                                    } else {
-                                                        Modifier
-                                                    }
-                                                )
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (isHighlighted) {
-                                                        palette.accent
-                                                    } else {
-                                                        palette.accent2.copy(alpha = 0.72f)
-                                                    }
-                                                )
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = bar.label,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        ),
-                                        color = if (isHighlighted) palette.accent else palette.textSecondary,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
                             }
                         }
+                        BarChart(
+                            entries = chartEntries,
+                            onSelectEntry = { picked -> selectedChartBarKey = picked.key }
+                        )
 
                         Spacer(modifier = Modifier.height(14.dp))
 
@@ -707,29 +658,10 @@ fun MedicineHistoryScreen(
                             ) {
                                 HistoryDateFilter.entries.forEach { filter ->
                                     val selected = uiState.selectedDateFilter == filter
-                                    FilterChip(
+                                    Chip(
+                                        text = filter.localizedLabel(),
                                         selected = selected,
-                                        onClick = { historyViewModel.setDateFilter(filter) },
-                                        shape = CircleShape,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (selected) palette.accent else palette.cardBorder
-                                        ),
-                                        label = {
-                                            Text(
-                                                text = filter.localizedLabel(),
-                                                style = MaterialTheme.typography.labelMedium.copy(
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                                )
-                                            )
-                                        },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            containerColor = palette.card,
-                                            labelColor = palette.textSecondary,
-                                            selectedContainerColor = palette.accent,
-                                            selectedLabelColor = palette.primaryButtonText
-                                        )
+                                        onClick = { historyViewModel.setDateFilter(filter) }
                                     )
                                 }
                             }
@@ -750,29 +682,10 @@ fun MedicineHistoryScreen(
                                 ) {
                                     uiState.availableMedicines.forEach { medName ->
                                         val selected = uiState.selectedMedicineFilter == medName
-                                        FilterChip(
+                                        Chip(
+                                            text = if (medName == "All") tr("All", "सभी") else medName,
                                             selected = selected,
-                                            onClick = { historyViewModel.setMedicineFilter(medName) },
-                                            shape = CircleShape,
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (selected) palette.accent else palette.cardBorder
-                                            ),
-                                            label = {
-                                                Text(
-                                                    text = if (medName == "All") tr("All", "सभी") else medName,
-                                                    style = MaterialTheme.typography.labelMedium.copy(
-                                                        fontSize = 13.sp,
-                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                                    )
-                                                )
-                                            },
-                                            colors = FilterChipDefaults.filterChipColors(
-                                                containerColor = palette.card,
-                                                labelColor = palette.textSecondary,
-                                                selectedContainerColor = palette.accent,
-                                                selectedLabelColor = palette.primaryButtonText
-                                            )
+                                            onClick = { historyViewModel.setMedicineFilter(medName) }
                                         )
                                     }
                                 }
@@ -809,34 +722,38 @@ fun MedicineHistoryScreen(
                     }
                 } else {
                     items(uiState.filteredRecords, key = { it.id }) { record ->
-                        HistoryCard(record = record)
+                        Box(modifier = Modifier.animateItem()) {
+                            HistoryCard(record = record)
+                        }
                     }
                 }
             }
         }
 
         if (showConsentDialog) {
-            AlertDialog(
-                onDismissRequest = { showConsentDialog = false },
-                containerColor = palette.elevatedCard,
-                titleContentColor = palette.textPrimary,
-                textContentColor = palette.textSecondary,
-                title = {
-                    Text(
-                        text = tr("Doctor Report (PDF)", "डॉक्टर रिपोर्ट (PDF)"),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                },
-                text = {
-                    Text(
-                        text = tr(
-                            "This report contains sensitive health information. Only share it with your doctor or trusted contacts.",
-                            "इस रिपोर्ट में संवेदनशील स्वास्थ्य जानकारी शामिल है। इसे केवल अपने डॉक्टर या विश्वसनीय लोगों के साथ साझा करें।"
-                        ),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                },
-                confirmButton = {
+            AppDialog(onDismissRequest = { showConsentDialog = false }) {
+                Text(
+                    text = tr("Doctor Report (PDF)", "डॉक्टर रिपोर्ट (PDF)"),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = palette.textPrimary
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = tr(
+                        "This report contains sensitive health information. Only share it with your doctor or trusted contacts.",
+                        "इस रिपोर्ट में संवेदनशील स्वास्थ्य जानकारी शामिल है। इसे केवल अपने डॉक्टर या विश्वसनीय लोगों के साथ साझा करें।"
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary
+                )
+                Spacer(modifier = Modifier.height(18.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                ) {
+                    TextButton(onClick = { showConsentDialog = false }) {
+                        Text(tr("Cancel", "रद्द करें"), color = palette.textSecondary)
+                    }
                     TextButton(
                         onClick = {
                             showConsentDialog = false
@@ -846,60 +763,56 @@ fun MedicineHistoryScreen(
                     ) {
                         Text(tr("Continue", "आगे बढ़ें"), color = palette.accent, fontWeight = FontWeight.Bold)
                     }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showConsentDialog = false }) {
-                        Text(tr("Cancel", "रद्द करें"), color = palette.textSecondary)
-                    }
                 }
-            )
+            }
         }
 
         if (showRangeDialog) {
-            AlertDialog(
-                onDismissRequest = { showRangeDialog = false },
-                containerColor = palette.elevatedCard,
-                titleContentColor = palette.textPrimary,
-                textContentColor = palette.textPrimary,
-                title = {
-                    Text(
-                        text = tr("Select Report Range", "रिपोर्ट अवधि चुनें"),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            7 to tr("Last 7 days", "पिछले 7 दिन"),
-                            30 to tr("Last 30 days", "पिछले 30 दिन")
-                        ).forEach { (days, label) ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { selectedRangeDays = days }
-                                    .padding(vertical = 6.dp, horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = selectedRangeDays == days,
-                                    onClick = { selectedRangeDays = days },
-                                    colors = RadioButtonDefaults.colors(
-                                        selectedColor = palette.accent,
-                                        unselectedColor = palette.textMuted
-                                    )
+            AppDialog(onDismissRequest = { showRangeDialog = false }) {
+                Text(
+                    text = tr("Select Report Range", "रिपोर्ट अवधि चुनें"),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = palette.textPrimary
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        7 to tr("Last 7 days", "पिछले 7 दिन"),
+                        30 to tr("Last 30 days", "पिछले 30 दिन")
+                    ).forEach { (days, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { selectedRangeDays = days }
+                                .padding(vertical = 6.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedRangeDays == days,
+                                onClick = { selectedRangeDays = days },
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = palette.accent,
+                                    unselectedColor = palette.textMuted
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = palette.textPrimary
-                                )
-                            }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.textPrimary
+                            )
                         }
                     }
-                },
-                confirmButton = {
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                ) {
+                    TextButton(onClick = { showRangeDialog = false }) {
+                        Text(tr("Cancel", "रद्द करें"), color = palette.textSecondary)
+                    }
                     TextButton(
                         onClick = {
                             showRangeDialog = false
@@ -908,13 +821,8 @@ fun MedicineHistoryScreen(
                     ) {
                         Text(tr("Generate PDF", "PDF बनाएं"), color = palette.accent, fontWeight = FontWeight.Bold)
                     }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showRangeDialog = false }) {
-                        Text(tr("Cancel", "रद्द करें"), color = palette.textSecondary)
-                    }
                 }
-            )
+            }
         }
     }
 }

@@ -14,6 +14,7 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.MedicineReposi
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,6 +55,9 @@ class MedicineViewModel(
 
     val currentUserId: String get() = authRepository.getCurrentUserId() ?: ""
 
+    private var medicinesLoadJob: Job? = null
+    private var loadedUid: String? = null
+
     init {
         loadMedicines()
         loadUserDefaultTimes()
@@ -81,10 +85,19 @@ class MedicineViewModel(
 
     fun loadMedicines() {
         val uid = currentUserId
-        if (uid.isEmpty()) return
+        if (uid.isEmpty()) {
+            medicinesLoadJob?.cancel()
+            loadedUid = null
+            return
+        }
+        if (loadedUid == uid && medicinesLoadJob?.isActive == true) {
+            return
+        }
+        medicinesLoadJob?.cancel()
+        loadedUid = uid
 
         _uiState.update { it.copy(isLoading = true) }
-        viewModelScope.launch {
+        medicinesLoadJob = viewModelScope.launch {
             medicineRepository.getMedicinesStream(uid).collect { list ->
                 _uiState.update { it.copy(isLoading = false, medicines = list) }
             }

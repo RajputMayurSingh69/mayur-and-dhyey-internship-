@@ -4,6 +4,10 @@ import android.app.TimePickerDialog
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -234,8 +238,13 @@ fun OnboardingQuizScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
+                    val animatedQuizProgress by animateFloatAsState(
+                        targetValue = progress,
+                        animationSpec = tween(420, easing = FastOutSlowInEasing),
+                        label = "quizProgress"
+                    )
                     LinearProgressIndicator(
-                        progress = { progress },
+                        progress = { animatedQuizProgress },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
@@ -272,9 +281,9 @@ fun OnboardingQuizScreen(
                     EmeraldCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .animateContentSize(),
+                            .animateContentSize(animationSpec = tween(250)),
                         elevated = true,
-                        cornerRadius = 22.dp,
+                        cornerRadius = 24.dp,
                         contentPadding = PaddingValues(20.dp)
                     ) {
                         EmeraldIconBox(

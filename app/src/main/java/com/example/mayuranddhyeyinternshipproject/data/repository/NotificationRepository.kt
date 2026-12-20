@@ -6,6 +6,7 @@ import android.os.Build
 import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.example.mayuranddhyeyinternshipproject.BuildConfig
 import com.example.mayuranddhyeyinternshipproject.data.model.MedMateNotification
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,24 +33,8 @@ class NotificationRepository(context: Context) {
 
     private val applicationContext = context.applicationContext
 
-    // MasterKey and EncryptedSharedPreferences initialization
-    private val prefs: SharedPreferences = try {
-        val masterKey = MasterKey.Builder(applicationContext)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-
-        EncryptedSharedPreferences.create(
-            applicationContext,
-            ENCRYPTED_PREFS_NAME,
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
-    } catch (e: Exception) {
-        // Fallback for devices with broken KeyStore implementation
-        Log.w(TAG, "KeyStore provider unavailable, falling back to private storage.")
-        applicationContext.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE)
-    }
+    // MasterKey and EncryptedSharedPreferences cached process-wide (avoids repeated Keystore IPC)
+    private val prefs: SharedPreferences = getOrCreatePrefs(applicationContext)
 
     companion object {
         private const val TAG = "NotificationRepository"
@@ -57,6 +42,32 @@ class NotificationRepository(context: Context) {
         private const val ENCRYPTED_PREFS_NAME = "medmate_encrypted_notifications"
         private const val FALLBACK_PREFS_NAME = "medmate_notifications_fallback"
         private const val KEY_NOTIFICATIONS = "key_notifications_list"
+
+        @Volatile
+        private var cachedPrefs: SharedPreferences? = null
+
+        private fun getOrCreatePrefs(appContext: Context): SharedPreferences {
+            cachedPrefs?.let { return it }
+            return synchronized(this) {
+                cachedPrefs ?: try {
+                    val masterKey = MasterKey.Builder(appContext)
+                        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                        .build()
+                    EncryptedSharedPreferences.create(
+                        appContext,
+                        ENCRYPTED_PREFS_NAME,
+                        masterKey,
+                        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                    )
+                } catch (_: Exception) {
+                    if (BuildConfig.DEBUG) {
+                        Log.w(TAG, "KeyStore provider unavailable, falling back to private storage.")
+                    }
+                    appContext.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE)
+                }.also { cachedPrefs = it }
+            }
+        }
 
         private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val _notificationsFlow = MutableStateFlow<List<MedMateNotification>>(emptyList())
@@ -118,10 +129,14 @@ class NotificationRepository(context: Context) {
                         legacyFile.delete()
                     }
                 }
-                Log.i(TAG, "Legacy notification preferences migration completed successfully.")
+                if (BuildConfig.DEBUG) {
+                    Log.i(TAG, "Legacy notification preferences migration completed successfully.")
+                }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Legacy notification preferences migration encountered an error or was skipped.")
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "Legacy notification preferences migration encountered an error or was skipped.")
+            }
         }
     }
 

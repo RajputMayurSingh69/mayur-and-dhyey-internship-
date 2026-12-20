@@ -1,0 +1,659 @@
+package com.example.mayuranddhyeyinternshipproject.ui.components
+
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateMotion
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMatePrimary
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateSpacing
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateTeal
+import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+/**
+ * Pill-shaped Toast notification (.toast) sliding up with spring overshoot.
+ */
+@Composable
+fun Toast(
+    visible: Boolean,
+    message: String,
+    modifier: Modifier = Modifier,
+    leadingDotColor: Color = MedMateTeal,
+    onDismiss: (() -> Unit)? = null
+) {
+    val palette = MedMateColors.current
+    val reducedMotion = LocalReducedMotion.current
+
+    LaunchedEffect(visible, message) {
+        if (visible && onDismiss != null) {
+            delay(2200L)
+            onDismiss()
+        }
+    }
+
+    AnimatedVisibility(
+        visible = visible && message.isNotBlank(),
+        enter = if (reducedMotion) {
+            fadeIn(tween(150))
+        } else {
+            slideInVertically(
+                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
+                initialOffsetY = { it }
+            ) + fadeIn(tween(180))
+        },
+        exit = slideOutVertically(tween(200), targetOffsetY = { it }) + fadeOut(tween(160)),
+        modifier = modifier
+    ) {
+        Surface(
+            modifier = Modifier.shadow(
+                elevation = 8.dp,
+                shape = CircleShape,
+                clip = false,
+                ambientColor = palette.cardShadow,
+                spotColor = palette.cardShadow
+            ),
+            shape = CircleShape,
+            color = palette.card,
+            border = BorderStroke(1.dp, palette.cardBorder),
+            tonalElevation = 0.dp
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .background(leadingDotColor, CircleShape)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    ),
+                    color = palette.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Clean modal dialog (.dialog) matching MedMate_App_Animated_UI.html:
+ * 26dp radius, --card fill, 1dp --line border, rgba(6,19,16,.45) scrim, NO blur.
+ */
+@Composable
+fun AppDialog(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val palette = MedMateColors.current
+    val reducedMotion = LocalReducedMotion.current
+    var showInner by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        showInner = true
+    }
+
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0x73061310))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismissRequest
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedVisibility(
+                visible = showInner,
+                enter = if (reducedMotion) {
+                    fadeIn(tween(150))
+                } else {
+                    scaleIn(
+                        initialScale = 0.85f,
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium)
+                    ) + fadeIn(tween(200))
+                },
+                exit = scaleOut(targetScale = 0.88f) + fadeOut(tween(150))
+            ) {
+                Surface(
+                    modifier = modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
+                        .shadow(16.dp, RoundedCornerShape(26.dp), clip = false),
+                    shape = RoundedCornerShape(26.dp),
+                    color = palette.card,
+                    border = BorderStroke(1.dp, palette.cardBorder),
+                    tonalElevation = 0.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(22.dp),
+                        content = content
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Immutable
+data class LiquidNavItem(
+    val route: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+)
+
+internal object LiquidNavMotionRegistry {
+    var lastCenterPx: Float = -1f
+    var lastSelectedIndex: Int = -1
+}
+
+/**
+ * Liquid Wave Curve bottom navigation bar matching MedMate_App_Animated_UI.html:
+ * - Total height 86dp; curved solid surface 70dp anchored bottom (#FFFFFF light / #0C1916 dark)
+ * - 44dp emerald->teal orb (top 8dp), 2dp white 25% inner highlight, white active icon (no duplicate)
+ * - Zero software BlurMaskFilter/setShadowLayer calls during frame animation for 60/120 fps smoothness
+ * - 9.5sp labels auto-shrinking cleanly down to 8sp for Hindi / narrow screens
+ */
+@Composable
+fun LiquidWaveNav(
+    items: List<LiquidNavItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (items.isEmpty()) return
+
+    val palette = MedMateColors.current
+    val reducedMotion = LocalReducedMotion.current
+    val animationsActive = LocalAnimationsActive.current
+    val density = LocalDensity.current
+    val view = LocalView.current
+
+    val navBackgroundColor = palette.bottomNavBg
+    val navBorderColor = palette.bottomNavBorder
+    val inactiveColor = palette.textSecondary
+    val activeLabelColor = palette.accent
+
+    val totalHeightDp = MedMateSpacing.NavTotalHeight
+    val curveHeightDp = MedMateSpacing.NavCurveHeight
+    val orbSizeDp = MedMateSpacing.NavOrbSize
+
+    // Lightweight alpha pulse on the orb rim ring only (no expensive offscreen blur)
+    val orbHighlightAlpha = if (animationsActive && !reducedMotion) {
+        val inf = rememberInfiniteTransition(label = "orbGlowPulse")
+        inf.animateFloat(
+            initialValue = 0.25f,
+            targetValue = 0.42f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = MedMateMotion.ORB_PULSE_LOOP_MS / 2, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "orbHighlight"
+        ).value
+    } else {
+        0.28f
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .height(totalHeightDp)
+    ) {
+        val widthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+        val halfPx = with(density) { 34.dp.toPx() }
+        val dipPx = with(density) { 28.dp.toPx() }
+        val c1OffsetPx = with(density) { 12.dp.toPx() }
+        val c2OffsetPx = with(density) { 20.dp.toPx() }
+        val orbSizePx = with(density) { orbSizeDp.toPx() }
+
+        val tabCount = items.size
+        val safeSelected = selectedIndex.coerceIn(0, tabCount - 1)
+        val targetCenterPx = remember(widthPx, tabCount, safeSelected) {
+            (safeSelected + 0.5f) * (widthPx / tabCount)
+        }
+
+        val animatedCx = remember {
+            val startX = if (LiquidNavMotionRegistry.lastCenterPx >= 0f) {
+                LiquidNavMotionRegistry.lastCenterPx
+            } else {
+                targetCenterPx
+            }
+            Animatable(startX)
+        }
+
+        val iconLiftY = remember { Animatable(if (LiquidNavMotionRegistry.lastSelectedIndex >= 0) 0f else 1f) }
+
+        LaunchedEffect(safeSelected, targetCenterPx, reducedMotion) {
+            if (LiquidNavMotionRegistry.lastCenterPx < 0f || reducedMotion) {
+                animatedCx.snapTo(targetCenterPx)
+                iconLiftY.snapTo(1f)
+            } else if (kotlin.math.abs(animatedCx.value - targetCenterPx) > 0.5f) {
+                animatedCx.animateTo(
+                    targetValue = targetCenterPx,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                )
+            }
+            LiquidNavMotionRegistry.lastCenterPx = targetCenterPx
+        }
+
+        LaunchedEffect(safeSelected, reducedMotion) {
+            val changed = LiquidNavMotionRegistry.lastSelectedIndex != safeSelected
+            LiquidNavMotionRegistry.lastSelectedIndex = safeSelected
+            if (changed && !reducedMotion) {
+                iconLiftY.snapTo(0f)
+                iconLiftY.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessLow
+                    )
+                )
+            } else {
+                iconLiftY.snapTo(1f)
+            }
+        }
+
+        val wavePath = remember { Path() }
+        val borderPath = remember { Path() }
+
+        // 1. Solid curved wave surface + crisp hairline top border (hardware-accelerated Path)
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(curveHeightDp)
+                .align(Alignment.BottomCenter)
+        ) {
+            val w = size.width
+            val h = size.height
+            val cx = animatedCx.value.coerceIn(halfPx, (w - halfPx).coerceAtLeast(halfPx))
+
+            wavePath.reset()
+            wavePath.moveTo(0f, 0f)
+            wavePath.lineTo(cx - halfPx, 0f)
+            wavePath.cubicTo(
+                cx - halfPx + c1OffsetPx, 0f,
+                cx - c2OffsetPx, dipPx,
+                cx, dipPx
+            )
+            wavePath.cubicTo(
+                cx + c2OffsetPx, dipPx,
+                cx + halfPx - c1OffsetPx, 0f,
+                cx + halfPx, 0f
+            )
+            wavePath.lineTo(w, 0f)
+            wavePath.lineTo(w, h)
+            wavePath.lineTo(0f, h)
+            wavePath.close()
+
+            drawPath(path = wavePath, color = navBackgroundColor)
+
+            borderPath.reset()
+            borderPath.moveTo(0f, 0.5f)
+            borderPath.lineTo(cx - halfPx, 0.5f)
+            borderPath.cubicTo(
+                cx - halfPx + c1OffsetPx, 0.5f,
+                cx - c2OffsetPx, dipPx,
+                cx, dipPx
+            )
+            borderPath.cubicTo(
+                cx + c2OffsetPx, dipPx,
+                cx + halfPx - c1OffsetPx, 0.5f,
+                cx + halfPx, 0.5f
+            )
+            borderPath.lineTo(w, 0.5f)
+            drawPath(path = borderPath, color = navBorderColor, style = Stroke(width = 1.dp.toPx()))
+        }
+
+        // 2. 44dp floating emerald->teal orb (top = 8dp) with white active icon & crisp inset highlight
+        val orbTopDp = 8.dp
+        val orbBrush = remember {
+            Brush.linearGradient(colors = listOf(MedMatePrimary, MedMateTeal))
+        }
+        val activeItem = items[safeSelected]
+
+        Box(
+            modifier = Modifier
+                .offset {
+                    val x = (animatedCx.value - orbSizePx / 2f).roundToInt()
+                    val y = with(density) { orbTopDp.roundToPx() }
+                    IntOffset(x, y)
+                }
+                .size(orbSizeDp)
+                .shadow(
+                    elevation = 8.dp,
+                    shape = CircleShape,
+                    clip = false,
+                    ambientColor = MedMateTeal.copy(alpha = 0.40f),
+                    spotColor = MedMatePrimary.copy(alpha = 0.45f)
+                )
+                .clip(CircleShape)
+                .background(orbBrush, CircleShape)
+                .border(2.dp, Color.White.copy(alpha = orbHighlightAlpha), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            val liftScale = 0.86f + 0.14f * iconLiftY.value
+            val liftShiftPx = with(density) { (18.dp.toPx()) * (1f - iconLiftY.value) }
+            Icon(
+                imageVector = activeItem.selectedIcon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer {
+                        translationY = liftShiftPx
+                        scaleX = liftScale
+                        scaleY = liftScale
+                    }
+            )
+        }
+
+        // 3. Equal-width columns (single active icon inside orb; unselected icons in row)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(curveHeightDp)
+                .align(Alignment.BottomCenter),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            items.forEachIndexed { index, item ->
+                val isSelected = index == safeSelected
+                val interactionSource = remember { MutableInteractionSource() }
+                val isPressed by interactionSource.collectIsPressedAsState()
+                val pressScale by animateFloatAsState(
+                    targetValue = if (isPressed) 0.92f else 1f,
+                    animationSpec = tween(durationMillis = 120),
+                    label = "tabScale_$index"
+                )
+                val labelColor by animateColorAsState(
+                    targetValue = if (isSelected) activeLabelColor else inactiveColor.copy(alpha = 0.75f),
+                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                    label = "tabLabelColor_$index"
+                )
+                var labelFontSize by remember(item.label) { mutableFloatStateOf(9.5f) }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .semantics { contentDescription = item.label }
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = {
+                                if (!isSelected) {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    onSelect(index)
+                                }
+                            }
+                        )
+                        .graphicsLayer {
+                            scaleX = pressScale
+                            scaleY = pressScale
+                        }
+                        .padding(top = 10.dp, bottom = 12.dp, start = 2.dp, end = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    if (!isSelected) {
+                        Icon(
+                            imageVector = item.unselectedIcon,
+                            contentDescription = null,
+                            tint = inactiveColor,
+                            modifier = Modifier.size(21.dp)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                    } else {
+                        Spacer(modifier = Modifier.height(25.dp))
+                    }
+
+                    Text(
+                        text = item.label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = labelFontSize.sp,
+                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            lineHeight = (labelFontSize + 2f).sp,
+                            letterSpacing = (-0.15).sp
+                        ),
+                        color = labelColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        textAlign = TextAlign.Center,
+                        onTextLayout = { result ->
+                            if (result.didOverflowWidth && labelFontSize > 8f) {
+                                labelFontSize = (labelFontSize - 0.5f).coerceAtLeast(8f)
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Extended floating action pill ("Add Med") matching .fab:
+ * 50dp height, CircleShape, #0F766E->#14B8A6 gradient, white text, lifecycle-gated pulse ring.
+ */
+@Composable
+fun AddMedFab(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    visible: Boolean = true,
+    icon: ImageVector = Icons.Default.Add
+) {
+    val palette = MedMateColors.current
+    val reducedMotion = LocalReducedMotion.current
+    val animate = visible && LocalAnimationsActive.current && !reducedMotion
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "fabPress"
+    )
+    val slideScale by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = if (reducedMotion) {
+            tween(150)
+        } else {
+            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+        },
+        label = "fabSlide"
+    )
+
+    val pulseFrac = if (animate) {
+        val inf = rememberInfiniteTransition(label = "fabRingPulse")
+        inf.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = MedMateMotion.FAB_PULSE_LOOP_MS, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "fabRing"
+        ).value
+    } else {
+        0f
+    }
+
+    if (slideScale > 0.02f) {
+        Box(
+            modifier = modifier
+                .height(50.dp)
+                .graphicsLayer {
+                    scaleX = slideScale * pressScale
+                    scaleY = slideScale * pressScale
+                    alpha = slideScale.coerceIn(0f, 1f)
+                }
+                .drawBehind {
+                    if (animate && pulseFrac > 0.01f) {
+                        val expandPx = 10.dp.toPx() * pulseFrac
+                        val ringAlpha = (1f - pulseFrac) * 0.24f
+                        drawRoundRect(
+                            color = MedMateTeal.copy(alpha = ringAlpha),
+                            topLeft = Offset(-expandPx, -expandPx * 0.65f),
+                            size = androidx.compose.ui.geometry.Size(
+                                size.width + expandPx * 2f,
+                                size.height + expandPx * 1.3f
+                            ),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height, size.height),
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                    }
+                }
+                .shadow(
+                    elevation = 8.dp,
+                    shape = CircleShape,
+                    clip = false,
+                    ambientColor = palette.buttonGlow,
+                    spotColor = palette.buttonGlow
+                )
+                .clip(CircleShape)
+                .background(palette.primaryButtonBrush, CircleShape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
+                    role = Role.Button,
+                    onClick = onClick
+                )
+                .padding(horizontal = 20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = text,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.5.sp
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}

@@ -13,22 +13,7 @@ import java.util.Locale
  */
 class SecurityPreferences(context: Context) {
 
-    private val prefs: SharedPreferences = try {
-        val masterKey = MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-
-        EncryptedSharedPreferences.create(
-            context,
-            "medmate_secure_prefs",
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
-    } catch (e: Exception) {
-        // Fallback to private mode if keystore or security provider fails on specific OEM
-        context.getSharedPreferences("medmate_fallback_prefs", Context.MODE_PRIVATE)
-    }
+    private val prefs: SharedPreferences = getSharedPrefs(context.applicationContext)
 
     var isDarkMode: Boolean
         get() = prefs.getBoolean(KEY_DARK_MODE, false)
@@ -128,6 +113,29 @@ class SecurityPreferences(context: Context) {
     }
 
     companion object {
+        @Volatile
+        private var cachedPrefs: SharedPreferences? = null
+
+        private fun getSharedPrefs(appContext: Context): SharedPreferences {
+            cachedPrefs?.let { return it }
+            return synchronized(this) {
+                cachedPrefs ?: try {
+                    val masterKey = MasterKey.Builder(appContext)
+                        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                        .build()
+                    EncryptedSharedPreferences.create(
+                        appContext,
+                        "medmate_secure_prefs",
+                        masterKey,
+                        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                    )
+                } catch (_: Exception) {
+                    appContext.getSharedPreferences("medmate_fallback_prefs", Context.MODE_PRIVATE)
+                }.also { cachedPrefs = it }
+            }
+        }
+
         private const val KEY_DARK_MODE = "pref_dark_mode"
         private const val KEY_EYE_COMFORT_FILTER = "pref_eye_comfort_filter"
         private const val KEY_SCREEN_PRIVACY = "pref_screen_privacy"

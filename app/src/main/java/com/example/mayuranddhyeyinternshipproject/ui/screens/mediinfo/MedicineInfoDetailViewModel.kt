@@ -124,7 +124,8 @@ class MedicineInfoDetailViewModel(
                 val bitmap = MedicineImageResolver.loadBitmapForMedicine(
                     context = appContext,
                     brandName = guide.displayName,
-                    genericName = guide.genericName
+                    genericName = guide.genericName,
+                    maxSizePx = MedicineImageResolver.HERO_MAX_PX
                 )
                 val videos = MedicineVideoResolver.loadVideosForMedicine(
                     context = appContext,
@@ -174,7 +175,8 @@ class MedicineInfoDetailViewModel(
                     val bitmap = MedicineImageResolver.loadBitmapForMedicine(
                         context = appContext,
                         brandName = result.detail.brandName,
-                        genericName = result.detail.genericName
+                        genericName = result.detail.genericName,
+                        maxSizePx = MedicineImageResolver.HERO_MAX_PX
                     )
                     val videos = MedicineVideoResolver.loadVideosForMedicine(
                         context = appContext,

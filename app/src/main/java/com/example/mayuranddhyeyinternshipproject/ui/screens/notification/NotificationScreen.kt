@@ -48,10 +48,12 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.LegacyDataLoca
 import com.example.mayuranddhyeyinternshipproject.data.repository.LocalAppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.NotificationRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
+import com.example.mayuranddhyeyinternshipproject.ui.components.AppDialog
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmptyStateView
+import com.example.mayuranddhyeyinternshipproject.ui.components.IconTile
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
@@ -74,27 +76,36 @@ fun NotificationScreen(
     var showClearConfirmDialog by remember { mutableStateOf(false) }
 
     if (showClearConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirmDialog = false },
-            title = {
-                Text(
-                    text = tr("Clear All Notifications", "सभी सूचनाएं साफ़ करें"),
+        AppDialog(onDismissRequest = { showClearConfirmDialog = false }) {
+            Text(
+                text = tr("Clear All Notifications", "सभी सूचनाएं साफ़ करें"),
+                style = MaterialTheme.typography.titleLarge.copy(
                     fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary
-                )
-            },
-            text = {
-                Text(
-                    text = tr(
-                        "Are you sure you want to clear all medicine reminders and alerts?",
-                        "क्या आप वाकई सभी दवाई रिमाइंडर और अलर्ट हटाना चाहते हैं?"
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textSecondary
-                )
-            },
-            confirmButton = {
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = tr(
+                    "Are you sure you want to clear all medicine reminders and alerts?",
+                    "क्या आप वाकई सभी दवाई रिमाइंडर और अलर्ट हटाना चाहते हैं?"
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+            ) {
+                OutlinedButton(
+                    onClick = { showClearConfirmDialog = false },
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, palette.cardBorder)
+                ) {
+                    Text(tr("Cancel", "रद्द करें"), color = palette.textPrimary)
+                }
                 Button(
                     onClick = {
                         coroutineScope.launch {
@@ -107,20 +118,8 @@ fun NotificationScreen(
                 ) {
                     Text(tr("Clear All", "सभी हटाएं"), color = Color.White)
                 }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = { showClearConfirmDialog = false },
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, palette.cardBorder)
-                ) {
-                    Text(tr("Cancel", "रद्द करें"), color = palette.textPrimary)
-                }
-            },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = palette.elevatedCard,
-            tonalElevation = 0.dp
-        )
+            }
+        }
     }
 
     EmeraldScreenBackground {
@@ -131,6 +130,7 @@ fun NotificationScreen(
                     subtitle = tr("Recent medicine alarms and intake alerts", "हाल के दवाई अलार्म और खुराक अलर्ट"),
                     canNavigateBack = true,
                     onNavigateBack = onNavigateBack,
+                    useLargeTitle = false,
                     showNotificationIcon = false
                 )
             },
@@ -210,14 +210,16 @@ fun NotificationScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(notifications, key = { it.id }) { item ->
-                            NotificationItemCard(
-                                notification = item,
-                                onDelete = {
-                                    coroutineScope.launch {
-                                        repository.deleteNotification(item.id)
+                            androidx.compose.foundation.layout.Box(modifier = Modifier.animateItem()) {
+                                NotificationItemCard(
+                                    notification = item,
+                                    onDelete = {
+                                        coroutineScope.launch {
+                                            repository.deleteNotification(item.id)
+                                        }
                                     }
-                                }
-                            )
+                                )
+                            }
                         }
                     }
                 }
@@ -251,19 +253,11 @@ fun NotificationItemCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
         ) {
-            EmeraldIconBox(
-                size = 42.dp,
-                cornerRadius = 14.dp,
-                containerColor = palette.accentSoft,
-                borderColor = palette.cardBorder
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Alarm,
-                    contentDescription = null,
-                    tint = palette.accent,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
+            IconTile(
+                icon = Icons.Default.Alarm,
+                size = 44.dp,
+                cornerRadius = 14.dp
+            )
 
             Spacer(modifier = Modifier.width(12.dp))
 

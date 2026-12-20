@@ -1,6 +1,5 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.splash
 
-import android.graphics.BlurMaskFilter
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -328,21 +327,17 @@ fun SplashScreen(
                                 val totalLen = pathMeasure.length.coerceAtLeast(1f)
                                 val segPath = Path()
                                 val strokePx = 2.8.dp.toPx()
-                                val blurPx = if (hasGlow) 6.5.dp.toPx() else 3.dp.toPx()
 
                                 val mainStroke = Stroke(
                                     width = strokePx,
                                     cap = StrokeCap.Round,
                                     join = StrokeJoin.Round
                                 )
-                                val glowPaint = Paint().asFrameworkPaint().apply {
-                                    isAntiAlias = true
-                                    style = android.graphics.Paint.Style.STROKE
-                                    strokeWidth = strokePx * 1.65f
-                                    strokeCap = android.graphics.Paint.Cap.ROUND
-                                    strokeJoin = android.graphics.Paint.Join.ROUND
-                                    maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
-                                }
+                                val haloStroke = Stroke(
+                                    width = strokePx * 2.2f,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
 
                                 onDrawBehind {
                                     val t = elapsedMs.value
@@ -367,12 +362,11 @@ fun SplashScreen(
                                     val endD = totalLen * endFrac
                                     segPath.reset()
                                     if (endD > startD && pathMeasure.getSegment(startD, endD, segPath, true)) {
-                                        glowPaint.color = accentColor.copy(
-                                            alpha = (if (hasGlow) 0.55f else 0.25f) * lineAlpha
-                                        ).toArgb()
-                                        drawIntoCanvas { canvas ->
-                                            canvas.nativeCanvas.drawPath(segPath.asAndroidPath(), glowPaint)
-                                        }
+                                        drawPath(
+                                            path = segPath,
+                                            color = accentColor.copy(alpha = (if (hasGlow) 0.22f else 0.12f) * lineAlpha),
+                                            style = haloStroke
+                                        )
                                         drawPath(
                                             path = segPath,
                                             color = accentColor.copy(alpha = lineAlpha),

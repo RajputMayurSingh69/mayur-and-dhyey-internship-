@@ -59,9 +59,12 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageMan
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
+import com.example.mayuranddhyeyinternshipproject.ui.components.AppSwitch
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
+import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
+import com.example.mayuranddhyeyinternshipproject.ui.components.IconTile
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
@@ -223,6 +226,7 @@ fun SettingsScreen(
                     subtitle = tr("Appearance, policies & account", "दिखावट, नीतियां और खाता"),
                     canNavigateBack = true,
                     onNavigateBack = onNavigateBack,
+                    useLargeTitle = true,
                     showNotificationIcon = true,
                     onNotificationClick = onNavigateToNotifications
                 )
@@ -242,6 +246,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     // Profile & Active Theme Header Card
+                    ScreenRevealItem(index = 0) {
                     EmeraldCard(
                         modifier = Modifier.fillMaxWidth(),
                         elevated = true,
@@ -292,10 +297,12 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    }
 
                     Spacer(modifier = Modifier.height(22.dp))
 
                     // 1. Display & Eye Care Section
+                    ScreenRevealItem(index = 1) {
                     EmeraldCard(
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(vertical = 12.dp)
@@ -343,10 +350,13 @@ fun SettingsScreen(
                             }
                         )
                     }
+                    }
 
                     Spacer(modifier = Modifier.height(20.dp))
 
                     // 1B. Languages Section (Only English & Hindi)
+                    ScreenRevealItem(index = 2) {
+                    Column {
                     Text(
                         text = tr("Languages", "भाषाएं"),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
@@ -367,6 +377,8 @@ fun SettingsScreen(
                             },
                             onClick = { showLanguageDialog = true }
                         )
+                    }
+                    }
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))
@@ -536,17 +548,9 @@ private fun SettingsSwitchRow(
             )
         }
 
-        Switch(
+        AppSwitch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = palette.accent,
-                checkedBorderColor = Color.Transparent,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = palette.accentSoft,
-                uncheckedBorderColor = palette.cardBorder
-            )
+            onCheckedChange = onCheckedChange
         )
     }
 }
@@ -571,19 +575,11 @@ fun SettingsRow(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            EmeraldIconBox(
-                size = 40.dp,
-                cornerRadius = 12.dp,
-                containerColor = palette.accentSoft,
-                borderColor = palette.cardBorder
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = palette.accent,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+            IconTile(
+                icon = icon,
+                size = 42.dp,
+                cornerRadius = 14.dp
+            )
             Spacer(modifier = Modifier.width(14.dp))
             Column {
                 Text(

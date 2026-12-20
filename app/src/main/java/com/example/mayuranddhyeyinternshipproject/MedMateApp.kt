@@ -43,12 +43,7 @@ class MedMateApp : Application() {
             initAppCheck()
         } catch (ignored: Exception) {}
 
-        // 2. Initialize Notification Channels
-        try {
-            NotificationHelper(this)
-        } catch (ignored: Exception) {}
-
-        // 3. Enable persistent offline Firestore caching for instant offline app experience
+        // 2. Enable persistent offline Firestore caching (must be configured before first Firestore read)
         try {
             val firestore = FirebaseFirestore.getInstance()
             val cacheSettings = com.google.firebase.firestore.PersistentCacheSettings.newBuilder().build()
@@ -56,15 +51,18 @@ class MedMateApp : Application() {
                 .setLocalCacheSettings(cacheSettings)
                 .build()
             firestore.firestoreSettings = settings
-        } catch (ignored: Exception) {}
+        } catch (_: Exception) {}
 
-        // 4. Resume any pending offline widget syncs
+        // 3. Initialize notification channels & resume pending offline widget syncs off the main thread
         appScope.launch {
+            try {
+                NotificationHelper(applicationContext)
+            } catch (_: Exception) {}
             try {
                 if (MedMateDatabase.getInstance(applicationContext).widgetDao().getAllPendingSyncs().isNotEmpty()) {
                     WidgetSyncScheduler.enqueueSync(applicationContext)
                 }
-            } catch (ignored: Exception) {}
+            } catch (_: Exception) {}
         }
     }
 

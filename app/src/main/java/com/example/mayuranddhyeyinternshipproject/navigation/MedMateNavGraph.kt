@@ -1,16 +1,27 @@
 package com.example.mayuranddhyeyinternshipproject.navigation
 
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.mayuranddhyeyinternshipproject.ui.components.LocalNavAnimatedVisibilityScope
+import com.example.mayuranddhyeyinternshipproject.ui.components.LocalSharedTransitionScope
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateMotion
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -124,58 +135,97 @@ fun MedMateNavGraph(
         }
     }
 
-    NavHost(
-        navController = navController,
-        startDestination = Screen.Splash.route,
-        enterTransition = {
-            val fromRoute = initialState.destination.route
-            val toRoute = targetState.destination.route
-            if (fromRoute == Screen.Splash.route || (fromRoute in mainTabRoutes && toRoute in mainTabRoutes)) {
-                fadeIn(animationSpec = tween(180, easing = FastOutSlowInEasing))
-            } else {
-                slideInHorizontally(
-                    animationSpec = tween(220, easing = FastOutSlowInEasing),
-                    initialOffsetX = { fullWidth -> fullWidth / 8 }
-                ) + fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing))
-            }
-        },
-        exitTransition = {
-            val fromRoute = initialState.destination.route
-            val toRoute = targetState.destination.route
-            if (fromRoute == Screen.Splash.route || (fromRoute in mainTabRoutes && toRoute in mainTabRoutes)) {
-                fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing))
-            } else {
-                slideOutHorizontally(
-                    animationSpec = tween(220, easing = FastOutSlowInEasing),
-                    targetOffsetX = { fullWidth -> -fullWidth / 12 }
-                ) + fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing))
-            }
-        },
-        popEnterTransition = {
-            val fromRoute = initialState.destination.route
-            val toRoute = targetState.destination.route
-            if (fromRoute in mainTabRoutes && toRoute in mainTabRoutes) {
-                fadeIn(animationSpec = tween(180, easing = FastOutSlowInEasing))
-            } else {
-                slideInHorizontally(
-                    animationSpec = tween(220, easing = FastOutSlowInEasing),
-                    initialOffsetX = { fullWidth -> -fullWidth / 12 }
-                ) + fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing))
-            }
-        },
-        popExitTransition = {
-            val fromRoute = initialState.destination.route
-            val toRoute = targetState.destination.route
-            if (fromRoute in mainTabRoutes && toRoute in mainTabRoutes) {
-                fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing))
-            } else {
-                slideOutHorizontally(
-                    animationSpec = tween(220, easing = FastOutSlowInEasing),
-                    targetOffsetX = { fullWidth -> fullWidth / 8 }
-                ) + fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing))
-            }
-        }
-    ) {
+    val density = LocalDensity.current
+    val reducedMotion = LocalReducedMotion.current
+    val pushSlideInPx = remember(density) { with(density) { 34.dp.roundToPx() } }
+    val pushShiftOutPx = remember(density) { with(density) { 24.dp.roundToPx() } }
+    val pushDuration = if (reducedMotion) MedMateMotion.REDUCED_FEEDBACK_MS else MedMateMotion.NAV_PUSH_MS
+    val tabDuration = if (reducedMotion) 120 else MedMateMotion.NAV_TAB_CROSSFADE_MS
+    val decelerateEasing = remember { CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f) }
+
+    @OptIn(ExperimentalSharedTransitionApi::class)
+    SharedTransitionLayout {
+        CompositionLocalProvider(LocalSharedTransitionScope provides this@SharedTransitionLayout) {
+            NavHost(
+                navController = navController,
+                startDestination = Screen.Splash.route,
+                enterTransition = {
+                    val fromRoute = initialState.destination.route
+                    val toRoute = targetState.destination.route
+                    when {
+                        fromRoute == Screen.Splash.route || (fromRoute in mainTabRoutes && toRoute in mainTabRoutes) ->
+                            fadeIn(animationSpec = tween(tabDuration, easing = decelerateEasing))
+                        fromRoute == Screen.DawaiJaankari.route && toRoute == Screen.MedicineInfoDetail.route ->
+                            fadeIn(animationSpec = tween(pushDuration, easing = decelerateEasing))
+                        else ->
+                            slideInHorizontally(
+                                animationSpec = tween(pushDuration, easing = decelerateEasing),
+                                initialOffsetX = { pushSlideInPx }
+                            ) + fadeIn(
+                                animationSpec = tween(pushDuration, easing = decelerateEasing)
+                            ) + scaleIn(
+                                initialScale = 0.985f,
+                                animationSpec = tween(pushDuration, easing = decelerateEasing)
+                            )
+                    }
+                },
+                exitTransition = {
+                    val fromRoute = initialState.destination.route
+                    val toRoute = targetState.destination.route
+                    when {
+                        fromRoute == Screen.Splash.route || (fromRoute in mainTabRoutes && toRoute in mainTabRoutes) ->
+                            fadeOut(animationSpec = tween(tabDuration, easing = decelerateEasing))
+                        fromRoute == Screen.DawaiJaankari.route && toRoute == Screen.MedicineInfoDetail.route ->
+                            fadeOut(animationSpec = tween(pushDuration, easing = decelerateEasing), targetAlpha = 0.85f)
+                        else ->
+                            slideOutHorizontally(
+                                animationSpec = tween(pushDuration, easing = decelerateEasing),
+                                targetOffsetX = { -pushShiftOutPx }
+                            ) + fadeOut(
+                                targetAlpha = 0.85f,
+                                animationSpec = tween(pushDuration, easing = decelerateEasing)
+                            )
+                    }
+                },
+                popEnterTransition = {
+                    val fromRoute = initialState.destination.route
+                    val toRoute = targetState.destination.route
+                    when {
+                        fromRoute in mainTabRoutes && toRoute in mainTabRoutes ->
+                            fadeIn(animationSpec = tween(tabDuration, easing = decelerateEasing))
+                        fromRoute == Screen.MedicineInfoDetail.route && toRoute == Screen.DawaiJaankari.route ->
+                            fadeIn(animationSpec = tween(pushDuration, easing = decelerateEasing), initialAlpha = 0.85f)
+                        else ->
+                            slideInHorizontally(
+                                animationSpec = tween(pushDuration, easing = decelerateEasing),
+                                initialOffsetX = { -pushShiftOutPx }
+                            ) + fadeIn(
+                                initialAlpha = 0.85f,
+                                animationSpec = tween(pushDuration, easing = decelerateEasing)
+                            )
+                    }
+                },
+                popExitTransition = {
+                    val fromRoute = initialState.destination.route
+                    val toRoute = targetState.destination.route
+                    when {
+                        fromRoute in mainTabRoutes && toRoute in mainTabRoutes ->
+                            fadeOut(animationSpec = tween(tabDuration, easing = decelerateEasing))
+                        fromRoute == Screen.MedicineInfoDetail.route && toRoute == Screen.DawaiJaankari.route ->
+                            fadeOut(animationSpec = tween(pushDuration, easing = decelerateEasing))
+                        else ->
+                            slideOutHorizontally(
+                                animationSpec = tween(pushDuration, easing = decelerateEasing),
+                                targetOffsetX = { pushSlideInPx }
+                            ) + fadeOut(
+                                animationSpec = tween(pushDuration, easing = decelerateEasing)
+                            ) + scaleOut(
+                                targetScale = 0.985f,
+                                animationSpec = tween(pushDuration, easing = decelerateEasing)
+                            )
+                    }
+                }
+            ) {
         // Splash Screen
         composable(Screen.Splash.route) {
             SplashScreen(
@@ -426,17 +476,19 @@ fun MedMateNavGraph(
 
         // Medi info Screen (Bottom Navigation Tab)
         composable(Screen.DawaiJaankari.route) {
-            DawaiJaankariScreen(
-                onNavigateBack = { navController.popBackStack() },
-                onMedicineClick = { medId ->
-                    navController.navigate(Screen.MedicineInfoDetail.createRoute(medId))
-                },
-                onNavigateToHome = { navigateToMainTab(Screen.Home.route) },
-                onNavigateToHistory = { navigateToMainTab(Screen.History.route) },
-                onNavigateToMedicines = { navigateToMainTab(Screen.MedicineList.route) },
-                onNavigateToWellness = { navigateToMainTab(Screen.Wellness.route) },
-                onNavigateToProfile = { navigateToMainTab(Screen.Profile.route) }
-            )
+            CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+                DawaiJaankariScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onMedicineClick = { medId ->
+                        navController.navigate(Screen.MedicineInfoDetail.createRoute(medId))
+                    },
+                    onNavigateToHome = { navigateToMainTab(Screen.Home.route) },
+                    onNavigateToHistory = { navigateToMainTab(Screen.History.route) },
+                    onNavigateToMedicines = { navigateToMainTab(Screen.MedicineList.route) },
+                    onNavigateToWellness = { navigateToMainTab(Screen.Wellness.route) },
+                    onNavigateToProfile = { navigateToMainTab(Screen.Profile.route) }
+                )
+            }
         }
 
         // Medi info: Medicine Info Detail Screen
@@ -445,10 +497,12 @@ fun MedMateNavGraph(
             arguments = listOf(navArgument("medicineId") { type = NavType.StringType })
         ) { backStackEntry ->
             val medId = backStackEntry.arguments?.getString("medicineId") ?: ""
-            MedicineInfoDetailScreen(
-                medicineId = medId,
-                onNavigateBack = { navController.popBackStack() }
-            )
+            CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+                MedicineInfoDetailScreen(
+                    medicineId = medId,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
         }
 
         // MedMate AI Health Assistant & Prescription Scanner
@@ -469,6 +523,8 @@ fun MedMateNavGraph(
                     navController.popBackStack(Screen.Home.route, inclusive = false)
                 }
             )
+        }
+            }
         }
     }
 }

@@ -1,14 +1,13 @@
 package com.example.mayuranddhyeyinternshipproject.ui.components
 
-import android.graphics.BlurMaskFilter
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -116,7 +115,10 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageMan
 import com.example.mayuranddhyeyinternshipproject.data.repository.LegacyDataLocalizer
 import com.example.mayuranddhyeyinternshipproject.data.repository.NotificationRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateSpacing
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusSuccess
@@ -127,41 +129,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Applies a soft bioluminescent aura behind rounded cards, badges, and buttons.
+ * No-op retained for binary/source compatibility so no offscreen BlurMaskFilter runs on cards or lists.
  */
 fun Modifier.bioluminescentGlow(
     glowColor: Color,
     cornerRadius: Dp,
     blurRadius: Dp,
     offsetY: Dp = 0.dp
-): Modifier {
-    if (glowColor == Color.Transparent || blurRadius <= 0.dp) return this
-    return drawWithCache {
-        val blurPx = blurRadius.toPx()
-        val radiusPx = cornerRadius.toPx()
-        val offsetYPx = offsetY.toPx()
-        val frameworkPaint = Paint().asFrameworkPaint().apply {
-            isAntiAlias = true
-            color = glowColor.toArgb()
-            if (blurPx > 0f) {
-                maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
-            }
-        }
-        onDrawBehind {
-            drawIntoCanvas { canvas ->
-                canvas.nativeCanvas.drawRoundRect(
-                    0f,
-                    offsetYPx,
-                    size.width,
-                    size.height + offsetYPx,
-                    radiusPx,
-                    radiusPx,
-                    frameworkPaint
-                )
-            }
-        }
-    }
-}
+): Modifier = this
 
 /**
  * Full-screen Emerald Bioluminescent backdrop with top-right and bottom-left radial glows.
@@ -174,10 +149,11 @@ fun EmeraldScreenBackground(
     val palette = MedMateColors.current
     val topRightGlow = palette.backgroundGlowTopRight
     val bottomLeftGlow = palette.backgroundGlowBottomLeft
+    val backgroundBrush = palette.backgroundBrush
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(palette.background)
+            .background(backgroundBrush)
             .drawWithCache {
                 val maxDim = maxOf(size.width, size.height).coerceAtLeast(1f)
                 val glowRadius = maxDim * 0.45f
@@ -213,21 +189,27 @@ fun EmeraldScreenBackground(
 }
 
 /**
- * Non-interactive Eye-Comfort warm amber multiply filter overlay placed above app content.
+ * Non-interactive Eye-Comfort warm amber tint overlay matching HTML `#warm`:
+ * Uses cheap hardware alpha-blend (NO BlendMode.Multiply offscreen layer!) with smooth 450ms fade.
  */
 @Composable
 fun EyeComfortWarmFilterOverlay(
     enabled: Boolean,
     modifier: Modifier = Modifier
 ) {
-    if (!enabled) return
     val tint = MedMateColors.current.eyeComfortTint
-    Canvas(modifier = modifier.fillMaxSize()) {
-        drawRect(
-            color = tint,
-            blendMode = BlendMode.Multiply
-        )
-    }
+    val alpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0f,
+        animationSpec = tween(durationMillis = 450),
+        label = "warmFilterAlpha"
+    )
+    if (alpha <= 0.01f) return
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer { this.alpha = alpha }
+            .background(tint)
+    )
 }
 
 /**
@@ -242,42 +224,20 @@ fun EmeraldCard(
     borderColor: Color = MedMateColors.current.cardBorder,
     showGlow: Boolean = MedMateColors.current.isDark,
     onClick: (() -> Unit)? = null,
-    contentPadding: PaddingValues = PaddingValues(16.dp),
+    contentPadding: PaddingValues = PaddingValues(MedMateSpacing.CardInner),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val palette = MedMateColors.current
-    val shape: Shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
-    val shadowElevation = if (palette.isDark) 14.dp else 10.dp
-    val hasGlow = showGlow && palette.cardGlow != Color.Transparent
-    val spotShadowColor = if (hasGlow) palette.accent.copy(alpha = 0.28f) else palette.cardShadow
-    val ambientShadowColor = if (hasGlow) palette.accent.copy(alpha = 0.14f) else palette.cardShadow
-
-    val surfaceModifier = modifier
-        .shadow(
-            elevation = shadowElevation,
-            shape = shape,
-            clip = false,
-            ambientColor = ambientShadowColor,
-            spotColor = spotShadowColor
-        )
-        .clip(shape)
-        .then(
-            if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
-        )
-
-    Surface(
-        modifier = surfaceModifier,
-        shape = shape,
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
-        Column(
-            modifier = Modifier.padding(contentPadding),
-            content = content
-        )
-    }
+    GlassCard(
+        modifier = modifier,
+        elevated = elevated,
+        cornerRadius = cornerRadius,
+        containerColor = containerColor,
+        borderColor = borderColor,
+        showGlow = showGlow,
+        onClick = onClick,
+        contentPadding = contentPadding,
+        content = content
+    )
 }
 
 /**
@@ -294,26 +254,27 @@ fun EmeraldIconBox(
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     Box(
         modifier = modifier
             .size(size)
-            .then(
-                if (glowColor != Color.Transparent) {
-                    Modifier.bioluminescentGlow(
-                        glowColor = glowColor,
-                        cornerRadius = cornerRadius,
-                        blurRadius = 14.dp
-                    )
-                } else {
-                    Modifier
-                }
-            )
+            .pressScale(pressed = pressed && onClick != null, targetScale = 0.90f)
             .clip(shape)
             .background(containerColor, shape)
             .border(1.dp, borderColor, shape)
             .then(
-                if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = androidx.compose.material3.ripple(),
+                        role = Role.Button,
+                        onClick = onClick
+                    )
+                } else {
+                    Modifier
+                }
             ),
         contentAlignment = Alignment.Center,
         content = content
@@ -330,69 +291,22 @@ fun EmeraldPrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
-    cornerRadius: Dp = 18.dp,
-    height: Dp = 52.dp
+    cornerRadius: Dp = MedMateSpacing.ButtonRadius,
+    height: Dp = MedMateSpacing.ButtonHeight
 ) {
-    val palette = MedMateColors.current
-    val shape = RoundedCornerShape(cornerRadius)
-
-    Box(
-        modifier = modifier
-            .height(height)
-            .then(
-                if (enabled) {
-                    Modifier.bioluminescentGlow(
-                        glowColor = palette.buttonGlow,
-                        cornerRadius = cornerRadius,
-                        blurRadius = palette.buttonGlowRadius,
-                        offsetY = 3.dp
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .clip(shape)
-            .then(
-                if (enabled) {
-                    Modifier.background(palette.primaryButtonBrush, shape)
-                } else {
-                    Modifier.background(palette.accentSoft, shape)
-                }
-            )
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            if (leadingIcon != null) {
-                Icon(
-                    imageVector = leadingIcon,
-                    contentDescription = null,
-                    tint = if (enabled) palette.primaryButtonText else palette.textMuted,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-            }
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = if (enabled) palette.primaryButtonText else palette.textMuted,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
+    AuroraButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        height = height,
+        cornerRadius = cornerRadius,
+        leadingIcon = leadingIcon
+    )
 }
 
 /**
- * Compact glowing gradient pill CTA button (e.g. "Take Now").
+ * Compact #0F766E->#14B8A6 pill button (.mbtn) with white text.
  */
 @Composable
 fun EmeraldPillButton(
@@ -403,32 +317,38 @@ fun EmeraldPillButton(
     leadingIcon: ImageVector? = null
 ) {
     val palette = MedMateColors.current
-    val shape = CircleShape
+    val shape = RoundedCornerShape(14.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "pillBtnScale"
+    )
 
     Box(
         modifier = modifier
-            .then(
-                if (enabled) {
-                    Modifier.bioluminescentGlow(
-                        glowColor = palette.buttonGlow,
-                        cornerRadius = 50.dp,
-                        blurRadius = palette.buttonGlowRadius,
-                        offsetY = 2.dp
-                    )
-                } else {
-                    Modifier
-                }
-            )
+            .height(40.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
             .then(
                 if (enabled) {
                     Modifier.background(palette.primaryButtonBrush, shape)
                 } else {
-                    Modifier.background(palette.accentSoft, shape)
+                    Modifier.background(palette.inputBackground, shape)
                 }
             )
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 9.dp),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -460,7 +380,7 @@ fun EmeraldPillButton(
 }
 
 /**
- * Glowing gradient floating pill button ("+ Add Med" / "+ Add").
+ * Glowing gradient floating pill button delegating to AddMedFab.
  */
 @Composable
 fun EmeraldFloatingAddButton(
@@ -469,53 +389,13 @@ fun EmeraldFloatingAddButton(
     modifier: Modifier = Modifier,
     icon: ImageVector = Icons.Default.Add
 ) {
-    val palette = MedMateColors.current
-    val shape = CircleShape
-
-    Box(
-        modifier = modifier
-            .bioluminescentGlow(
-                glowColor = palette.buttonGlow,
-                cornerRadius = 50.dp,
-                blurRadius = palette.buttonGlowRadius,
-                offsetY = 4.dp
-            )
-            .shadow(
-                elevation = if (palette.isDark) 12.dp else 8.dp,
-                shape = shape,
-                ambientColor = palette.buttonGlow,
-                spotColor = palette.buttonGlow
-            )
-            .clip(shape)
-            .background(palette.primaryButtonBrush, shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 13.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = palette.primaryButtonText,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
-                ),
-                color = palette.primaryButtonText,
-                maxLines = 1,
-                softWrap = false
-            )
-        }
-    }
+    AddMedFab(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        visible = true,
+        icon = icon
+    )
 }
 
 /**
@@ -570,342 +450,18 @@ fun EmeraldStatusBadge(
     }
 }
 
-data class LiquidNavItem(
-    val route: String,
-    val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector
-)
-
-private object LiquidNavMotionRegistry {
-    var lastSelectedIndex: Int = -1
-}
-
-/**
- * Liquid Wave Curve bottom navigation bar (Style 1) with morphed cubic Bezier wave cutout,
- * spring-animated floating orb, lifted active icon, and MedMate Emerald Bioluminescent tokens.
- */
 @Composable
 fun LiquidWaveBottomNav(
     items: List<LiquidNavItem>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
-) {
-    if (items.isEmpty()) return
-
-    val palette = MedMateColors.current
-    val isDark = palette.isDark
-
-    val navBackground = if (isDark) Color(0xFF0C1916) else Color(0xFFFFFFFF)
-    val topBorderColor = if (isDark) Color(0x2434D399) else Color(0x140F2620)
-    val primaryColor = if (isDark) Color(0xFF2EE59D) else Color(0xFF0F766E)
-    val tealColor = Color(0xFF14B8A6)
-    val inactiveColor = if (isDark) Color(0xFF8FB8AA) else Color(0xFF4B6B63)
-    val shadowBlack = Color.Black.copy(alpha = 0.08f)
-
-    val safeSelectedIndex = selectedIndex.coerceIn(0, items.lastIndex)
-    val density = LocalDensity.current
-    var navWidthPx by remember { mutableFloatStateOf(0f) }
-
-    val previousIndex = remember(safeSelectedIndex) {
-        val prev = LiquidNavMotionRegistry.lastSelectedIndex
-        if (prev in items.indices) prev else safeSelectedIndex
-    }
-    var hasInitialized by remember { mutableIntStateOf(-1) }
-    val cxAnimatable = remember { Animatable(0f) }
-
-    val springSpec = remember {
-        spring<Float>(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        )
-    }
-
-    LaunchedEffect(navWidthPx, safeSelectedIndex, items.size) {
-        if (navWidthPx <= 0f) return@LaunchedEffect
-        val colWidth = navWidthPx / items.size.toFloat()
-        val targetCx = colWidth * (safeSelectedIndex + 0.5f)
-        if (hasInitialized < 0) {
-            val startCx = colWidth * (previousIndex + 0.5f)
-            cxAnimatable.snapTo(startCx)
-            hasInitialized = 1
-            if (previousIndex != safeSelectedIndex) {
-                cxAnimatable.animateTo(targetValue = targetCx, animationSpec = springSpec)
-            }
-        } else {
-            cxAnimatable.animateTo(targetValue = targetCx, animationSpec = springSpec)
-        }
-        LiquidNavMotionRegistry.lastSelectedIndex = safeSelectedIndex
-    }
-
-    val curveHeightDp = 68.dp
-    val totalNavHeightDp = 80.dp
-    val orbSizeDp = 44.dp
-    val orbRadiusPx = with(density) { (orbSizeDp / 2f).toPx() }
-    val orbTopPx = with(density) { (-6).dp.toPx().roundToInt() }
-    val orbSizePx = with(density) { orbSizeDp.toPx() }
-    val orbBlurPx = with(density) { 22.dp.toPx() }
-    val orbGlowOffsetYPx = with(density) { 10.dp.toPx() }
-    val orbInsetHighlightWidthPx = with(density) { 2.dp.toPx() }
-    val orbInsetRadiusPx = orbRadiusPx - orbInsetHighlightWidthPx / 2f
-
-    val curveFillPath = remember { Path() }
-    val curveStrokePath = remember { Path() }
-    val halfWidthPx = with(density) { 34.dp.toPx() }
-    val dipDepthPx = with(density) { 28.dp.toPx() }
-    val ctrl1Px = with(density) { 12.dp.toPx() }
-    val ctrl2Px = with(density) { 20.dp.toPx() }
-    val borderStrokeWidthPx = with(density) { 1.dp.toPx() }
-    val halfBorderPx = borderStrokeWidthPx / 2f
-    val dropBlurPx = with(density) { 18.dp.toPx() }
-    val dropOffsetYPx = with(density) { (-8).dp.toPx() }
-
-    val curveShadowPaint = remember(isDark) {
-        Paint().asFrameworkPaint().apply {
-            isAntiAlias = true
-            color = shadowBlack.toArgb()
-            if (dropBlurPx > 0f) {
-                maskFilter = BlurMaskFilter(dropBlurPx, BlurMaskFilter.Blur.NORMAL)
-            }
-        }
-    }
-
-    val orbShadowPaint = remember(primaryColor) {
-        Paint().asFrameworkPaint().apply {
-            isAntiAlias = true
-            color = primaryColor.copy(alpha = 0.35f).toArgb()
-            if (orbBlurPx > 0f) {
-                maskFilter = BlurMaskFilter(orbBlurPx, BlurMaskFilter.Blur.NORMAL)
-            }
-        }
-    }
-
-    val orbBrush = remember(primaryColor, tealColor, orbSizePx) {
-        Brush.linearGradient(
-            colors = listOf(primaryColor, tealColor),
-            start = Offset.Zero,
-            end = Offset(orbSizePx, orbSizePx)
-        )
-    }
-
-    val labelLiftSpring = remember {
-        spring<Dp>(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        )
-    }
-
-    Column(
-        modifier = modifier.fillMaxWidth()
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(totalNavHeightDp)
-                .onSizeChanged { navWidthPx = it.width.toFloat() }
-        ) {
-            val useCompactLabel = maxWidth < 370.dp
-            val labelFontSize = if (useCompactLabel) 8.sp else 9.sp
-
-            // 1. Bottom-anchored 68dp curved wave canvas with dynamic shadow and hairline border
-            Canvas(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(curveHeightDp)
-                    .zIndex(1f)
-            ) {
-                val w = size.width
-                val h = size.height
-                if (w <= 0f || h <= 0f) return@Canvas
-                val cx = if (cxAnimatable.value > 0f) {
-                    cxAnimatable.value
-                } else {
-                    (w / items.size.toFloat()) * (safeSelectedIndex + 0.5f)
-                }
-
-                curveFillPath.reset()
-                curveFillPath.moveTo(0f, 0f)
-                curveFillPath.lineTo(cx - halfWidthPx, 0f)
-                curveFillPath.cubicTo(
-                    cx - halfWidthPx + ctrl1Px, 0f,
-                    cx - ctrl2Px, dipDepthPx,
-                    cx, dipDepthPx
-                )
-                curveFillPath.cubicTo(
-                    cx + ctrl2Px, dipDepthPx,
-                    cx + halfWidthPx - ctrl1Px, 0f,
-                    cx + halfWidthPx, 0f
-                )
-                curveFillPath.lineTo(w, 0f)
-                curveFillPath.lineTo(w, h)
-                curveFillPath.lineTo(0f, h)
-                curveFillPath.close()
-
-                // Drop shadow (0, -8dp, 18dp, black 8%) hugging the live curve path
-                drawIntoCanvas { canvas ->
-                    canvas.nativeCanvas.save()
-                    canvas.nativeCanvas.translate(0f, dropOffsetYPx)
-                    canvas.nativeCanvas.drawPath(curveFillPath.asAndroidPath(), curveShadowPaint)
-                    canvas.nativeCanvas.restore()
-                }
-
-                drawPath(path = curveFillPath, color = navBackground)
-
-                // Crisp 1dp top border following the cubic dip wave
-                curveStrokePath.reset()
-                curveStrokePath.moveTo(0f, halfBorderPx)
-                curveStrokePath.lineTo(cx - halfWidthPx, halfBorderPx)
-                curveStrokePath.cubicTo(
-                    cx - halfWidthPx + ctrl1Px, halfBorderPx,
-                    cx - ctrl2Px, dipDepthPx + halfBorderPx,
-                    cx, dipDepthPx + halfBorderPx
-                )
-                curveStrokePath.cubicTo(
-                    cx + ctrl2Px, dipDepthPx + halfBorderPx,
-                    cx + halfWidthPx - ctrl1Px, halfBorderPx,
-                    cx + halfWidthPx, halfBorderPx
-                )
-                curveStrokePath.lineTo(w, halfBorderPx)
-                drawPath(
-                    path = curveStrokePath,
-                    color = topBorderColor,
-                    style = Stroke(width = borderStrokeWidthPx, cap = StrokeCap.Round)
-                )
-            }
-
-            // 2. Floating 44dp glowing orb centered on active cx, top = -6dp
-            Box(
-                modifier = Modifier
-                    .zIndex(2f)
-                    .offset {
-                        val fallbackCx = if (navWidthPx > 0f) {
-                            (navWidthPx / items.size.toFloat()) * (safeSelectedIndex + 0.5f)
-                        } else 0f
-                        val cx = if (cxAnimatable.value > 0f) cxAnimatable.value else fallbackCx
-                        IntOffset((cx - orbRadiusPx).roundToInt(), orbTopPx)
-                    }
-                    .size(orbSizeDp)
-                    .drawBehind {
-                        drawIntoCanvas { canvas ->
-                            canvas.nativeCanvas.drawCircle(
-                                size.width / 2f,
-                                size.height / 2f + orbGlowOffsetYPx,
-                                orbRadiusPx,
-                                orbShadowPaint
-                            )
-                        }
-                        drawCircle(brush = orbBrush, radius = orbRadiusPx)
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.25f),
-                            radius = orbInsetRadiusPx,
-                            style = Stroke(width = orbInsetHighlightWidthPx)
-                        )
-                    }
-            )
-
-            // 3. Equal-width 6-column tab grid anchored in the bottom 68dp bar
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(curveHeightDp)
-                    .padding(top = 7.dp, bottom = 14.dp)
-                    .zIndex(3f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                items.forEachIndexed { index, item ->
-                    val isSelected = index == safeSelectedIndex
-                    val interactionSource = remember(index) { MutableInteractionSource() }
-                    val isPressed by interactionSource.collectIsPressedAsState()
-                    val pressScale by animateFloatAsState(
-                        targetValue = if (isPressed) 0.92f else 1f,
-                        animationSpec = tween(durationMillis = 100),
-                        label = "navPressScale"
-                    )
-                    val iconLift by animateDpAsState(
-                        targetValue = if (isSelected) (-20).dp else 0.dp,
-                        animationSpec = labelLiftSpring,
-                        label = "navIconLift"
-                    )
-                    val iconTint by animateColorAsState(
-                        targetValue = if (isSelected) Color.White else inactiveColor,
-                        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
-                        label = "navIconTint"
-                    )
-                    val labelColor by animateColorAsState(
-                        targetValue = if (isSelected) primaryColor else inactiveColor,
-                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-                        label = "navLabelColor"
-                    )
-                    val labelAlpha by animateFloatAsState(
-                        targetValue = if (isSelected) 1f else 0.72f,
-                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-                        label = "navLabelAlpha"
-                    )
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = pressScale
-                                scaleY = pressScale
-                            }
-                            .semantics { contentDescription = item.label }
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                role = Role.Tab,
-                                onClick = { onSelect(index) }
-                            ),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(22.dp)
-                                .graphicsLayer {
-                                    translationY = iconLift.toPx()
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-                                contentDescription = null,
-                                tint = iconTint,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = item.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = labelFontSize,
-                                lineHeight = (labelFontSize.value + 2f).sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                letterSpacing = (-0.15).sp
-                            ),
-                            color = labelColor.copy(alpha = labelAlpha),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-
-        // Seamless bottom gesture inset extension so curved bar floats above system navigation bar
-        Spacer(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(navBackground)
-                .windowInsetsBottomHeight(WindowInsets.navigationBars)
-        )
-    }
-}
+) = LiquidWaveNav(
+    items = items,
+    selectedIndex = selectedIndex,
+    onSelect = onSelect,
+    modifier = modifier
+)
 
 /**
  * Custom heart-with-plus brand emblem matching the 01 Emerald Bioluminescent top-left badge.
@@ -969,6 +525,7 @@ fun MedMateTopAppBar(
     showShareIcon: Boolean = false,
     onShareClick: () -> Unit = {},
     subtitle: String? = null,
+    useLargeTitle: Boolean = false,
     leadingContent: (@Composable () -> Unit)? = null
 ) {
     val palette = MedMateColors.current
@@ -982,8 +539,8 @@ fun MedMateTopAppBar(
     ) {
         if (canNavigateBack) {
             EmeraldIconBox(
-                size = 42.dp,
-                cornerRadius = 14.dp,
+                size = 46.dp,
+                cornerRadius = 16.dp,
                 containerColor = palette.card,
                 borderColor = palette.cardBorder,
                 onClick = onNavigateBack
@@ -999,11 +556,10 @@ fun MedMateTopAppBar(
             leadingContent()
         } else {
             EmeraldIconBox(
-                size = 44.dp,
-                cornerRadius = 14.dp,
-                containerColor = palette.accentSoft,
-                borderColor = palette.cardBorder,
-                glowColor = if (palette.isDark) palette.buttonGlow.copy(alpha = 0.45f) else palette.buttonGlow
+                size = 46.dp,
+                cornerRadius = 16.dp,
+                containerColor = palette.inputBackground,
+                borderColor = palette.cardBorder
             ) {
                 HeartPlusEmblem(color = palette.accent)
             }
@@ -1011,13 +567,43 @@ fun MedMateTopAppBar(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        Column(modifier = Modifier.weight(1f)) {
+        val reducedMotion = LocalReducedMotion.current
+        var titleShown by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+        val titleAnim = remember { androidx.compose.animation.core.Animatable(if (reducedMotion || titleShown) 1f else 0f) }
+        LaunchedEffect(Unit) {
+            if (!reducedMotion && !titleShown) {
+                titleAnim.animateTo(1f, tween(520, easing = MedMateEasings.Decelerate))
+                titleShown = true
+            } else {
+                titleAnim.snapTo(1f)
+                titleShown = true
+            }
+        }
+        val titleSlidePx = with(LocalDensity.current) { 10.dp.toPx() }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer {
+                    alpha = titleAnim.value
+                    translationX = -titleSlidePx * (1f - titleAnim.value)
+                }
+        ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold
-                ),
+                style = if (useLargeTitle) {
+                    MaterialTheme.typography.headlineLarge.copy(
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 24.sp,
+                        lineHeight = 29.sp
+                    )
+                } else {
+                    MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 color = palette.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1039,8 +625,8 @@ fun MedMateTopAppBar(
 
         if (showShareIcon) {
             EmeraldIconBox(
-                size = 42.dp,
-                cornerRadius = 14.dp,
+                size = 48.dp,
+                cornerRadius = 16.dp,
                 containerColor = palette.card,
                 borderColor = palette.cardBorder,
                 onClick = onShareClick
@@ -1059,9 +645,25 @@ fun MedMateTopAppBar(
         }
 
         if (showNotificationIcon) {
+            val animate = LocalAnimationsActive.current && !LocalReducedMotion.current
+            val dotScale = if (animate) {
+                val inf = rememberInfiniteTransition(label = "bellDotPulse")
+                inf.animateFloat(
+                    initialValue = 1f,
+                    targetValue = 1.35f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(1000, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "bellDotScale"
+                ).value
+            } else {
+                1f
+            }
+
             EmeraldIconBox(
-                size = 42.dp,
-                cornerRadius = 14.dp,
+                size = 48.dp,
+                cornerRadius = 16.dp,
                 containerColor = palette.card,
                 borderColor = palette.cardBorder,
                 onClick = {
@@ -1078,8 +680,13 @@ fun MedMateTopAppBar(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .size(7.dp)
-                            .background(palette.accent, CircleShape)
+                            .size(8.dp)
+                            .graphicsLayer {
+                                scaleX = dotScale
+                                scaleY = dotScale
+                            }
+                            .background(palette.accent2, CircleShape)
+                            .border(1.5.dp, palette.card, CircleShape)
                     )
                 }
             }
@@ -1091,8 +698,8 @@ fun MedMateTopAppBar(
 
         if (showSettings) {
             EmeraldIconBox(
-                size = 42.dp,
-                cornerRadius = 14.dp,
+                size = 48.dp,
+                cornerRadius = 16.dp,
                 containerColor = palette.card,
                 borderColor = palette.cardBorder,
                 onClick = onSettingsClick
@@ -1468,9 +1075,16 @@ fun EmeraldFloatingNotificationPill(
             .padding(top = 14.dp, start = 48.dp, end = 48.dp),
         contentAlignment = Alignment.TopCenter
     ) {
+        val reducedMotion = LocalReducedMotion.current
         AnimatedVisibility(
             visible = isVisible,
-            enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { -it / 2 },
+            enter = if (reducedMotion) {
+                fadeIn(tween(150))
+            } else {
+                fadeIn(tween(220)) + slideInVertically(
+                    animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow)
+                ) { -it / 2 }
+            },
             exit = fadeOut(tween(200)) + slideOutVertically(tween(200)) { -it / 2 }
         ) {
             Surface(
@@ -1548,109 +1162,20 @@ fun EmeraldExpandableFeatureCard(
     accentColor: Color? = null,
     openButtonLabel: String = tr("Open", "खोलें"),
     closeButtonLabel: String = tr("Hide", "छुपाएं"),
-    cornerRadius: Dp = 22.dp,
+    cornerRadius: Dp = MedMateSpacing.CardRadius,
     elevated: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val palette = MedMateColors.current
-    val resolvedAccent = accentColor ?: palette.accent
-
-    EmeraldCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .animateContentSize(animationSpec = tween(durationMillis = 220)),
+    ChevronAccordion(
+        title = title,
+        subtitle = subtitle,
+        expanded = expanded,
+        onToggle = onToggle,
+        modifier = modifier,
+        icon = icon,
+        accentColor = accentColor,
         elevated = elevated,
         cornerRadius = cornerRadius,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onToggle),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 10.dp)
-            ) {
-                EmeraldIconBox(
-                    size = 42.dp,
-                    cornerRadius = 13.dp,
-                    containerColor = if (accentColor != null) resolvedAccent.copy(alpha = 0.14f) else palette.accentSoft,
-                    borderColor = if (accentColor != null) resolvedAccent.copy(alpha = 0.30f) else palette.cardBorder
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = resolvedAccent,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = PlusJakartaSansFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = palette.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (subtitle.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                            color = palette.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
-            Surface(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onToggle),
-                shape = RoundedCornerShape(12.dp),
-                color = if (expanded) palette.inputBackground else palette.accentSoft,
-                border = BorderStroke(
-                    1.dp,
-                    if (expanded) palette.cardBorder else resolvedAccent.copy(alpha = 0.45f)
-                )
-            ) {
-                Text(
-                    text = if (expanded) closeButtonLabel else openButtonLabel,
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = PlusJakartaSansFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    ),
-                    color = if (expanded) palette.textSecondary else resolvedAccent,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                )
-            }
-        }
-
-        AnimatedVisibility(
-            visible = expanded,
-            enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-            exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(thickness = 1.dp, color = palette.cardBorder)
-                Spacer(modifier = Modifier.height(14.dp))
-                content()
-            }
-        }
-    }
+        content = content
+    )
 }

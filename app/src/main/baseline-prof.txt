@@ -1,0 +1,20 @@
+# MedMate Baseline Profile (AOT hot-path rules installed by androidx.profileinstaller)
+HSPLcom/example/mayuranddhyeyinternshipproject/MedMateApp;-><init>()V
+HSPLcom/example/mayuranddhyeyinternshipproject/MedMateApp;->onCreate()V
+HSPLcom/example/mayuranddhyeyinternshipproject/MainActivity;-><init>()V
+HSPLcom/example/mayuranddhyeyinternshipproject/MainActivity;->attachBaseContext(Landroid/content/Context;)V
+HSPLcom/example/mayuranddhyeyinternshipproject/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/example/mayuranddhyeyinternshipproject/navigation/**;->**(**)**
+HSPLcom/example/mayuranddhyeyinternshipproject/ui/theme/**;->**(**)**
+HSPLcom/example/mayuranddhyeyinternshipproject/ui/components/**;->**(**)**
+HSPLcom/example/mayuranddhyeyinternshipproject/ui/screens/splash/**;->**(**)**
+HSPLcom/example/mayuranddhyeyinternshipproject/ui/screens/home/**;->**(**)**
+HSPLcom/example/mayuranddhyeyinternshipproject/ui/screens/medicine/**;->**(**)**
+HSPLcom/example/mayuranddhyeyinternshipproject/ui/screens/history/**;->**(**)**
+HSPLcom/example/mayuranddhyeyinternshipproject/ui/screens/mediinfo/**;->**(**)**
+HSPLcom/example/mayuranddhyeyinternshipproject/ui/screens/wellness/**;->**(**)**
+HSPLcom/example/mayuranddhyeyinternshipproject/ui/screens/profile/**;->**(**)**
+HSPLcom/example/mayuranddhyeyinternshipproject/ui/screens/settings/**;->**(**)**
+HSPLcom/example/mayuranddhyeyinternshipproject/data/repository/SecurityPreferences;->**(**)**
+HSPLcom/example/mayuranddhyeyinternshipproject/data/repository/AppLanguageManager;->**(**)**
+HSPLcom/example/mayuranddhyeyinternshipproject/data/repository/NotificationRepository;->**(**)**

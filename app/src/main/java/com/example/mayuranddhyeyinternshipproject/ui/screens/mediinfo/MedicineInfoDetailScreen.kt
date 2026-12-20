@@ -4,7 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -71,8 +72,10 @@ import com.example.mayuranddhyeyinternshipproject.R
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.DrugInfoErrorType
 import com.example.mayuranddhyeyinternshipproject.data.repository.LocalAppLanguage
+import com.example.mayuranddhyeyinternshipproject.ui.components.ChevronAccordion
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
+import com.example.mayuranddhyeyinternshipproject.ui.components.medMateSharedBounds
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
@@ -315,36 +318,44 @@ fun MedicineInfoDetailScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                val photoShape = RoundedCornerShape(20.dp)
+                                val photoShape = RoundedCornerShape(24.dp)
                                 Box(
                                     modifier = Modifier
-                                        .size(140.dp)
+                                        .size(150.dp)
+                                        .medMateSharedBounds(key = "drug-shot-$medicineId")
                                         .clip(photoShape)
-                                        .background(palette.accentSoft, photoShape)
+                                        .background(palette.inputBackground, photoShape)
                                         .border(1.dp, palette.cardBorder, photoShape),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    val bitmap = uiState.localBitmap
-                                    if (bitmap != null) {
-                                        Image(
-                                            bitmap = bitmap.asImageBitmap(),
-                                            contentDescription = stringResource(
-                                                R.string.medicine_detail_photo_desc,
-                                                detail.brandName
-                                            ),
-                                            contentScale = ContentScale.Fit,
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .padding(8.dp)
-                                                .clip(RoundedCornerShape(14.dp))
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Default.Medication,
-                                            contentDescription = detail.brandName,
-                                            tint = palette.accent,
-                                            modifier = Modifier.size(60.dp)
-                                        )
+                                    Crossfade(
+                                        targetState = uiState.localBitmap,
+                                        animationSpec = tween(220),
+                                        label = "heroPhoto"
+                                    ) { bitmap ->
+                                        if (bitmap != null) {
+                                            Image(
+                                                bitmap = bitmap.asImageBitmap(),
+                                                contentDescription = stringResource(
+                                                    R.string.medicine_detail_photo_desc,
+                                                    detail.brandName
+                                                ),
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .padding(8.dp)
+                                                    .clip(RoundedCornerShape(16.dp))
+                                            )
+                                        } else {
+                                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Medication,
+                                                    contentDescription = detail.brandName,
+                                                    tint = palette.accent,
+                                                    modifier = Modifier.size(60.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
 
@@ -697,72 +708,41 @@ private fun ExpandableSafetySectionCard(
         )
     }
 
-    EmeraldCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize(),
-        elevated = false,
-        cornerRadius = 20.dp,
-        contentPadding = PaddingValues(16.dp)
+    ChevronAccordion(
+        title = title,
+        subtitle = if (isCardExpanded) "" else previewText.lineSequence().firstOrNull().orEmpty(),
+        expanded = isCardExpanded,
+        onToggle = { isCardExpanded = !isCardExpanded },
+        cornerRadius = 22.dp
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { isCardExpanded = !isCardExpanded },
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = palette.accent,
-                modifier = Modifier.weight(1f)
-            )
-            Icon(
-                imageVector = if (isCardExpanded) {
-                    Icons.Default.KeyboardArrowUp
-                } else {
-                    Icons.Default.KeyboardArrowDown
-                },
-                contentDescription = title,
-                tint = palette.textSecondary
-            )
-        }
-
-        if (isCardExpanded) {
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = if (isFullTextExpanded) fullText else previewText,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 15.sp,
-                    lineHeight = 22.sp
-                ),
-                color = palette.textPrimary
-            )
-            if (hasMore) {
-                Spacer(modifier = Modifier.height(8.dp))
-                TextButton(
-                    onClick = { isFullTextExpanded = !isFullTextExpanded },
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (isFullTextExpanded) {
-                                R.string.medicine_detail_show_less_toggle
-                            } else {
-                                R.string.medicine_detail_read_more_toggle
-                            }
-                        ),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        ),
-                        color = palette.accent
-                    )
-                }
+        Text(
+            text = if (isFullTextExpanded) fullText else previewText,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 15.sp,
+                lineHeight = 22.sp
+            ),
+            color = palette.textPrimary
+        )
+        if (hasMore) {
+            Spacer(modifier = Modifier.height(8.dp))
+            TextButton(
+                onClick = { isFullTextExpanded = !isFullTextExpanded },
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = stringResource(
+                        if (isFullTextExpanded) {
+                            R.string.medicine_detail_show_less_toggle
+                        } else {
+                            R.string.medicine_detail_read_more_toggle
+                        }
+                    ),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    ),
+                    color = palette.accent
+                )
             }
         }
     }

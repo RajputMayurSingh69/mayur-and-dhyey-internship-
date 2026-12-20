@@ -82,6 +82,9 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.LegacyDataLoca
 import com.example.mayuranddhyeyinternshipproject.data.repository.LocalAppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
+import com.example.mayuranddhyeyinternshipproject.ui.components.Chip
+import com.example.mayuranddhyeyinternshipproject.ui.components.ConfettiBurst
+import com.example.mayuranddhyeyinternshipproject.ui.components.ConfettiController
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
@@ -89,7 +92,7 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryBu
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
-import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
+import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.BottomNavTab
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.MedMateBottomNavigation
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
@@ -111,6 +114,7 @@ fun WellnessScreen(
     val uiState by wellnessViewModel.uiState.collectAsState()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val confettiController = remember { ConfettiController() }
     val palette = MedMateColors.current
 
     LaunchedEffect(Unit) {
@@ -119,6 +123,9 @@ fun WellnessScreen(
 
     LaunchedEffect(uiState.feedbackMessage) {
         uiState.feedbackMessage?.let { msg ->
+            if (!msg.startsWith("Enter ", ignoreCase = true) && !msg.startsWith("मान्य ")) {
+                confettiController.burst()
+            }
             snackbarHostState.showSnackbar(msg)
             wellnessViewModel.clearFeedback()
         }
@@ -167,6 +174,7 @@ fun WellnessScreen(
         cursorColor = palette.accent
     )
 
+    Box(modifier = Modifier.fillMaxSize()) {
     EmeraldScreenBackground {
         Scaffold(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -174,6 +182,7 @@ fun WellnessScreen(
                 MedMateTopAppBar(
                     title = tr("Wellness & Care Plan", "स्वास्थ्य और देखभाल योजना"),
                     subtitle = tr("Personalized schedule & health trackers", "व्यक्तिगत समय-सारणी और स्वास्थ्य ट्रैकर"),
+                    useLargeTitle = true,
                     showNotificationIcon = true,
                     onNotificationClick = onNavigateToNotifications
                 )
@@ -200,6 +209,7 @@ fun WellnessScreen(
             ) {
                 // 1. Personalized Daily Schedule Summary Card (Q1-Q4 + Q7 + Q10)
                 item {
+                    ScreenRevealItem(index = 0) {
                     EmeraldExpandableFeatureCard(
                         icon = Icons.Default.AccessTime,
                         title = tr("Your Daily Schedule", "आपका दैनिक शेड्यूल"),
@@ -325,6 +335,7 @@ fun WellnessScreen(
                             }
                         }
                     }
+                    }
                 }
 
                 // 2. Guided Meditation & Breathing Card (Q7)
@@ -348,16 +359,22 @@ fun WellnessScreen(
                         onToggle = { toggleSection("meditation") }
                     ) {
                         AnimatedVisibility(visible = isMeditating) {
-                            val infiniteTransition = rememberInfiniteTransition(label = "breath")
-                            val breathScaleState = infiniteTransition.animateFloat(
-                                initialValue = 0.86f,
-                                targetValue = 1.14f,
-                                animationSpec = infiniteRepeatable(
-                                    animation = tween(4000, easing = FastOutSlowInEasing),
-                                    repeatMode = RepeatMode.Reverse
-                                ),
-                                label = "breath_scale"
-                            )
+                            val animateBreath = com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive.current &&
+                                !com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion.current
+                            val breathScale = if (animateBreath) {
+                                val infiniteTransition = rememberInfiniteTransition(label = "breath")
+                                infiniteTransition.animateFloat(
+                                    initialValue = 0.88f,
+                                    targetValue = 1.12f,
+                                    animationSpec = infiniteRepeatable(
+                                        animation = tween(4000, easing = FastOutSlowInEasing),
+                                        repeatMode = RepeatMode.Reverse
+                                    ),
+                                    label = "breath_scale"
+                                ).value
+                            } else {
+                                1f
+                            }
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -368,16 +385,10 @@ fun WellnessScreen(
                                     modifier = Modifier
                                         .size(96.dp)
                                         .graphicsLayer {
-                                            val s = breathScaleState.value
-                                            scaleX = s
-                                            scaleY = s
+                                            scaleX = breathScale
+                                            scaleY = breathScale
                                         }
-                                        .bioluminescentGlow(
-                                            glowColor = palette.buttonGlow.copy(alpha = 0.45f),
-                                            cornerRadius = 48.dp,
-                                            blurRadius = 16.dp
-                                        )
-                                        .background(palette.accentSoft, CircleShape)
+                                        .background(palette.inputBackground, CircleShape)
                                         .border(1.5.dp, palette.accent, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -534,30 +545,10 @@ fun WellnessScreen(
                                     "Fasting" to tr("Fasting", "खाली पेट"),
                                     "Post-Meal" to tr("Post-Meal", "भोजन के बाद")
                                 ).forEach { (timing, timingLabel) ->
-                                    val selected = mealTiming == timing
-                                    FilterChip(
-                                        selected = selected,
-                                        onClick = { mealTiming = timing },
-                                        shape = CircleShape,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (selected) palette.accent else palette.cardBorder
-                                        ),
-                                        label = {
-                                            Text(
-                                                text = timingLabel,
-                                                style = MaterialTheme.typography.labelMedium.copy(
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                                )
-                                            )
-                                        },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            containerColor = palette.inputBackground,
-                                            labelColor = palette.textSecondary,
-                                            selectedContainerColor = palette.accent,
-                                            selectedLabelColor = palette.primaryButtonText
-                                        )
+                                    Chip(
+                                        text = timingLabel,
+                                        selected = mealTiming == timing,
+                                        onClick = { mealTiming = timing }
                                     )
                                 }
                             }
@@ -769,30 +760,10 @@ fun WellnessScreen(
                                 "Light" to tr("Light", "हल्की"),
                                 "Interrupted" to tr("Interrupted", "टूटती हुई")
                             ).forEach { (q, qLabel) ->
-                                val selected = sleepQuality == q
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = { sleepQuality = q },
-                                    shape = CircleShape,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (selected) palette.accent else palette.cardBorder
-                                    ),
-                                    label = {
-                                        Text(
-                                            text = qLabel,
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontSize = 13.sp,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                            )
-                                        )
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = palette.inputBackground,
-                                        labelColor = palette.textSecondary,
-                                        selectedContainerColor = palette.accent,
-                                        selectedLabelColor = palette.primaryButtonText
-                                    )
+                                Chip(
+                                    text = qLabel,
+                                    selected = sleepQuality == q,
+                                    onClick = { sleepQuality = q }
                                 )
                             }
                         }
@@ -859,6 +830,8 @@ fun WellnessScreen(
             }
         }
     }
+    ConfettiBurst(controller = confettiController)
+    }
 }
 
 @Composable
@@ -871,15 +844,17 @@ private fun WellnessSectionCard(
     onToggle: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    EmeraldExpandableFeatureCard(
-        icon = icon,
-        accentColor = accentColor,
-        title = title,
-        subtitle = subtitle,
-        expanded = expanded,
-        onToggle = onToggle,
-        content = { content() }
-    )
+    ScreenRevealItem(index = 1) {
+        EmeraldExpandableFeatureCard(
+            icon = icon,
+            accentColor = accentColor,
+            title = title,
+            subtitle = subtitle,
+            expanded = expanded,
+            onToggle = onToggle,
+            content = { content() }
+        )
+    }
 }
 
 @Composable

@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.TimePickerDialog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -60,13 +63,20 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageMan
 import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
+import com.example.mayuranddhyeyinternshipproject.ui.components.ConfettiBurst
+import com.example.mayuranddhyeyinternshipproject.ui.components.ConfettiController
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
+import com.example.mayuranddhyeyinternshipproject.ui.components.IconTile
+import com.example.mayuranddhyeyinternshipproject.ui.components.bounceOnTrigger
+import com.example.mayuranddhyeyinternshipproject.ui.components.rememberBounceController
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
+import com.example.mayuranddhyeyinternshipproject.ui.components.Toast as MedMateToast
+import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.BottomNavTab
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.MedMateBottomNavigation
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
@@ -104,6 +114,7 @@ fun ProfileScreen(
     }
 
     var showSuccessToast by remember { mutableStateOf(false) }
+    val confettiController = remember { ConfettiController() }
     var enteredPhoneOtp by rememberSaveable { mutableStateOf("") }
     var phoneError by rememberSaveable { mutableStateOf<String?>(null) }
     var invalidPhonePopupMessage by rememberSaveable { mutableStateOf<String?>(null) }
@@ -130,6 +141,7 @@ fun ProfileScreen(
     LaunchedEffect(uiState.saveSuccess) {
         if (uiState.saveSuccess) {
             showSuccessToast = true
+            confettiController.burst()
             profileViewModel.resetSaveSuccess()
         }
     }
@@ -158,6 +170,7 @@ fun ProfileScreen(
         cursorColor = palette.accent
     )
 
+    Box(modifier = Modifier.fillMaxSize()) {
     EmeraldScreenBackground {
         Scaffold(
             topBar = {
@@ -166,6 +179,7 @@ fun ProfileScreen(
                     subtitle = tr("Manage personal info & app reminder times", "व्यक्तिगत जानकारी और रिमाइंडर समय प्रबंधित करें"),
                     canNavigateBack = true,
                     onNavigateBack = onNavigateBack,
+                    useLargeTitle = true,
                     showSettings = true,
                     onSettingsClick = onNavigateToSettings
                 )
@@ -197,23 +211,35 @@ fun ProfileScreen(
                 ) {
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Avatar header
+                    // Soft teal Avatar header (.avatar: 104dp, 32dp radius, inset white ring)
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        EmeraldIconBox(
-                            size = 80.dp,
-                            cornerRadius = 24.dp,
-                            containerColor = palette.accentSoft,
-                            borderColor = palette.cardBorder,
-                            glowColor = if (palette.isDark) palette.buttonGlow.copy(alpha = 0.45f) else palette.buttonGlow
+                        var avatarTilted by remember { mutableStateOf(false) }
+                        val avatarBrush = remember {
+                            androidx.compose.ui.graphics.Brush.linearGradient(
+                                colors = listOf(Color(0x400F766E), Color(0x1F14B8A6))
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(104.dp)
+                                .clip(RoundedCornerShape(32.dp))
+                                .background(avatarBrush, RoundedCornerShape(32.dp))
+                                .border(1.dp, palette.cardBorder, RoundedCornerShape(32.dp))
+                                .padding(6.dp)
+                                .border(6.dp, Color.White.copy(alpha = if (palette.isDark) 0.14f else 0.40f), RoundedCornerShape(26.dp)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = null,
+                            IconTile(
+                                icon = Icons.Default.Person,
+                                size = 92.dp,
+                                cornerRadius = 26.dp,
                                 tint = palette.accent,
-                                modifier = Modifier.size(42.dp)
+                                containerColor = Color.Transparent,
+                                tilted = avatarTilted,
+                                onClick = { avatarTilted = !avatarTilted }
                             )
                         }
                         Spacer(modifier = Modifier.height(10.dp))
@@ -418,9 +444,19 @@ fun ProfileScreen(
 
                     Spacer(modifier = Modifier.height(22.dp))
 
-                    // Save Changes Button
+                    // Save Changes Button with celebratory bounce matching reference HTML saveProfile()
+                    val saveBounce = rememberBounceController()
+                    LaunchedEffect(showSuccessToast) {
+                        if (showSuccessToast) {
+                            saveBounce.trigger()
+                        }
+                    }
                     EmeraldPrimaryButton(
-                        text = tr("Save Profile & Preferences", "प्रोफ़ाइल और प्राथमिकताएं सहेजें"),
+                        text = if (showSuccessToast) {
+                            tr("Saved ✓", "सहेजा गया ✓")
+                        } else {
+                            tr("Save Profile & Preferences", "प्रोफ़ाइल और प्राथमिकताएं सहेजें")
+                        },
                         onClick = {
                             val currentProf = uiState.profile
                             val isUntouchedMasked = currentProf != null &&
@@ -442,7 +478,9 @@ fun ProfileScreen(
                                 )
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bounceOnTrigger(saveBounce),
                         enabled = !uiState.isSaving
                     )
 
@@ -559,5 +597,15 @@ fun ProfileScreen(
                 LoadingOverlay(isLoading = uiState.isSaving)
             }
         }
+    }
+    ConfettiBurst(controller = confettiController)
+    MedMateToast(
+        visible = showSuccessToast,
+        message = tr("Profile saved!", "प्रोफ़ाइल सहेजी गई!"),
+        onDismiss = { showSuccessToast = false },
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = 102.dp)
+    )
     }
 }

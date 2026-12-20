@@ -21,6 +21,8 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.OutOfStockExce
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.widget.WidgetCacheSyncHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -91,6 +93,11 @@ class HomeViewModel(
 
     val currentUserId: String get() = authRepository.getCurrentUserId() ?: ""
 
+    private var loadJob: Job? = null
+    private var loadedUid: String? = null
+    private var alarmScheduleJob: Job? = null
+    private var lastAlarmScheduleKey: Int = 0
+
     init {
         loadData()
     }
@@ -99,6 +106,8 @@ class HomeViewModel(
         val uid = currentUserId
         val appContext = MedMateApp.appContext
         if (uid.isEmpty()) {
+            loadJob?.cancel()
+            loadedUid = null
             _uiState.update { it.copy(isLoading = false) }
             if (appContext != null) {
                 viewModelScope.launch {
@@ -108,7 +117,14 @@ class HomeViewModel(
             return
         }
 
-        viewModelScope.launch {
+        // Guard against stacking duplicate Firestore/Room listeners when HomeScreen revisits
+        if (loadedUid == uid && loadJob?.isActive == true) {
+            return
+        }
+        loadJob?.cancel()
+        loadedUid = uid
+
+        loadJob = viewModelScope.launch {
             val todayForStream = historyRepository.getTodayDateString()
             val widgetTodayFlow = if (appContext != null) {
                 MedMateDatabase.getInstance(appContext).widgetDao().observeTodayDoses(todayForStream)
@@ -434,21 +450,36 @@ class HomeViewModel(
     }
 
     fun rescheduleAllAlarms(context: Context) {
-        val scheduler = ReminderScheduler(context)
-        val takenDoseIdsToday = _uiState.value.slotMedicines.values
+        val state = _uiState.value
+        val appContext = context.applicationContext
+        val takenDoseIdsToday = state.slotMedicines.values
             .flatten()
             .filter { it.isTaken }
             .map { it.id }
             .toSet()
-        _uiState.value.medicines.forEach { medicine ->
-            scheduler.scheduleMedicineReminders(
-                medicine = medicine,
-                takenDoseIdsToday = takenDoseIdsToday,
-                allowImmediateIfCurrentMinute = false
-            )
-        }
-        _uiState.value.userProfile?.let { profile ->
-            scheduler.scheduleAllWellnessReminders(profile)
+        val medicinesSnapshot = state.medicines
+        val profileSnapshot = state.userProfile
+        val scheduleKey = Triple(
+            medicinesSnapshot.map { it.id to it.reminderTimes },
+            takenDoseIdsToday,
+            profileSnapshot?.defaultTimes
+        ).hashCode()
+        if (scheduleKey == lastAlarmScheduleKey) return
+        lastAlarmScheduleKey = scheduleKey
+
+        alarmScheduleJob?.cancel()
+        alarmScheduleJob = viewModelScope.launch(Dispatchers.IO) {
+            val scheduler = ReminderScheduler(appContext)
+            medicinesSnapshot.forEach { medicine ->
+                scheduler.scheduleMedicineReminders(
+                    medicine = medicine,
+                    takenDoseIdsToday = takenDoseIdsToday,
+                    allowImmediateIfCurrentMinute = false
+                )
+            }
+            profileSnapshot?.let { profile ->
+                scheduler.scheduleAllWellnessReminders(profile)
+            }
         }
     }
 }

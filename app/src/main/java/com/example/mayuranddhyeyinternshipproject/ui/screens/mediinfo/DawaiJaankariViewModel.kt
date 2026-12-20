@@ -121,16 +121,21 @@ class DawaiJaankariViewModel(
         val guidesById = curatedGuides.associateBy { it.id }
 
         if (curatedItems.isNotEmpty()) {
-            val initialThumbs = loadThumbnailsFor(ctx, curatedItems, guidesById)
+            // Emit cached/text items immediately so Medi info feels instant during screen transition
             _uiState.update {
                 it.copy(
                     results = curatedItems,
                     verifiedGuideIds = curatedIds,
-                    thumbnails = initialThumbs,
                     isLoading = false,
                     isEmpty = false,
                     errorType = null
                 )
+            }
+            val initialThumbs = loadThumbnailsFor(ctx, curatedItems, guidesById)
+            if (initialThumbs.isNotEmpty()) {
+                _uiState.update { current ->
+                    current.copy(thumbnails = current.thumbnails + initialThumbs)
+                }
             }
             return
         }
@@ -145,32 +150,40 @@ class DawaiJaankariViewModel(
         if (latestCuratedGuides.isNotEmpty()) {
             val refreshedItems = latestCuratedGuides.map { it.toDrugSummary(isHindi) }
             val refreshedIds = refreshedItems.mapTo(HashSet()) { it.id }
-            val refreshedThumbs = loadThumbnailsFor(latestCtx, refreshedItems, latestCuratedGuides.associateBy { it.id })
             _uiState.update {
                 it.copy(
                     results = refreshedItems,
                     verifiedGuideIds = refreshedIds,
-                    thumbnails = refreshedThumbs,
                     isLoading = false,
                     isEmpty = false,
                     errorType = null
                 )
+            }
+            val refreshedThumbs = loadThumbnailsFor(latestCtx, refreshedItems, latestCuratedGuides.associateBy { it.id })
+            if (refreshedThumbs.isNotEmpty()) {
+                _uiState.update { current ->
+                    current.copy(thumbnails = current.thumbnails + refreshedThumbs)
+                }
             }
             return
         }
         when (apiResult) {
             is DrugInfoSearchResult.Success -> {
                 val localizedItems = apiResult.items.map { localizeApiSummary(it, isHindi) }
-                val thumbs = loadThumbnailsFor(latestCtx, localizedItems)
                 _uiState.update {
                     it.copy(
                         results = localizedItems,
                         verifiedGuideIds = emptySet(),
-                        thumbnails = thumbs,
                         isLoading = false,
                         isEmpty = localizedItems.isEmpty(),
                         errorType = null
                     )
+                }
+                val thumbs = loadThumbnailsFor(latestCtx, localizedItems)
+                if (thumbs.isNotEmpty()) {
+                    _uiState.update { current ->
+                        current.copy(thumbnails = current.thumbnails + thumbs)
+                    }
                 }
             }
             is DrugInfoSearchResult.Empty -> {
@@ -235,30 +248,38 @@ class DawaiJaankariViewModel(
                 }
                 val combined = (guideItems + extraGuides + unguidedApiItems).distinctBy { it.id }
                 val combinedGuideIds = guideIds + extraGuideIds
-                val thumbs = loadThumbnailsFor(ctx, combined, guidesById)
                 _uiState.update {
                     it.copy(
                         results = combined,
                         verifiedGuideIds = combinedGuideIds,
-                        thumbnails = thumbs,
                         isLoading = false,
                         isEmpty = combined.isEmpty(),
                         errorType = null
                     )
                 }
+                val thumbs = loadThumbnailsFor(ctx, combined, guidesById)
+                if (thumbs.isNotEmpty()) {
+                    _uiState.update { current ->
+                        current.copy(thumbnails = current.thumbnails + thumbs)
+                    }
+                }
             }
             is DrugInfoSearchResult.Empty -> {
                 if (guideItems.isNotEmpty()) {
-                    val thumbs = loadThumbnailsFor(ctx, guideItems, guidesById)
                     _uiState.update {
                         it.copy(
                             results = guideItems,
                             verifiedGuideIds = guideIds,
-                            thumbnails = thumbs,
                             isLoading = false,
                             isEmpty = false,
                             errorType = null
                         )
+                    }
+                    val thumbs = loadThumbnailsFor(ctx, guideItems, guidesById)
+                    if (thumbs.isNotEmpty()) {
+                        _uiState.update { current ->
+                            current.copy(thumbnails = current.thumbnails + thumbs)
+                        }
                     }
                 } else {
                     _uiState.update {
@@ -275,16 +296,20 @@ class DawaiJaankariViewModel(
             }
             is DrugInfoSearchResult.Error -> {
                 if (guideItems.isNotEmpty()) {
-                    val thumbs = loadThumbnailsFor(ctx, guideItems, guidesById)
                     _uiState.update {
                         it.copy(
                             results = guideItems,
                             verifiedGuideIds = guideIds,
-                            thumbnails = thumbs,
                             isLoading = false,
                             isEmpty = false,
                             errorType = null
                         )
+                    }
+                    val thumbs = loadThumbnailsFor(ctx, guideItems, guidesById)
+                    if (thumbs.isNotEmpty()) {
+                        _uiState.update { current ->
+                            current.copy(thumbnails = current.thumbnails + thumbs)
+                        }
                     }
                 } else {
                     _uiState.update {
@@ -327,7 +352,8 @@ class DawaiJaankariViewModel(
             val bmp = MedicineImageResolver.loadBitmapForMedicine(
                 context = ctx,
                 brandName = guide?.displayName ?: item.brandName,
-                genericName = guide?.genericName ?: item.genericName
+                genericName = guide?.genericName ?: item.genericName,
+                maxSizePx = MedicineImageResolver.THUMBNAIL_MAX_PX
             )
             if (bmp != null) {
                 result[item.id] = bmp

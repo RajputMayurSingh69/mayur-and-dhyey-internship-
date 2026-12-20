@@ -65,6 +65,7 @@ class HistoryViewModel(
     val eventFlow: SharedFlow<HistoryUiEvent> = _eventFlow.asSharedFlow()
 
     private var loadJob: Job? = null
+    private var loadedUid: String? = null
 
     init {
         loadHistory()
@@ -73,11 +74,18 @@ class HistoryViewModel(
     fun loadHistory() {
         val uid = authRepository.getCurrentUserId()
         if (uid.isNullOrBlank()) {
+            loadJob?.cancel()
+            loadedUid = null
             _uiState.update { it.copy(isLoading = false) }
             return
         }
 
+        // Prevent cancelling & re-attaching Firestore listener mid-transition on tab revisit
+        if (loadedUid == uid && loadJob?.isActive == true) {
+            return
+        }
         loadJob?.cancel()
+        loadedUid = uid
         loadJob = viewModelScope.launch {
             historyRepository.getHistoryStream(uid).collect { records ->
                 val medNames = listOf("All") + records.map { it.medicineName }.distinct().sorted()

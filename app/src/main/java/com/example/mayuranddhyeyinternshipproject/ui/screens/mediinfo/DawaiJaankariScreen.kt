@@ -1,5 +1,7 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.mediinfo
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,10 +36,13 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +64,10 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
+import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
+import com.example.mayuranddhyeyinternshipproject.ui.components.auroraFocusRing
+import com.example.mayuranddhyeyinternshipproject.ui.components.medMateFieldColors
+import com.example.mayuranddhyeyinternshipproject.ui.components.medMateSharedBounds
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.BottomNavTab
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.MedMateBottomNavigation
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
@@ -85,17 +94,9 @@ fun DawaiJaankariScreen(
         viewModel.attachContext(context)
     }
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = palette.inputBackground,
-        unfocusedContainerColor = palette.inputBackground,
-        focusedBorderColor = palette.accent,
-        unfocusedBorderColor = palette.cardBorder,
-        focusedTextColor = palette.textPrimary,
-        unfocusedTextColor = palette.textPrimary,
-        focusedPlaceholderColor = palette.textMuted,
-        unfocusedPlaceholderColor = palette.textMuted,
-        cursorColor = palette.accent
-    )
+    val fieldColors = medMateFieldColors()
+    val searchInteractionSource = remember { MutableInteractionSource() }
+    val searchFocused by searchInteractionSource.collectIsFocusedAsState()
 
     EmeraldScreenBackground {
         Scaffold(
@@ -104,7 +105,8 @@ fun DawaiJaankariScreen(
                     title = stringResource(R.string.medi_info_section_name),
                     subtitle = stringResource(R.string.dawai_jaankari_entry_subtitle),
                     canNavigateBack = true,
-                    onNavigateBack = onNavigateBack
+                    onNavigateBack = onNavigateBack,
+                    useLargeTitle = true
                 )
             },
             bottomBar = {
@@ -127,6 +129,7 @@ fun DawaiJaankariScreen(
                     .padding(horizontal = 20.dp)
             ) {
                 // Permanent Bilingual Disclaimer at Top of Screen
+                ScreenRevealItem(index = 0) {
                 EmeraldCard(
                     modifier = Modifier.fillMaxWidth(),
                     containerColor = palette.refillWarningBg,
@@ -162,6 +165,7 @@ fun DawaiJaankariScreen(
                         )
                     }
                 }
+                }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -194,10 +198,13 @@ fun DawaiJaankariScreen(
                             }
                         }
                     },
+                    interactionSource = searchInteractionSource,
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .auroraFocusRing(searchFocused)
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -325,29 +332,38 @@ fun DawaiJaankariScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        val thumbShape = RoundedCornerShape(14.dp)
+                                        val thumbShape = RoundedCornerShape(16.dp)
                                         Box(
                                             modifier = Modifier
                                                 .size(54.dp)
+                                                .medMateSharedBounds(key = "drug-shot-${drug.id}")
                                                 .clip(thumbShape)
-                                                .background(palette.accentSoft, thumbShape)
+                                                .background(palette.inputBackground, thumbShape)
                                                 .border(1.dp, palette.cardBorder, thumbShape),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            if (thumb != null) {
-                                                Image(
-                                                    bitmap = thumb.asImageBitmap(),
-                                                    contentDescription = drug.brandName,
-                                                    contentScale = ContentScale.Crop,
-                                                    modifier = Modifier.fillMaxSize()
-                                                )
-                                            } else {
-                                                Icon(
-                                                    imageVector = Icons.Default.Medication,
-                                                    contentDescription = null,
-                                                    tint = palette.accent,
-                                                    modifier = Modifier.size(26.dp)
-                                                )
+                                            Crossfade(
+                                                targetState = thumb,
+                                                animationSpec = tween(220),
+                                                label = "thumb_${drug.id}"
+                                            ) { bmp ->
+                                                if (bmp != null) {
+                                                    Image(
+                                                        bitmap = bmp.asImageBitmap(),
+                                                        contentDescription = drug.brandName,
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier.fillMaxSize()
+                                                    )
+                                                } else {
+                                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Medication,
+                                                            contentDescription = null,
+                                                            tint = palette.accent,
+                                                            modifier = Modifier.size(26.dp)
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                         Spacer(modifier = Modifier.width(12.dp))

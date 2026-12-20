@@ -2,6 +2,9 @@ package com.example.mayuranddhyeyinternshipproject.ui.screens.medicine
 
 import android.app.TimePickerDialog
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -36,15 +39,10 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,12 +53,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +74,10 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageMan
 import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
+import com.example.mayuranddhyeyinternshipproject.ui.components.AppCheckbox
+import com.example.mayuranddhyeyinternshipproject.ui.components.Chip
+import com.example.mayuranddhyeyinternshipproject.ui.components.ConfettiBurst
+import com.example.mayuranddhyeyinternshipproject.ui.components.ConfettiController
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
@@ -80,9 +85,13 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBac
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateShareHelper
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
+import com.example.mayuranddhyeyinternshipproject.ui.components.medMateFieldColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private enum class StockSupplyType(val label: String, val labelHi: String) {
     DAYS_15_TO_30("15–30 Days", "15–30 दिन"),
@@ -216,9 +225,28 @@ fun MedicineDetailsScreen(
         }
     }
 
-    // If successfully saved, go back
+    val confettiController = remember { ConfettiController() }
+    val nameShake = remember { Animatable(0f) }
+    val doseShake = remember { Animatable(0f) }
+    val shakeScope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
+    val shakeDistPx = with(LocalDensity.current) { 7.dp.toPx() }
+
+    suspend fun runShake(target: Animatable<Float, *>) {
+        if (reducedMotion) return
+        val offsets = listOf(1f, -1f, 0.7f, -0.7f, 0.35f, -0.35f, 0f)
+        for (o in offsets) {
+            target.animateTo(o * shakeDistPx, tween(55, easing = FastOutSlowInEasing))
+        }
+    }
+
+    // If successfully saved, trigger confetti celebration then go back
     LaunchedEffect(uiState.saveSuccess) {
         if (uiState.saveSuccess) {
+            confettiController.burst()
+            if (!reducedMotion) {
+                delay(550L)
+            }
             medicineViewModel.resetSaveSuccess()
             onNavigateBack()
         }
@@ -244,20 +272,9 @@ fun MedicineDetailsScreen(
         ).show()
     }
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = palette.inputBackground,
-        unfocusedContainerColor = palette.inputBackground,
-        focusedBorderColor = palette.accent,
-        unfocusedBorderColor = palette.cardBorder,
-        focusedTextColor = palette.textPrimary,
-        unfocusedTextColor = palette.textPrimary,
-        focusedLabelColor = palette.accent,
-        unfocusedLabelColor = palette.textSecondary,
-        focusedPlaceholderColor = palette.textMuted,
-        unfocusedPlaceholderColor = palette.textMuted,
-        cursorColor = palette.accent
-    )
+    val fieldColors = medMateFieldColors()
 
+    Box(modifier = Modifier.fillMaxSize()) {
     EmeraldScreenBackground {
         Scaffold(
             topBar = {
@@ -265,7 +282,8 @@ fun MedicineDetailsScreen(
                     title = if (isNew) tr("Add Medicine", "दवा जोड़ें") else tr("Edit Medicine", "दवा संपादित करें"),
                     subtitle = tr("Set dosage, timings and doctor info", "खुराक, समय और डॉक्टर की जानकारी सेट करें"),
                     canNavigateBack = true,
-                    onNavigateBack = onNavigateBack
+                    onNavigateBack = onNavigateBack,
+                    useLargeTitle = true
                 )
             },
             containerColor = Color.Transparent
@@ -340,9 +358,11 @@ fun MedicineDetailsScreen(
                                 Icon(Icons.Default.Medication, contentDescription = null, tint = palette.accent)
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(20.dp),
                             colors = fieldColors,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer { translationX = nameShake.value }
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -356,9 +376,11 @@ fun MedicineDetailsScreen(
                             label = { Text(tr("Dosage *", "खुराक *")) },
                             placeholder = { Text(tr("e.g. 500 mg, 1 tablet, 5 ml", "उदा. 500 mg, 1 गोली, 5 ml")) },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(20.dp),
                             colors = fieldColors,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer { translationX = doseShake.value }
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -376,7 +398,8 @@ fun MedicineDetailsScreen(
                             val activeSlotCount = slotTimes.values.count { it.isNotBlank() }.coerceAtLeast(1)
                             StockSupplyType.entries.forEach { supplyType ->
                                 val selected = selectedStockTypeName == supplyType.name
-                                FilterChip(
+                                Chip(
+                                    text = supplyType.localizedLabel(),
                                     selected = selected,
                                     onClick = {
                                         selectedStockTypeName = supplyType.name
@@ -388,23 +411,6 @@ fun MedicineDetailsScreen(
                                         stockError = validateStockInput(stockCountText)
                                         medicineViewModel.clearError()
                                     },
-                                    shape = CircleShape,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (selected) palette.accent else palette.cardBorder
-                                    ),
-                                    label = {
-                                        Text(
-                                            text = supplyType.localizedLabel(),
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                                        )
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = palette.accentSoft,
-                                        selectedLabelColor = palette.accent,
-                                        containerColor = palette.inputBackground,
-                                        labelColor = palette.textSecondary
-                                    ),
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -507,30 +513,10 @@ fun MedicineDetailsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             MedicineForm.entries.forEach { form ->
-                                val selected = selectedForm == form
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = { selectedForm = form },
-                                    shape = CircleShape,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (selected) palette.accent else palette.cardBorder
-                                    ),
-                                    label = {
-                                        Text(
-                                            text = form.localizedDisplayName(),
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontSize = 13.sp,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                            )
-                                        )
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = palette.inputBackground,
-                                        labelColor = palette.textSecondary,
-                                        selectedContainerColor = palette.accent,
-                                        selectedLabelColor = palette.primaryButtonText
-                                    )
+                                Chip(
+                                    text = form.localizedDisplayName(),
+                                    selected = selectedForm == form,
+                                    onClick = { selectedForm = form }
                                 )
                             }
                         }
@@ -583,7 +569,7 @@ fun MedicineDetailsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(
+                                    AppCheckbox(
                                         checked = isEnabled,
                                         onCheckedChange = { checked ->
                                             if (checked) {
@@ -592,13 +578,9 @@ fun MedicineDetailsScreen(
                                             } else {
                                                 slotTimes[slot.name] = ""
                                             }
-                                        },
-                                        colors = CheckboxDefaults.colors(
-                                            checkedColor = palette.accent,
-                                            checkmarkColor = palette.primaryButtonText,
-                                            uncheckedColor = palette.textMuted
-                                        )
+                                        }
                                     )
+                                    Spacer(modifier = Modifier.width(12.dp))
                                     Column {
                                         Text(
                                             text = slot.localizedTitle(),
@@ -921,6 +903,12 @@ fun MedicineDetailsScreen(
                     EmeraldPrimaryButton(
                         text = if (isNew) tr("Save Medicine", "दवा सहेजें") else tr("Update Medicine", "दवा अपडेट करें"),
                         onClick = {
+                            if (name.isBlank()) {
+                                shakeScope.launch { runShake(nameShake) }
+                            }
+                            if (dosage.isBlank()) {
+                                shakeScope.launch { runShake(doseShake) }
+                            }
                             stockError = validateStockInput(stockCountText)
                             refillError = validateStockInput(refillAtText)
                             pharmacyPhoneError = ValidationUtils.validateOptionalContactPhone(pharmacyContact)
@@ -1017,5 +1005,7 @@ fun MedicineDetailsScreen(
                 }
             }
         }
+    }
+    ConfettiBurst(controller = confettiController)
     }
 }

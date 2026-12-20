@@ -11,6 +11,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,7 +91,11 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
+import com.example.mayuranddhyeyinternshipproject.ui.components.GoogleButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
+import com.example.mayuranddhyeyinternshipproject.ui.components.SegmentedControl
+import com.example.mayuranddhyeyinternshipproject.ui.components.floatingMotion
+import com.example.mayuranddhyeyinternshipproject.ui.components.auroraFocusRing
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
@@ -693,13 +699,14 @@ fun LoginScreen(
         ) {
             Spacer(modifier = Modifier.height(24.dp))
 
-            // MedMate Logo Header
+            // MedMate Logo Header (gentle floatY matching reference HTML)
             EmeraldIconBox(
                 size = 72.dp,
                 cornerRadius = 22.dp,
                 containerColor = palette.accentSoft,
                 borderColor = palette.cardBorder,
-                glowColor = palette.buttonGlow.copy(alpha = 0.45f)
+                glowColor = palette.buttonGlow.copy(alpha = 0.45f),
+                modifier = Modifier.floatingMotion(amplitudeDp = 6.dp, durationMs = 4000)
             ) {
                 Icon(
                     imageVector = Icons.Default.Medication,
@@ -731,83 +738,18 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(22.dp))
 
             // Tab-like Segmented Bar: [ Sign In ] [ Create Account ]
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = palette.card,
-                border = BorderStroke(1.dp, palette.cardBorder)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    // Sign In Tab
-                    val signInSelected = selectedTab == AuthTab.SIGN_IN
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .then(
-                                if (signInSelected) {
-                                    Modifier.background(palette.primaryButtonBrush)
-                                } else {
-                                    Modifier.background(Color.Transparent)
-                                }
-                            )
-                            .clickable {
-                                selectedTab = AuthTab.SIGN_IN
-                                authViewModel.clearError()
-                                authViewModel.clearInfo()
-                            }
-                            .padding(vertical = 11.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.sign_in),
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = PlusJakartaSansFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = if (signInSelected) palette.primaryButtonText else palette.textSecondary
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(4.dp))
-
-                    // Create Account Tab
-                    val createSelected = selectedTab == AuthTab.CREATE_ACCOUNT
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .then(
-                                if (createSelected) {
-                                    Modifier.background(palette.primaryButtonBrush)
-                                } else {
-                                    Modifier.background(Color.Transparent)
-                                }
-                            )
-                            .clickable {
-                                selectedTab = AuthTab.CREATE_ACCOUNT
-                                authViewModel.clearError()
-                                authViewModel.clearInfo()
-                            }
-                            .padding(vertical = 11.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = tr("Create Account", "खाता बनाएं"),
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = PlusJakartaSansFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = if (createSelected) palette.primaryButtonText else palette.textSecondary
-                        )
-                    }
+            SegmentedControl(
+                options = listOf(
+                    stringResource(R.string.sign_in),
+                    tr("Create Account", "खाता बनाएं")
+                ),
+                selectedIndex = if (selectedTab == AuthTab.SIGN_IN) 0 else 1,
+                onSelect = { idx ->
+                    selectedTab = if (idx == 0) AuthTab.SIGN_IN else AuthTab.CREATE_ACCOUNT
+                    authViewModel.clearError()
+                    authViewModel.clearInfo()
                 }
-            }
+            )
 
             Spacer(modifier = Modifier.height(20.dp))
 
@@ -867,6 +809,11 @@ fun LoginScreen(
             // FORM CONTENT BASED ON SELECTED TAB
             if (selectedTab == AuthTab.SIGN_IN) {
                 // ==================== SIGN IN FORM ====================
+                val emailInteraction = remember { MutableInteractionSource() }
+                val emailFocused by emailInteraction.collectIsFocusedAsState()
+                val passInteraction = remember { MutableInteractionSource() }
+                val passFocused by passInteraction.collectIsFocusedAsState()
+
                 OutlinedTextField(
                     value = signInEmail,
                     onValueChange = {
@@ -874,6 +821,7 @@ fun LoginScreen(
                         authViewModel.clearError()
                         authViewModel.clearInfo()
                     },
+                    interactionSource = emailInteraction,
                     label = { Text(stringResource(R.string.email_hint)) },
                     placeholder = { Text("example@gmail.com") },
                     leadingIcon = {
@@ -882,9 +830,11 @@ fun LoginScreen(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .auroraFocusRing(emailFocused)
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -896,6 +846,7 @@ fun LoginScreen(
                         authViewModel.clearError()
                         authViewModel.clearInfo()
                     },
+                    interactionSource = passInteraction,
                     label = { Text(tr("Password", "पासवर्ड")) },
                     leadingIcon = {
                         Icon(Icons.Default.Lock, contentDescription = null, tint = palette.accent)
@@ -924,9 +875,11 @@ fun LoginScreen(
                             }
                         }
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .auroraFocusRing(passFocused)
                 )
 
                 // 2C: Forgot Password Link
@@ -1195,32 +1148,10 @@ fun LoginScreen(
                 Spacer(modifier = Modifier.height(18.dp))
 
                 // ==================== CONTINUE WITH GOOGLE BUTTON ====================
-                OutlinedButton(
-                    onClick = { startGoogleSignIn() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = palette.card
-                    ),
-                    border = BorderStroke(1.dp, palette.cardBorder)
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_google_logo),
-                        contentDescription = "Google Logo",
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = tr("Continue with Google", "Google के साथ जारी रखें"),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = PlusJakartaSansFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.textPrimary
-                        )
-                    )
-                }
+                GoogleButton(
+                    text = tr("Continue with Google", "Google के साथ जारी रखें"),
+                    onClick = { startGoogleSignIn() }
+                )
             }
 
             Spacer(modifier = Modifier.height(32.dp))

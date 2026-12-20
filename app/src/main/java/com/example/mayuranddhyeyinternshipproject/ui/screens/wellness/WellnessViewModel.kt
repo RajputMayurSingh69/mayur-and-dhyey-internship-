@@ -11,12 +11,15 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.WellnessRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 data class WellnessUiState(
@@ -50,20 +53,33 @@ class WellnessViewModel(
 
     val currentUserId: String get() = authRepository.getCurrentUserId() ?: ""
 
+    private var loadJob: Job? = null
+    private var loadedUid: String? = null
+
     fun loadWellness(context: Context) {
         val uid = currentUserId
         if (uid.isBlank()) {
+            loadJob?.cancel()
+            loadedUid = null
             _uiState.update { it.copy(isLoading = false) }
             return
         }
 
-        val prefs = SecurityPreferences(context)
-        val startEpoch = prefs.getRecoveryCleanStartDate(uid)
-        val daysClean = if (startEpoch > 0L) {
-            TimeUnit.MILLISECONDS.toDays((System.currentTimeMillis() - startEpoch).coerceAtLeast(0L))
-        } else 0L
+        if (loadedUid == uid && loadJob?.isActive == true) {
+            return
+        }
+        loadJob?.cancel()
+        loadedUid = uid
+        val appContext = context.applicationContext
 
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
+            val daysClean = withContext(Dispatchers.IO) {
+                val prefs = SecurityPreferences(appContext)
+                val startEpoch = prefs.getRecoveryCleanStartDate(uid)
+                if (startEpoch > 0L) {
+                    TimeUnit.MILLISECONDS.toDays((System.currentTimeMillis() - startEpoch).coerceAtLeast(0L))
+                } else 0L
+            }
             combine(
                 userRepository.getUserProfileStream(uid),
                 wellnessRepository.getWellnessLogsStream(uid)

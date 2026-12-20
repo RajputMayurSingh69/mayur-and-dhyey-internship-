@@ -9,6 +9,7 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.UserRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import com.google.firebase.auth.PhoneAuthProvider
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +39,9 @@ class ProfileViewModel(
 
     val currentUserId: String get() = authRepository.getCurrentUserId() ?: ""
 
+    private var loadJob: Job? = null
+    private var loadedUid: String? = null
+
     init {
         loadProfile()
     }
@@ -45,11 +49,18 @@ class ProfileViewModel(
     fun loadProfile() {
         val uid = currentUserId
         if (uid.isEmpty()) {
+            loadJob?.cancel()
+            loadedUid = null
             _uiState.update { it.copy(isLoading = false) }
             return
         }
+        if (loadedUid == uid && loadJob?.isActive == true) {
+            return
+        }
+        loadJob?.cancel()
+        loadedUid = uid
 
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             userRepository.getUserProfileStream(uid).collect { prof ->
                 _uiState.update { it.copy(isLoading = false, profile = prof) }
             }

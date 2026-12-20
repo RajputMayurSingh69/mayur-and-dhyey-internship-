@@ -17,16 +17,17 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import android.graphics.BlurMaskFilter
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -101,17 +102,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathMeasure
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.asAndroidPath
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -133,7 +128,14 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.reminder.AlarmActionHandler
 import com.example.mayuranddhyeyinternshipproject.reminder.AlarmStateManager
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
+import com.example.mayuranddhyeyinternshipproject.ui.components.AppDialog
+import com.example.mayuranddhyeyinternshipproject.ui.components.ChevronAccordion
+import com.example.mayuranddhyeyinternshipproject.ui.components.ConfettiBurst
+import com.example.mayuranddhyeyinternshipproject.ui.components.ConfettiController
+import com.example.mayuranddhyeyinternshipproject.ui.components.CountUpText
 import com.example.mayuranddhyeyinternshipproject.ui.components.DoseFeedbackDialog
+import com.example.mayuranddhyeyinternshipproject.ui.components.DoseRow
+import com.example.mayuranddhyeyinternshipproject.ui.components.EcgWave
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldFloatingAddButton
@@ -143,13 +145,20 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBac
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmptyStateView
 import com.example.mayuranddhyeyinternshipproject.ui.components.ExitConfirmationDialog
+import com.example.mayuranddhyeyinternshipproject.ui.components.IconTile
 import com.example.mayuranddhyeyinternshipproject.ui.components.LiquidNavItem
 import com.example.mayuranddhyeyinternshipproject.ui.components.LiquidWaveBottomNav
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateShareHelper
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
+import com.example.mayuranddhyeyinternshipproject.ui.components.Ring
+import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
+import com.example.mayuranddhyeyinternshipproject.ui.components.Skeleton
+import com.example.mayuranddhyeyinternshipproject.ui.components.StaggeredItemReveal
 import com.example.mayuranddhyeyinternshipproject.ui.components.TopNotificationBannerState
 import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
 
@@ -346,26 +355,37 @@ fun HomeScreen(
     }
 
     if (showShareSummaryDialog) {
-        AlertDialog(
-            onDismissRequest = { showShareSummaryDialog = false },
-            title = {
-                Text(
-                    text = tr("Share summary", "सारांश साझा करें"),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = palette.textPrimary
-                )
-            },
-            text = {
-                Text(
-                    text = tr(
-                        "This summary contains health information. Please share it only with trusted people.",
-                        "इस सारांश में स्वास्थ्य जानकारी शामिल है। कृपया इसे केवल विश्वसनीय लोगों के साथ साझा करें।"
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textSecondary
-                )
-            },
-            confirmButton = {
+        AppDialog(onDismissRequest = { showShareSummaryDialog = false }) {
+            Text(
+                text = tr("Share summary", "सारांश साझा करें"),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = tr(
+                    "This summary contains health information. Please share it only with trusted people.",
+                    "इस सारांश में स्वास्थ्य जानकारी शामिल है। कृपया इसे केवल विश्वसनीय लोगों के साथ साझा करें।"
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = { showShareSummaryDialog = false },
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, palette.cardBorder)
+                ) {
+                    Text(tr("Cancel", "रद्द करें"), color = palette.textPrimary)
+                }
                 EmeraldPillButton(
                     text = tr("Share", "साझा करें"),
                     onClick = {
@@ -377,20 +397,8 @@ fun HomeScreen(
                         MedMateShareHelper.launchPlainTextShareChooser(context, summary)
                     }
                 )
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = { showShareSummaryDialog = false },
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, palette.cardBorder)
-                ) {
-                    Text(tr("Cancel", "रद्द करें"), color = palette.textPrimary)
-                }
-            },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = palette.elevatedCard,
-            tonalElevation = 0.dp
-        )
+            }
+        }
     }
 
     val currentLang = LocalAppLanguage.current
@@ -398,7 +406,9 @@ fun HomeScreen(
     val todayDayKey = remember(weekDays) { weekDays.firstOrNull { it.isToday }?.key ?: weekDays.first().key }
     var selectedDayKey by rememberSaveable { mutableStateOf(todayDayKey) }
     val selectedDay = weekDays.firstOrNull { it.key == selectedDayKey } ?: weekDays.first()
+    val confettiController = remember { ConfettiController() }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     EmeraldScreenBackground {
         Scaffold(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -406,6 +416,7 @@ fun HomeScreen(
                 MedMateTopAppBar(
                     title = tr("Hello, ${uiState.userName} 👋", "नमस्ते, ${uiState.userName} 👋"),
                     subtitle = tr("Stay consistent with your medicines", "अपनी दवाइयां समय पर लेते रहें"),
+                    useLargeTitle = false,
                     showSettings = true,
                     onSettingsClick = onNavigateToSettings,
                     showShareIcon = true,
@@ -542,18 +553,36 @@ fun HomeScreen(
                     )
                 }
 
-                // 1. Today's Summary Progress Hero Card
+                // 1. Today's Summary Progress Hero Card (or shimmering skeleton while first loading)
                 item {
-                    TodaySummaryCard(
-                        totalDoses = uiState.totalDosesToday,
-                        takenDoses = uiState.takenDosesToday,
-                        onAddMedicineClick = onAddMedicine
-                    )
+                    ScreenRevealItem(index = 0) {
+                        AnimatedVisibility(
+                            visible = uiState.isLoading && uiState.medicines.isEmpty(),
+                            enter = fadeIn(tween(180)),
+                            exit = fadeOut(tween(320))
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Skeleton(height = 196.dp, cornerRadius = 24.dp)
+                                Skeleton(height = 84.dp, cornerRadius = 24.dp)
+                            }
+                        }
+                        AnimatedVisibility(
+                            visible = !(uiState.isLoading && uiState.medicines.isEmpty()),
+                            enter = fadeIn(tween(360))
+                        ) {
+                            TodaySummaryCard(
+                                totalDoses = uiState.totalDosesToday,
+                                takenDoses = uiState.takenDosesToday,
+                                onAddMedicineClick = onAddMedicine
+                            )
+                        }
+                    }
                 }
 
                 // 1A. MedMate AI Assistant & Prescription Scanner Card
                 item {
-                    EmeraldCard(
+                    ScreenRevealItem(index = 1) {
+                        EmeraldCard(
                         modifier = Modifier.fillMaxWidth(),
                         elevated = true,
                         onClick = onNavigateToAiAssistant,
@@ -570,20 +599,11 @@ fun HomeScreen(
                                     .weight(1f)
                                     .padding(end = 10.dp)
                             ) {
-                                EmeraldIconBox(
-                                    size = 42.dp,
-                                    cornerRadius = 14.dp,
-                                    containerColor = palette.accentSoft,
-                                    borderColor = palette.cardBorder,
-                                    glowColor = palette.cardGlow
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = palette.accent,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
+                                IconTile(
+                                    icon = Icons.Default.AutoAwesome,
+                                    size = 46.dp,
+                                    cornerRadius = 16.dp
+                                )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Text(
@@ -611,6 +631,7 @@ fun HomeScreen(
                                 onClick = onNavigateToAiAssistant
                             )
                         }
+                    }
                     }
                 }
 
@@ -643,19 +664,11 @@ fun HomeScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    EmeraldIconBox(
-                                        size = 42.dp,
-                                        cornerRadius = 14.dp,
-                                        containerColor = palette.accentSoft,
-                                        borderColor = palette.cardBorder
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Favorite,
-                                            contentDescription = null,
-                                            tint = palette.accent,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
+                                    IconTile(
+                                        icon = Icons.Default.Favorite,
+                                        size = 46.dp,
+                                        cornerRadius = 16.dp
+                                    )
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column {
                                         Text(
@@ -776,6 +789,7 @@ fun HomeScreen(
                                             AlarmActionHandler.stopAlarmServiceAndClear(context, active.notificationId)
                                         }
                                         homeViewModel.markAsTaken(item, context)
+                                        confettiController.burst()
                                     }
                                 )
                             }
@@ -807,8 +821,14 @@ fun HomeScreen(
                             )
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                uiState.todayRecords.forEach { record ->
-                                    RecentActivityItem(record = record)
+                                uiState.todayRecords.forEachIndexed { idx, record ->
+                                    StaggeredItemReveal(
+                                        index = idx,
+                                        slideFromLeftPx = 40f,
+                                        slideUpPx = 0f
+                                    ) {
+                                        RecentActivityItem(record = record)
+                                    }
                                 }
                             }
                         }
@@ -819,26 +839,18 @@ fun HomeScreen(
                 item {
                     EmeraldCard(
                         modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 20.dp,
-                        contentPadding = PaddingValues(16.dp)
+                        cornerRadius = 24.dp,
+                        contentPadding = PaddingValues(18.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            EmeraldIconBox(
-                                size = 44.dp,
-                                cornerRadius = 14.dp,
-                                containerColor = palette.accentSoft,
-                                borderColor = palette.cardBorder
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Feedback,
-                                    contentDescription = null,
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
+                            IconTile(
+                                icon = Icons.Default.Feedback,
+                                size = 48.dp,
+                                cornerRadius = 16.dp
+                            )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -869,10 +881,14 @@ fun HomeScreen(
             }
         }
     }
+    ConfettiBurst(controller = confettiController)
+    }
 }
 
 /**
- * Today's Emerald Bioluminescent hero card with 76dp glowing ring and subtle animated ECG wave.
+ * Today's Summary Hero card (#progCard) matching MedMate_App_Animated_UI.html:
+ * Clean --card surface, 24dp radius, 1dp --line border, #0F766E->#34D399 progress ring,
+ * persistent baseline ECG wave (lifecycle & reduced-motion gated).
  */
 @Composable
 fun TodaySummaryCard(
@@ -882,20 +898,17 @@ fun TodaySummaryCard(
 ) {
     val palette = MedMateColors.current
     val targetProgress = if (totalDoses > 0) (takenDoses.toFloat() / totalDoses.toFloat()).coerceIn(0f, 1f) else 0f
-    val animatedProgressState = animateFloatAsState(
-        targetValue = targetProgress,
-        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
-        label = "heroRingProgress"
-    )
     val percent = (targetProgress * 100).toInt()
+    val ecgWaveColor = if (palette.isDark) Color(0xFF2EE59D) else Color(0xFF0F766E)
+    val ecgBaseColor = if (palette.isDark) Color(0x332EE59D) else Color(0x330F766E)
 
     EmeraldCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize(),
-        elevated = true,
-        cornerRadius = 22.dp,
-        contentPadding = PaddingValues(20.dp)
+        modifier = Modifier.fillMaxWidth(),
+        elevated = !palette.isDark,
+        cornerRadius = 24.dp,
+        containerColor = palette.card,
+        borderColor = palette.cardBorder,
+        contentPadding = PaddingValues(18.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -909,23 +922,22 @@ fun TodaySummaryCard(
             ) {
                 EmeraldStatusBadge(
                     text = tr("$percent% Complete", "$percent% पूरा"),
-                    containerColor = palette.accentSoft,
-                    contentColor = palette.accent,
-                    borderColor = palette.cardBorder
+                    containerColor = palette.takenBadgeBg,
+                    contentColor = palette.takenBadgeText,
+                    borderColor = Color.Transparent
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                Text(
-                    text = tr("$takenDoses/$totalDoses Taken", "$takenDoses/$totalDoses ली गई"),
-                    style = MaterialTheme.typography.displayMedium.copy(
+                CountUpText(
+                    targetValue = takenDoses,
+                    suffix = tr("/$totalDoses Taken", "/$totalDoses ली गई"),
+                    style = MaterialTheme.typography.displayLarge.copy(
                         fontFamily = PlusJakartaSansFamily,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 27.sp
+                        fontSize = 31.sp
                     ),
-                    color = palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = palette.textPrimary
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -936,86 +948,20 @@ fun TodaySummaryCard(
                     } else {
                         tr("No doses scheduled", "कोई खुराक निर्धारित नहीं है")
                     },
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                     color = palette.textSecondary
                 )
             }
 
-            // 76dp Circular Progress Ring with Dark-Mode Green Glow (cached paint & draw-phase state read)
-            Box(
-                modifier = Modifier.size(76.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                val trackColor = palette.ringTrack
-                val barColor = palette.ringBar
-                val ringGlowRadius = palette.ringGlowRadius
-                Spacer(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .drawWithCache {
-                            val strokePx = 7.dp.toPx()
-                            val ringStroke = Stroke(width = strokePx, cap = StrokeCap.Round)
-                            val glowPx = ringGlowRadius.toPx()
-                            val glowFrameworkPaint = if (glowPx > 0f) {
-                                Paint().asFrameworkPaint().apply {
-                                    isAntiAlias = true
-                                    style = android.graphics.Paint.Style.STROKE
-                                    strokeWidth = strokePx
-                                    strokeCap = android.graphics.Paint.Cap.ROUND
-                                    color = barColor.toArgb()
-                                    maskFilter = BlurMaskFilter(glowPx, BlurMaskFilter.Blur.NORMAL)
-                                }
-                            } else {
-                                null
-                            }
-
-                            onDrawBehind {
-                                drawArc(
-                                    color = trackColor,
-                                    startAngle = 0f,
-                                    sweepAngle = 360f,
-                                    useCenter = false,
-                                    style = ringStroke
-                                )
-
-                                val sweep = 360f * animatedProgressState.value
-                                if (sweep > 0f) {
-                                    if (glowFrameworkPaint != null) {
-                                        drawIntoCanvas { canvas ->
-                                            canvas.nativeCanvas.drawArc(
-                                                0f,
-                                                0f,
-                                                size.width,
-                                                size.height,
-                                                -90f,
-                                                sweep,
-                                                false,
-                                                glowFrameworkPaint
-                                            )
-                                        }
-                                    }
-
-                                    drawArc(
-                                        color = barColor,
-                                        startAngle = -90f,
-                                        sweepAngle = sweep,
-                                        useCenter = false,
-                                        style = ringStroke
-                                    )
-                                }
-                            }
-                        }
-                )
-
-                Text(
-                    text = "$percent%",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = PlusJakartaSansFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = palette.textPrimary
-                )
-            }
+            // 96dp Progress Ring matching #gRing (#0F766E -> #34D399)
+            Ring(
+                progress = targetProgress,
+                centerLabel = "$percent%",
+                size = 96.dp,
+                strokeWidth = 9.dp,
+                onHeroSurface = false,
+                textColor = palette.textPrimary
+            )
         }
 
         if (percent == 100 && totalDoses > 0) {
@@ -1030,15 +976,15 @@ fun TodaySummaryCard(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = tr("All medications completed for today! Well done!", "आज की सभी दवाइयां पूरी हो गई हैं! बहुत बढ़िया!"),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = palette.accent
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         HorizontalDivider(thickness = 1.dp, color = palette.cardBorder)
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1047,32 +993,29 @@ fun TodaySummaryCard(
         ) {
             Text(
                 text = tr("WELLNESS RHYTHM", "स्वास्थ्य लय"),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.8.sp
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp
                 ),
-                color = palette.textMuted
+                color = palette.textSecondary
             )
             Text(
                 text = tr("Calm & Steady", "शांत और स्थिर"),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
                 ),
                 color = palette.accent
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
-        WellnessRhythmEcgWave(
-            waveColor = palette.waveLineColor,
-            trackColor = palette.ringTrack,
-            hasGlow = palette.isDark,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(30.dp)
+        EcgWave(
+            waveColor = ecgWaveColor,
+            baselineColor = ecgBaseColor,
+            height = 56.dp
         )
     }
 }
@@ -1122,73 +1065,107 @@ private fun WeekDaySelectorRow(
     onSelectDay: (WeekDayItem) -> Unit
 ) {
     val palette = MedMateColors.current
-    val dayShape = remember { RoundedCornerShape(16.dp) }
+    val reducedMotion = LocalReducedMotion.current
+    val animate = com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive.current && !reducedMotion
+    val dayShape = remember { RoundedCornerShape(18.dp) }
+    val pulseScale = if (animate) {
+        val inf = rememberInfiniteTransition(label = "dayDotPulse")
+        inf.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.6f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "dayDotScale"
+        ).value
+    } else {
+        1f
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         days.forEach { day ->
             val isSelected = day.key == selectedDayKey
+            val tileScale by animateFloatAsState(
+                targetValue = if (isSelected && !reducedMotion) 1.04f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                label = "dayScale_${day.key}"
+            )
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .graphicsLayer {
+                        scaleX = tileScale
+                        scaleY = tileScale
+                    }
+                    .clip(dayShape)
                     .then(
                         if (isSelected) {
-                            Modifier.bioluminescentGlow(
-                                glowColor = palette.buttonGlow,
-                                cornerRadius = 16.dp,
-                                blurRadius = 12.dp,
-                                offsetY = 2.dp
-                            )
+                            Modifier.background(palette.primaryButtonBrush, dayShape)
                         } else {
                             Modifier
-                        }
-                    )
-                    .clip(dayShape)
-                    .background(if (isSelected) palette.accent else palette.card, dayShape)
-                    .then(
-                        if (!isSelected) {
-                            Modifier.border(1.dp, palette.cardBorder, dayShape)
-                        } else {
-                            Modifier
+                                .background(palette.card, dayShape)
+                                .border(1.dp, palette.cardBorder, dayShape)
                         }
                     )
                     .clickable { onSelectDay(day) }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
                     text = day.shortLabel,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold
                     ),
-                    color = if (isSelected) palette.primaryButtonText.copy(alpha = 0.85f) else palette.textSecondary,
+                    color = if (isSelected) Color(0xFFD7F5EE) else palette.textSecondary,
                     maxLines = 1,
                     softWrap = false
                 )
                 Spacer(modifier = Modifier.height(2.dp))
+                val dayNumScale = remember(day.key) { Animatable(1f) }
+                LaunchedEffect(isSelected) {
+                    if (isSelected && !reducedMotion) {
+                        dayNumScale.snapTo(0.70f)
+                        dayNumScale.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium))
+                    } else {
+                        dayNumScale.snapTo(1f)
+                    }
+                }
                 Text(
                     text = "${day.dayNumber}",
-                    style = MaterialTheme.typography.titleSmall.copy(
+                    style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = PlusJakartaSansFamily,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold
                     ),
-                    color = if (isSelected) palette.primaryButtonText else palette.textSecondary,
+                    color = if (isSelected) Color.White else palette.textPrimary,
                     maxLines = 1,
-                    softWrap = false
+                    softWrap = false,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = dayNumScale.value
+                        scaleY = dayNumScale.value
+                    }
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 val dotColor = when {
-                    isSelected -> palette.primaryButtonText
+                    isSelected -> Color.White
                     day.isToday -> palette.accent
                     else -> Color.Transparent
                 }
                 Box(
                     modifier = Modifier
-                        .size(4.dp)
+                        .size(5.dp)
+                        .graphicsLayer {
+                            if (isSelected) {
+                                scaleX = pulseScale
+                                scaleY = pulseScale
+                            }
+                        }
                         .background(dotColor, CircleShape)
                 )
             }
@@ -1197,120 +1174,7 @@ private fun WeekDaySelectorRow(
 }
 
 /**
- * Animated Bioluminescent Wellness Rhythm ECG wave matching the pulseFlow animation
- * (draw-in 0%->50% and wipe-out 50%->100% over 4.2s on top of a dim static ECG track).
- */
-@Composable
-private fun WellnessRhythmEcgWave(
-    waveColor: Color,
-    trackColor: Color,
-    hasGlow: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "pulseFlow")
-    val flowProgressState = infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "pulseFlowProgress"
-    )
-
-    Spacer(
-        modifier = modifier.drawWithCache {
-            val w = size.width
-            val h = size.height
-            val baseY = h * 0.50f
-
-            // Exact viewBox 0..300 x 0..34 proportions from the live HTML ECG SVG
-            val ecgPath = Path().apply {
-                moveTo(0f, baseY)
-                lineTo(w * (78f / 300f), baseY)
-                lineTo(w * (92f / 300f), baseY)
-                lineTo(w * (102f / 300f), h * (6f / 34f))
-                lineTo(w * (114f / 300f), h * (28f / 34f))
-                lineTo(w * (124f / 300f), h * (10f / 34f))
-                lineTo(w * (132f / 300f), baseY)
-                lineTo(w * (198f / 300f), baseY)
-                lineTo(w * (208f / 300f), baseY)
-                lineTo(w * (216f / 300f), h * (9f / 34f))
-                lineTo(w * (226f / 300f), h * (25f / 34f))
-                lineTo(w * (234f / 300f), h * (13f / 34f))
-                lineTo(w * (241f / 300f), baseY)
-                lineTo(w, baseY)
-            }
-
-            val pathMeasure = PathMeasure().apply { setPath(ecgPath, false) }
-            val totalLength = pathMeasure.length.coerceAtLeast(1f)
-            val segmentPath = Path()
-
-            val trackPx = 2.dp.toPx()
-            val strokePx = 2.3.dp.toPx()
-            val glowPx = if (hasGlow) 5.dp.toPx() else 2.dp.toPx()
-            val trackStroke = Stroke(
-                width = trackPx,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
-            )
-            val waveStroke = Stroke(
-                width = strokePx,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
-            )
-            val glowFrameworkPaint = Paint().asFrameworkPaint().apply {
-                isAntiAlias = true
-                style = android.graphics.Paint.Style.STROKE
-                strokeWidth = strokePx * 1.45f
-                strokeCap = android.graphics.Paint.Cap.ROUND
-                strokeJoin = android.graphics.Paint.Join.ROUND
-                maskFilter = BlurMaskFilter(glowPx, BlurMaskFilter.Blur.NORMAL)
-            }
-            val glowBaseAlpha = if (hasGlow) 0.55f else 0.25f
-
-            onDrawBehind {
-                // Static dim ECG baseline + pulse track behind
-                drawPath(
-                    path = ecgPath,
-                    color = trackColor,
-                    style = trackStroke
-                )
-
-                val p = flowProgressState.value
-                val eased = if (p <= 0.5f) {
-                    FastOutSlowInEasing.transform(p * 2f)
-                } else {
-                    FastOutSlowInEasing.transform((p - 0.5f) * 2f)
-                }
-                val startDist = if (p <= 0.5f) 0f else totalLength * eased
-                val stopDist = if (p <= 0.5f) totalLength * eased else totalLength
-                val alpha = if (p <= 0.5f) {
-                    0.35f + 0.65f * eased
-                } else {
-                    1.0f - 0.65f * eased
-                }
-
-                segmentPath.reset()
-                if (stopDist > startDist && pathMeasure.getSegment(startDist, stopDist, segmentPath, true)) {
-                    glowFrameworkPaint.color = waveColor.copy(alpha = glowBaseAlpha * alpha).toArgb()
-                    drawIntoCanvas { canvas ->
-                        canvas.nativeCanvas.drawPath(segmentPath.asAndroidPath(), glowFrameworkPaint)
-                    }
-
-                    drawPath(
-                        path = segmentPath,
-                        color = waveColor.copy(alpha = alpha),
-                        style = waveStroke
-                    )
-                }
-            }
-        }
-    )
-}
-
-/**
- * Card for each time slot (Morning, Afternoon, Evening, Night).
+ * Card for each time slot (Morning, Afternoon, Evening, Night) using ChevronAccordion + DoseRow.
  */
 @Composable
 fun SlotCard(
@@ -1320,7 +1184,6 @@ fun SlotCard(
     onMarkAsTaken: (ScheduledSlotMedicine) -> Unit
 ) {
     val context = LocalContext.current
-    val palette = MedMateColors.current
     val hasPending = items.any { !it.isTaken }
     var isExpanded by rememberSaveable(slot.name, hasPending) { mutableStateOf(hasPending) }
     val slotTitleWithTime = if (!preferredTime24.isNullOrBlank()) {
@@ -1328,96 +1191,24 @@ fun SlotCard(
     } else {
         slot.localizedTitle()
     }
-    EmeraldCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize(),
-        cornerRadius = 22.dp,
-        contentPadding = PaddingValues(16.dp)
+
+    ChevronAccordion(
+        title = slotTitleWithTime,
+        subtitle = tr("${items.count { it.isTaken }}/${items.size} Taken", "${items.count { it.isTaken }}/${items.size} ली गई"),
+        expanded = isExpanded,
+        onToggle = { isExpanded = !isExpanded },
+        icon = Icons.Default.Alarm,
+        cornerRadius = 24.dp
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { isExpanded = !isExpanded },
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f).padding(end = 8.dp)
-            ) {
-                EmeraldIconBox(
-                    size = 38.dp,
-                    cornerRadius = 12.dp,
-                    containerColor = palette.accentSoft,
-                    borderColor = palette.cardBorder
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Alarm,
-                        contentDescription = null,
-                        tint = palette.accent,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = slotTitleWithTime,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = PlusJakartaSansFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = palette.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = tr("${items.count { it.isTaken }}/${items.size} Taken", "${items.count { it.isTaken }}/${items.size} ली गई"),
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                        color = palette.textSecondary,
-                        maxLines = 1
-                    )
-                }
-            }
-
-            Surface(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { isExpanded = !isExpanded },
-                shape = RoundedCornerShape(12.dp),
-                color = if (isExpanded) palette.inputBackground else palette.accentSoft,
-                border = BorderStroke(
-                    1.dp,
-                    if (isExpanded) palette.cardBorder else palette.accent.copy(alpha = 0.45f)
-                )
-            ) {
-                Text(
-                    text = if (isExpanded) tr("Hide", "छुपाएं") else tr("Open", "खोलें"),
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = PlusJakartaSansFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    ),
-                    color = if (isExpanded) palette.textSecondary else palette.accent,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+        items.forEachIndexed { index, item ->
+            StaggeredItemReveal(index = index, slideUpPx = 14f) {
+                SlotMedicineRow(
+                    item = item,
+                    onMarkAsTaken = { onMarkAsTaken(item) }
                 )
             }
-        }
-
-        AnimatedVisibility(visible = isExpanded) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Spacer(modifier = Modifier.height(12.dp))
-                items.forEachIndexed { index, item ->
-                    SlotMedicineRow(
-                        item = item,
-                        onMarkAsTaken = { onMarkAsTaken(item) }
-                    )
-                    if (index < items.size - 1) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                    }
-                }
+            if (index < items.size - 1) {
+                Spacer(modifier = Modifier.height(10.dp))
             }
         }
     }
@@ -1435,7 +1226,6 @@ private fun medicineIconForForm(formName: String): ImageVector {
 /**
  * Individual medicine row inside a slot.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SlotMedicineRow(
     item: ScheduledSlotMedicine,
@@ -1445,91 +1235,26 @@ fun SlotMedicineRow(
     val context = LocalContext.current
     val displayTime = ReminderScheduler.formatDisplayTime(context, item.scheduledTime)
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = palette.inputBackground,
-        border = BorderStroke(1.dp, palette.cardBorder),
-        tonalElevation = 0.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            EmeraldIconBox(
+    DoseRow(
+        medicineName = item.medicine.name,
+        dosageAndTime = "${item.medicine.dosage} • $displayTime",
+        stockLabel = tr("Stock: ${item.medicine.stockCount}", "स्टॉक: ${item.medicine.stockCount}"),
+        isTaken = item.isTaken,
+        takenLabel = stringResource(R.string.status_taken),
+        markTakenLabel = stringResource(R.string.mark_as_taken),
+        enabled = !item.isPendingWrite,
+        onMarkTaken = onMarkAsTaken,
+        leadingContent = {
+            IconTile(
+                icon = medicineIconForForm(item.medicine.form),
                 size = 44.dp,
                 cornerRadius = 14.dp,
-                containerColor = if (item.isTaken) palette.takenBadgeBg else palette.accentSoft,
-                borderColor = palette.cardBorder
-            ) {
-                Icon(
-                    imageVector = medicineIconForForm(item.medicine.form),
-                    contentDescription = null,
-                    tint = if (item.isTaken) palette.takenBadgeText else palette.accent,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 8.dp)
-            ) {
-                Text(
-                    text = item.medicine.name,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = PlusJakartaSansFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "${item.medicine.dosage} • $displayTime",
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                    color = palette.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    DoseStatusChip(status = item.status)
-                    EmeraldStatusBadge(
-                        text = tr("Stock: ${item.medicine.stockCount}", "स्टॉक: ${item.medicine.stockCount}"),
-                        containerColor = palette.accentSoft,
-                        contentColor = palette.accent,
-                        borderColor = palette.cardBorder
-                    )
-                }
-            }
-
-            if (item.isTaken) {
-                EmeraldStatusBadge(
-                    text = stringResource(R.string.status_taken),
-                    leadingIcon = Icons.Default.Check,
-                    containerColor = palette.takenBadgeBg,
-                    contentColor = palette.takenBadgeText,
-                    borderColor = palette.cardBorder
-                )
-            } else {
-                EmeraldPillButton(
-                    text = stringResource(R.string.mark_as_taken),
-                    onClick = onMarkAsTaken,
-                    enabled = !item.isPendingWrite
-                )
-            }
-        }
-    }
+                tint = if (item.isTaken) palette.takenBadgeText else palette.accent,
+                containerColor = if (item.isTaken) palette.takenBadgeBg else palette.accentSoft
+            )
+        },
+        statusBadge = { DoseStatusChip(status = item.status) }
+    )
 }
 
 /**

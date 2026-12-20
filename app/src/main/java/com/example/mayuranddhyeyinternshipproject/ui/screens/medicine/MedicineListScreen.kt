@@ -1,7 +1,14 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.medicine
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -38,8 +45,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,18 +63,23 @@ import com.example.mayuranddhyeyinternshipproject.data.model.Medicine
 import com.example.mayuranddhyeyinternshipproject.data.model.MedicineForm
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
+import com.example.mayuranddhyeyinternshipproject.ui.components.AppDialog
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldFloatingAddButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmptyStateView
+import com.example.mayuranddhyeyinternshipproject.ui.components.IconTile
+import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.BottomNavTab
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.MedMateBottomNavigation
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun MedicineListScreen(
@@ -85,41 +99,34 @@ fun MedicineListScreen(
     val palette = MedMateColors.current
 
     var medicineToDelete by remember { mutableStateOf<Medicine?>(null) }
+    val deletingIds = remember { mutableStateListOf<String>() }
+    val coroutineScope = rememberCoroutineScope()
 
     if (medicineToDelete != null) {
-        AlertDialog(
-            onDismissRequest = { medicineToDelete = null },
-            title = {
-                Text(
-                    text = tr("Delete Medicine", "दवा हटाएं"),
+        val pendingMed = medicineToDelete
+        AppDialog(onDismissRequest = { medicineToDelete = null }) {
+            Text(
+                text = tr("Delete Medicine", "दवा हटाएं"),
+                style = MaterialTheme.typography.titleLarge.copy(
                     fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary
-                )
-            },
-            text = {
-                Text(
-                    text = tr(
-                        "Are you sure you want to delete ${medicineToDelete?.name}? All scheduled alarms will be cancelled.",
-                        "क्या आप वाकई ${medicineToDelete?.name} को हटाना चाहते हैं? इसके सभी निर्धारित अलार्म रद्द कर दिए जाएंगे।"
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textSecondary
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        medicineToDelete?.id?.let { medicineViewModel.deleteMedicine(context, it) }
-                        medicineToDelete = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(tr("Delete", "हटाएं"), color = Color.White)
-                }
-            },
-            dismissButton = {
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = tr(
+                    "Are you sure you want to delete ${pendingMed?.name}? All scheduled alarms will be cancelled.",
+                    "क्या आप वाकई ${pendingMed?.name} को हटाना चाहते हैं? इसके सभी निर्धारित अलार्म रद्द कर दिए जाएंगे।"
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+            ) {
                 OutlinedButton(
                     onClick = { medicineToDelete = null },
                     shape = RoundedCornerShape(14.dp),
@@ -127,11 +134,25 @@ fun MedicineListScreen(
                 ) {
                     Text(tr("Cancel", "रद्द करें"), color = palette.textPrimary)
                 }
-            },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = palette.elevatedCard,
-            tonalElevation = 0.dp
-        )
+                Button(
+                    onClick = {
+                        val id = pendingMed?.id
+                        medicineToDelete = null
+                        if (id != null && !deletingIds.contains(id)) {
+                            deletingIds.add(id)
+                            coroutineScope.launch {
+                                delay(480L)
+                                medicineViewModel.deleteMedicine(context, id)
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(tr("Delete", "हटाएं"), color = Color.White)
+                }
+            }
+        }
     }
 
     EmeraldScreenBackground {
@@ -142,6 +163,7 @@ fun MedicineListScreen(
                     subtitle = tr("Manage dosage, forms & reminder slots", "खुराक, प्रकार और रिमाइंडर स्लॉट प्रबंधित करें"),
                     canNavigateBack = true,
                     onNavigateBack = onNavigateBack,
+                    useLargeTitle = true,
                     showNotificationIcon = true,
                     onNotificationClick = onNavigateToNotifications
                 )
@@ -188,46 +210,57 @@ fun MedicineListScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     item {
-                        val totalDailySlots = uiState.medicines.sumOf { med ->
-                            med.reminderTimes.count { it.value.isNotBlank() }
-                        }
-                        EmeraldCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            elevated = true,
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)
-                        ) {
-                            Row(
+                        ScreenRevealItem(index = 0) {
+                            val totalDailySlots = uiState.medicines.sumOf { med ->
+                                med.reminderTimes.count { it.value.isNotBlank() }
+                            }
+                            EmeraldCard(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                elevated = true,
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)
                             ) {
-                                Text(
-                                    text = tr("Active Prescriptions (${uiState.medicines.size})", "सक्रिय दवाइयां (${uiState.medicines.size})"),
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = PlusJakartaSansFamily,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = palette.textPrimary,
-                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                EmeraldStatusBadge(
-                                    text = tr("$totalDailySlots daily slots", "$totalDailySlots दैनिक स्लॉट"),
-                                    containerColor = palette.accentSoft,
-                                    contentColor = palette.accent,
-                                    borderColor = palette.cardBorder
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = tr("Active Prescriptions (${uiState.medicines.size})", "सक्रिय दवाइयां (${uiState.medicines.size})"),
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = PlusJakartaSansFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = palette.textPrimary,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    EmeraldStatusBadge(
+                                        text = tr("$totalDailySlots daily slots", "$totalDailySlots दैनिक स्लॉट"),
+                                        containerColor = palette.accentSoft,
+                                        contentColor = palette.accent,
+                                        borderColor = palette.cardBorder
+                                    )
+                                }
                             }
                         }
                     }
 
                     items(uiState.medicines, key = { it.id }) { medicine ->
-                        MedicineCard(
-                            medicine = medicine,
-                            onEdit = { onEditMedicine(medicine.id) },
-                            onDelete = { medicineToDelete = medicine }
-                        )
+                        val isDeleting = deletingIds.contains(medicine.id)
+                        AnimatedVisibility(
+                            visible = !isDeleting,
+                            exit = shrinkVertically(tween(480, easing = FastOutSlowInEasing)) +
+                                fadeOut(tween(400)) +
+                                slideOutHorizontally(tween(440)) { it / 5 },
+                            modifier = Modifier.animateItem()
+                        ) {
+                            MedicineCard(
+                                medicine = medicine,
+                                onEdit = { onEditMedicine(medicine.id) },
+                                onDelete = { medicineToDelete = medicine }
+                            )
+                        }
                     }
                 }
             }
@@ -269,19 +302,11 @@ fun MedicineCard(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                EmeraldIconBox(
+                IconTile(
+                    icon = iconForMedicineForm(medicine.form),
                     size = 46.dp,
-                    cornerRadius = 14.dp,
-                    containerColor = palette.accentSoft,
-                    borderColor = palette.cardBorder
-                ) {
-                    Icon(
-                        imageVector = iconForMedicineForm(medicine.form),
-                        contentDescription = null,
-                        tint = palette.accent,
-                        modifier = Modifier.size(23.dp)
-                    )
-                }
+                    cornerRadius = 16.dp
+                )
 
                 Spacer(modifier = Modifier.width(14.dp))
 
