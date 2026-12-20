@@ -711,7 +711,10 @@ fun CountUpText(
             }
             animatedFloat.animateTo(
                 targetValue.toFloat(),
-                tween(durationMillis = MedMateMotion.COUNT_UP_MS, easing = FastOutSlowInEasing)
+                tween(
+                    durationMillis = com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs.COUNT_UP_MS,
+                    easing = com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs.SmoothDecel
+                )
             )
         }
     }
@@ -818,13 +821,22 @@ fun BarChart(
 }
 
 /**
- * Lightweight 24-particle confetti burst overlay (~1.05s, draw-phase only).
+ * Lightweight 24-particle confetti burst overlay (1050ms, draw-phase only).
+ * Supports bursting from exact tapped screen coordinates or default upper-center origin.
  */
 class ConfettiController {
     internal var triggerCount by mutableIntStateOf(0)
         private set
+    internal var origin by mutableStateOf(Offset.Unspecified)
+        private set
 
     fun burst() {
+        origin = Offset.Unspecified
+        triggerCount += 1
+    }
+
+    fun burst(origin: Offset) {
+        this.origin = origin
         triggerCount += 1
     }
 }
@@ -847,7 +859,7 @@ fun ConfettiBurst(
     val progress = remember { Animatable(1f) }
     val particles = remember { mutableStateListOf<ConfettiParticle>() }
     val colors = remember {
-        listOf(MedMatePrimary, MedMateTeal, MedMateGlow, MedMateWarn, MedMateDangerLight)
+        listOf(MedMatePrimary, MedMateTeal, MedMateGlow, MedMateWarn, Color.White)
     }
 
     LaunchedEffect(controller.triggerCount) {
@@ -855,9 +867,11 @@ fun ConfettiBurst(
         particles.clear()
         val rng = Random(controller.triggerCount * 997 + 17)
         repeat(24) { idx ->
+            // Upward fan biased between -165° and -15° so particles erupt upward before gravity pulls them down
+            val upwardAngle = (-(15f + rng.nextFloat() * 150f) * PI / 180.0).toFloat()
             particles += ConfettiParticle(
-                angleRad = (rng.nextFloat() * 2f * PI).toFloat(),
-                distancePx = 110f + rng.nextFloat() * 260f,
+                angleRad = upwardAngle,
+                distancePx = 120f + rng.nextFloat() * 280f,
                 sizeDp = 5f + rng.nextFloat() * 5f,
                 spinDeg = (rng.nextFloat() * 720f) - 360f,
                 color = colors[idx % colors.size],
@@ -878,12 +892,16 @@ fun ConfettiBurst(
         Canvas(modifier = modifier.fillMaxSize()) {
             val t = progress.value
             val alpha = (1f - (t * t)).coerceIn(0f, 1f)
-            val origin = Offset(size.width * 0.5f, size.height * 0.36f)
+            val resolvedOrigin = if (controller.origin != Offset.Unspecified) {
+                controller.origin
+            } else {
+                Offset(size.width * 0.5f, size.height * 0.42f)
+            }
             particles.forEach { pt ->
                 val travel = pt.distancePx * t
-                val gravity = 160f * t * t
-                val cx = origin.x + cos(pt.angleRad) * travel
-                val cy = origin.y + sin(pt.angleRad) * travel + gravity
+                val gravity = 280f * t * t
+                val cx = resolvedOrigin.x + cos(pt.angleRad) * travel
+                val cy = resolvedOrigin.y + sin(pt.angleRad) * travel + gravity
                 val px = pt.sizeDp.dp.toPx()
                 val c = pt.color.copy(alpha = alpha)
                 if (pt.isCircle) {

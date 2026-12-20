@@ -1,7 +1,15 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.notification
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,13 +21,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.NotificationsNone
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -37,9 +45,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.model.MedMateNotification
@@ -48,14 +59,18 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.LegacyDataLoca
 import com.example.mayuranddhyeyinternshipproject.data.repository.LocalAppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.NotificationRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
-import com.example.mayuranddhyeyinternshipproject.ui.components.AppDialog
-import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
-import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
-import com.example.mayuranddhyeyinternshipproject.ui.components.EmptyStateView
 import com.example.mayuranddhyeyinternshipproject.ui.components.IconTile
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
+import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedMedMateDialog
+import com.example.mayuranddhyeyinternshipproject.ui.motion.RadarPulseRings
+import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
+import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldGlassCard
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateTeal
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
 import kotlinx.coroutines.launch
@@ -76,7 +91,7 @@ fun NotificationScreen(
     var showClearConfirmDialog by remember { mutableStateOf(false) }
 
     if (showClearConfirmDialog) {
-        AppDialog(onDismissRequest = { showClearConfirmDialog = false }) {
+        AnimatedMedMateDialog(onDismissRequest = { showClearConfirmDialog = false }) {
             Text(
                 text = tr("Clear All Notifications", "सभी सूचनाएं साफ़ करें"),
                 style = MaterialTheme.typography.titleLarge.copy(
@@ -195,22 +210,24 @@ fun NotificationScreen(
                 }
 
                 if (notifications.isEmpty()) {
-                    EmptyStateView(
-                        icon = Icons.Default.NotificationsNone,
-                        title = tr("No New Notifications", "कोई नई सूचना नहीं"),
-                        description = tr(
-                            "You're all caught up! Medicine reminders will appear here when scheduled times arrive.",
-                            "सब अपडेट है! निर्धारित समय आने पर दवाई के रिमाइंडर यहां दिखेंगे।"
-                        )
-                    )
+                    StaggeredReveal(index = 0, modifier = Modifier.fillMaxSize()) {
+                        PulsingEmptyNotificationsView()
+                    }
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(notifications, key = { it.id }, contentType = { "notification_card" }) { item ->
-                            androidx.compose.foundation.layout.Box(modifier = Modifier.animateItem()) {
+                        itemsIndexed(
+                            items = notifications,
+                            key = { _, item -> item.id },
+                            contentType = { _, _ -> "notification_card" }
+                        ) { index, item ->
+                            StaggeredReveal(
+                                index = index.coerceAtMost(10),
+                                modifier = Modifier.animateItem()
+                            ) {
                                 NotificationItemCard(
                                     notification = item,
                                     onDelete = {
@@ -244,10 +261,11 @@ fun NotificationItemCard(
         sdf.format(Date(notification.timestamp))
     }
 
-    EmeraldCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 22.dp,
-        contentPadding = PaddingValues(16.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 22.dp)
+            .padding(16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -277,9 +295,12 @@ fun NotificationItemCard(
                         modifier = Modifier.weight(1f)
                     )
 
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(28.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .bouncyPress(pressedScale = 0.88f, onClick = onDelete),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.DeleteOutline,
@@ -307,5 +328,86 @@ fun NotificationItemCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun PulsingEmptyNotificationsView() {
+    val palette = MedMateColors.current
+    val animate = LocalAnimationsActive.current && !LocalReducedMotion.current
+    val bellPulseState = if (animate) {
+        val inf = rememberInfiniteTransition(label = "emptyBellPulse")
+        inf.animateFloat(
+            initialValue = 0.94f,
+            targetValue = 1.07f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1600),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "emptyBellScale"
+        )
+    } else {
+        remember { mutableStateOf(1f) }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier.size(116.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            RadarPulseRings(
+                active = animate,
+                color = MedMateTeal,
+                durationMs = 2200,
+                offsetMs = 1100,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .size(76.dp)
+                    .graphicsLayer {
+                        val s = bellPulseState.value
+                        scaleX = s
+                        scaleY = s
+                    }
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(palette.accentSoft, RoundedCornerShape(24.dp))
+                    .border(1.dp, palette.cardBorder, RoundedCornerShape(24.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.NotificationsNone,
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(34.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = tr("No New Notifications", "कोई नई सूचना नहीं"),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = PlusJakartaSansFamily,
+                fontWeight = FontWeight.Bold
+            ),
+            color = palette.textPrimary,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = tr(
+                "You're all caught up! Medicine reminders will appear here when scheduled times arrive.",
+                "सब अपडेट है! निर्धारित समय आने पर दवाई के रिमाइंडर यहां दिखेंगे।"
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.textSecondary,
+            textAlign = TextAlign.Center
+        )
     }
 }

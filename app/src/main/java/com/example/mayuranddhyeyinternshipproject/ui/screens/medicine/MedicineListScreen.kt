@@ -46,15 +46,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,22 +65,26 @@ import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.model.Medicine
 import com.example.mayuranddhyeyinternshipproject.data.model.MedicineForm
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
-import com.example.mayuranddhyeyinternshipproject.ui.components.AppDialog
-import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldFloatingAddButton
-import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmptyStateView
 import com.example.mayuranddhyeyinternshipproject.ui.components.IconTile
-import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
+import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedMedMateDialog
+import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs
+import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateToastController
+import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
+import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldGlassCard
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.BottomNavTab
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.MedMateBottomNavigation
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -100,11 +107,12 @@ fun MedicineListScreen(
 
     var medicineToDelete by remember { mutableStateOf<Medicine?>(null) }
     val deletingIds = remember { mutableStateListOf<String>() }
+    val pendingDeleteJobs = remember { mutableStateMapOf<String, Job>() }
     val coroutineScope = rememberCoroutineScope()
 
     if (medicineToDelete != null) {
         val pendingMed = medicineToDelete
-        AppDialog(onDismissRequest = { medicineToDelete = null }) {
+        AnimatedMedMateDialog(onDismissRequest = { medicineToDelete = null }) {
             Text(
                 text = tr("Delete Medicine", "दवा हटाएं"),
                 style = MaterialTheme.typography.titleLarge.copy(
@@ -137,13 +145,24 @@ fun MedicineListScreen(
                 Button(
                     onClick = {
                         val id = pendingMed?.id
+                        val medName = pendingMed?.name.orEmpty()
                         medicineToDelete = null
                         if (id != null && !deletingIds.contains(id)) {
                             deletingIds.add(id)
-                            coroutineScope.launch {
-                                delay(480L)
+                            val job = coroutineScope.launch {
+                                delay(4200L)
+                                pendingDeleteJobs.remove(id)
                                 medicineViewModel.deleteMedicine(context, id)
                             }
+                            pendingDeleteJobs[id] = job
+                            MedMateToastController.show(
+                                msg = AppLanguageManager.tr("$medName deleted", "$medName हटाई गई"),
+                                actionLabel = AppLanguageManager.tr("Undo", "वापस लें"),
+                                onAction = {
+                                    pendingDeleteJobs.remove(id)?.cancel()
+                                    deletingIds.remove(id)
+                                }
+                            )
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
@@ -202,6 +221,7 @@ fun MedicineListScreen(
                         .padding(innerPadding)
                 )
             } else {
+                val deleteSlidePx = with(LocalDensity.current) { 64.dp.roundToPx() }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -209,15 +229,16 @@ fun MedicineListScreen(
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 92.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    item {
-                        ScreenRevealItem(index = 0) {
+                    item(key = "meds_header") {
+                        StaggeredReveal(index = 0) {
                             val totalDailySlots = uiState.medicines.sumOf { med ->
                                 med.reminderTimes.count { it.value.isNotBlank() }
                             }
-                            EmeraldCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                elevated = true,
-                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 24.dp)
+                                    .padding(horizontal = 18.dp, vertical = 16.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -250,16 +271,18 @@ fun MedicineListScreen(
                         val isDeleting = deletingIds.contains(medicine.id)
                         AnimatedVisibility(
                             visible = !isDeleting,
-                            exit = shrinkVertically(tween(480, easing = FastOutSlowInEasing)) +
-                                fadeOut(tween(400)) +
-                                slideOutHorizontally(tween(440)) { it / 5 },
+                            exit = slideOutHorizontally(tween(380, easing = MedMateMotionSpecs.SmoothDecel)) { deleteSlidePx } +
+                                fadeOut(tween(340)) +
+                                shrinkVertically(tween(380, easing = MedMateMotionSpecs.SmoothDecel)),
                             modifier = Modifier.animateItem()
                         ) {
-                            MedicineCard(
-                                medicine = medicine,
-                                onEdit = { onEditMedicine(medicine.id) },
-                                onDelete = { medicineToDelete = medicine }
-                            )
+                            StaggeredReveal(index = 1) {
+                                MedicineCard(
+                                    medicine = medicine,
+                                    onEdit = { onEditMedicine(medicine.id) },
+                                    onDelete = { medicineToDelete = medicine }
+                                )
+                            }
                         }
                     }
                 }
@@ -287,12 +310,14 @@ fun MedicineCard(
     val palette = MedMateColors.current
     val deleteTint = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
 
-    EmeraldCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 22.dp,
-        onClick = onEdit,
-        contentPadding = PaddingValues(16.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 22.dp)
+            .bouncyPress(pressedScale = 0.985f, onClick = onEdit)
+            .padding(16.dp)
     ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -339,19 +364,33 @@ fun MedicineCard(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onEdit) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .bouncyPress(pressedScale = 0.90f, onClick = onEdit),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
                         contentDescription = tr("Edit", "संपादित करें"),
-                        tint = palette.accent
+                        tint = palette.accent,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
-                IconButton(onClick = onDelete) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .bouncyPress(pressedScale = 0.90f, onClick = onDelete),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         imageVector = Icons.Default.Delete,
                         contentDescription = tr("Delete", "हटाएं"),
-                        tint = deleteTint
+                        tint = deleteTint,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -408,6 +447,7 @@ fun MedicineCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
         }
     }
 }

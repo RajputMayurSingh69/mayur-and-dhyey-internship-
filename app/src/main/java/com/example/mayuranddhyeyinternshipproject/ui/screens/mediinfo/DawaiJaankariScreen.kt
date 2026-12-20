@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -64,10 +65,13 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
-import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
-import com.example.mayuranddhyeyinternshipproject.ui.components.auroraFocusRing
 import com.example.mayuranddhyeyinternshipproject.ui.components.medMateFieldColors
 import com.example.mayuranddhyeyinternshipproject.ui.components.medMateSharedBounds
+import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
+import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldFocusHalo
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldGlassCard
+import com.example.mayuranddhyeyinternshipproject.ui.motion.rememberFocusedIconScaleState
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.BottomNavTab
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.MedMateBottomNavigation
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
@@ -97,6 +101,7 @@ fun DawaiJaankariScreen(
     val fieldColors = medMateFieldColors()
     val searchInteractionSource = remember { MutableInteractionSource() }
     val searchFocused by searchInteractionSource.collectIsFocusedAsState()
+    val searchIconScaleState = rememberFocusedIconScaleState(searchFocused)
 
     EmeraldScreenBackground {
         Scaffold(
@@ -129,83 +134,94 @@ fun DawaiJaankariScreen(
                     .padding(horizontal = 20.dp)
             ) {
                 // Permanent Bilingual Disclaimer at Top of Screen
-                ScreenRevealItem(index = 0) {
-                EmeraldCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    containerColor = palette.refillWarningBg,
-                    borderColor = palette.refillWarningText.copy(alpha = 0.35f),
-                    showGlow = false,
-                    cornerRadius = 18.dp,
-                    contentPadding = PaddingValues(14.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        EmeraldIconBox(
-                            size = 34.dp,
-                            cornerRadius = 10.dp,
-                            containerColor = palette.card,
-                            borderColor = palette.refillWarningText.copy(alpha = 0.30f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = null,
-                                tint = palette.refillWarningText,
-                                modifier = Modifier.size(18.dp)
+                StaggeredReveal(index = 0) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 18.dp)
+                            .background(palette.refillWarningBg.copy(alpha = 0.72f))
+                            .border(
+                                1.dp,
+                                palette.refillWarningText.copy(alpha = 0.35f),
+                                RoundedCornerShape(18.dp)
+                            )
+                            .padding(14.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            EmeraldIconBox(
+                                size = 34.dp,
+                                cornerRadius = 10.dp,
+                                containerColor = palette.card,
+                                borderColor = palette.refillWarningText.copy(alpha = 0.30f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Info,
+                                    contentDescription = null,
+                                    tint = palette.refillWarningText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = stringResource(R.string.dawai_jaankari_disclaimer_en),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    lineHeight = 16.sp
+                                ),
+                                color = palette.textPrimary,
+                                modifier = Modifier.weight(1f)
                             )
                         }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.dawai_jaankari_disclaimer_en),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                lineHeight = 16.sp
-                            ),
-                            color = palette.textPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
                     }
-                }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Search Bar with 400 ms debounce in ViewModel
-                OutlinedTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = { viewModel.onSearchQueryChanged(it) },
-                    placeholder = {
-                        Text(
-                            text = stringResource(R.string.dawai_jaankari_search_hint),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                            tint = palette.accent
-                        )
-                    },
-                    trailingIcon = {
-                        if (uiState.searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.dawai_jaankari_clear_search),
-                                    tint = palette.textSecondary
-                                )
+                StaggeredReveal(index = 1) {
+                    OutlinedTextField(
+                        value = uiState.searchQuery,
+                        onValueChange = { viewModel.onSearchQueryChanged(it) },
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.dawai_jaankari_search_hint),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = null,
+                                tint = palette.accent,
+                                modifier = Modifier.graphicsLayer {
+                                    val s = searchIconScaleState.value
+                                    scaleX = s
+                                    scaleY = s
+                                }
+                            )
+                        },
+                        trailingIcon = {
+                            if (uiState.searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.dawai_jaankari_clear_search),
+                                        tint = palette.textSecondary
+                                    )
+                                }
                             }
-                        }
-                    },
-                    interactionSource = searchInteractionSource,
-                    singleLine = true,
-                    shape = RoundedCornerShape(20.dp),
-                    colors = fieldColors,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .auroraFocusRing(searchFocused)
-                )
+                        },
+                        interactionSource = searchInteractionSource,
+                        singleLine = true,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = fieldColors,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .emeraldFocusHalo(searchFocused, cornerRadius = 20.dp)
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -297,19 +313,23 @@ fun DawaiJaankariScreen(
 
                     else -> {
                         if (uiState.searchQuery.trim().isEmpty() && uiState.results.isNotEmpty()) {
-                            Text(
-                                text = stringResource(R.string.dawai_jaankari_popular_header),
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = palette.textPrimary
-                            )
-                            Text(
-                                text = stringResource(R.string.dawai_jaankari_popular_hint),
-                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                                color = palette.textSecondary
-                            )
+                            StaggeredReveal(index = 2) {
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.dawai_jaankari_popular_header),
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontFamily = PlusJakartaSansFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = palette.textPrimary
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.dawai_jaankari_popular_hint),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                                        color = palette.textSecondary
+                                    )
+                                }
+                            }
                             Spacer(modifier = Modifier.height(10.dp))
                         }
 
@@ -318,121 +338,131 @@ fun DawaiJaankariScreen(
                             contentPadding = PaddingValues(bottom = 28.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            items(uiState.results, key = { it.id }, contentType = { "drug_card" }) { drug ->
+                            itemsIndexed(
+                                items = uiState.results,
+                                key = { _, drug -> drug.id },
+                                contentType = { _, _ -> "drug_card" }
+                            ) { index, drug ->
                                 val thumb = uiState.thumbnails[drug.id]
                                 val isVerifiedGuide = uiState.verifiedGuideIds.contains(drug.id)
-                                EmeraldCard(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    cornerRadius = 20.dp,
-                                    onClick = { onMedicineClick(drug.id) },
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                StaggeredReveal(index = (index + 2).coerceAtMost(10)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 20.dp)
+                                            .bouncyPress(
+                                                pressedScale = 0.98f,
+                                                onClick = { onMedicineClick(drug.id) }
+                                            )
+                                            .padding(horizontal = 14.dp, vertical = 12.dp)
                                     ) {
-                                        val thumbShape = RoundedCornerShape(16.dp)
-                                        Box(
-                                            modifier = Modifier
-                                                .size(54.dp)
-                                                .medMateSharedBounds(key = "drug-shot-${drug.id}")
-                                                .clip(thumbShape)
-                                                .background(palette.inputBackground, thumbShape)
-                                                .border(1.dp, palette.cardBorder, thumbShape),
-                                            contentAlignment = Alignment.Center
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Crossfade(
-                                                targetState = thumb,
-                                                animationSpec = tween(220),
-                                                label = "thumb_${drug.id}"
-                                            ) { bmp ->
-                                                if (bmp != null) {
-                                                    Image(
-                                                        bitmap = bmp.asImageBitmap(),
-                                                        contentDescription = drug.brandName,
-                                                        contentScale = ContentScale.Crop,
-                                                        modifier = Modifier.fillMaxSize()
-                                                    )
-                                                } else {
-                                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            val thumbShape = RoundedCornerShape(16.dp)
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(54.dp)
+                                                    .medMateSharedBounds(key = "drug-shot-${drug.id}")
+                                                    .clip(thumbShape)
+                                                    .background(palette.inputBackground, thumbShape)
+                                                    .border(1.dp, palette.cardBorder, thumbShape),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Crossfade(
+                                                    targetState = thumb,
+                                                    animationSpec = tween(220),
+                                                    label = "thumb_${drug.id}"
+                                                ) { bmp ->
+                                                    if (bmp != null) {
+                                                        Image(
+                                                            bitmap = bmp.asImageBitmap(),
+                                                            contentDescription = drug.brandName,
+                                                            contentScale = ContentScale.Crop,
+                                                            modifier = Modifier.fillMaxSize()
+                                                        )
+                                                    } else {
+                                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.Medication,
+                                                                contentDescription = null,
+                                                                tint = palette.accent,
+                                                                modifier = Modifier.size(26.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .padding(end = 8.dp)
+                                            ) {
+                                                Text(
+                                                    text = drug.brandName,
+                                                    style = MaterialTheme.typography.titleMedium.copy(
+                                                        fontFamily = PlusJakartaSansFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = palette.textPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Spacer(modifier = Modifier.height(3.dp))
+                                                Text(
+                                                    text = stringResource(
+                                                        R.string.dawai_jaankari_generic_prefix,
+                                                        drug.genericName
+                                                    ),
+                                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                                                    color = palette.textSecondary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Spacer(modifier = Modifier.height(2.dp))
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    if (isVerifiedGuide) {
                                                         Icon(
-                                                            imageVector = Icons.Default.Medication,
+                                                            imageVector = Icons.Default.Verified,
                                                             contentDescription = null,
                                                             tint = palette.accent,
-                                                            modifier = Modifier.size(26.dp)
+                                                            modifier = Modifier.size(14.dp)
+                                                        )
+                                                        Spacer(modifier = Modifier.width(4.dp))
+                                                        Text(
+                                                            text = drug.manufacturer,
+                                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                                fontSize = 12.sp,
+                                                                fontWeight = FontWeight.SemiBold
+                                                            ),
+                                                            color = palette.accent,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    } else {
+                                                        Text(
+                                                            text = stringResource(
+                                                                R.string.dawai_jaankari_manufacturer_prefix,
+                                                                drug.manufacturer
+                                                            ),
+                                                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                                                            color = palette.textMuted,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
                                                         )
                                                     }
                                                 }
                                             }
-                                        }
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .padding(end = 8.dp)
-                                        ) {
-                                            Text(
-                                                text = drug.brandName,
-                                                style = MaterialTheme.typography.titleMedium.copy(
-                                                    fontFamily = PlusJakartaSansFamily,
-                                                    fontWeight = FontWeight.Bold
-                                                ),
-                                                color = palette.textPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                            EmeraldStatusBadge(
+                                                text = drug.dosageForm,
+                                                containerColor = palette.accentSoft,
+                                                contentColor = palette.accent,
+                                                borderColor = palette.cardBorder
                                             )
-                                            Spacer(modifier = Modifier.height(3.dp))
-                                            Text(
-                                                text = stringResource(
-                                                    R.string.dawai_jaankari_generic_prefix,
-                                                    drug.genericName
-                                                ),
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                                                color = palette.textSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                if (isVerifiedGuide) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Verified,
-                                                        contentDescription = null,
-                                                        tint = palette.accent,
-                                                        modifier = Modifier.size(14.dp)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(4.dp))
-                                                    Text(
-                                                        text = drug.manufacturer,
-                                                        style = MaterialTheme.typography.labelMedium.copy(
-                                                            fontSize = 12.sp,
-                                                            fontWeight = FontWeight.SemiBold
-                                                        ),
-                                                        color = palette.accent,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                } else {
-                                                    Text(
-                                                        text = stringResource(
-                                                            R.string.dawai_jaankari_manufacturer_prefix,
-                                                            drug.manufacturer
-                                                        ),
-                                                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                                                        color = palette.textMuted,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
                                         }
-                                        EmeraldStatusBadge(
-                                            text = drug.dosageForm,
-                                            containerColor = palette.accentSoft,
-                                            contentColor = palette.accent,
-                                            borderColor = palette.cardBorder
-                                        )
                                     }
                                 }
                             }

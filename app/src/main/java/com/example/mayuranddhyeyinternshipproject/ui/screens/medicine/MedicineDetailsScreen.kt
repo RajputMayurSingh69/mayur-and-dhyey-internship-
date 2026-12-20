@@ -10,6 +10,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,16 +78,21 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.AppCheckbox
 import com.example.mayuranddhyeyinternshipproject.ui.components.Chip
-import com.example.mayuranddhyeyinternshipproject.ui.components.ConfettiBurst
-import com.example.mayuranddhyeyinternshipproject.ui.components.ConfettiController
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
-import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateShareHelper
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.components.medMateFieldColors
+import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedMedMateDialog
+import com.example.mayuranddhyeyinternshipproject.ui.motion.LocalConfettiController
+import com.example.mayuranddhyeyinternshipproject.ui.motion.SmoothAccordionCard
+import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldFocusHalo
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldGlassCard
+import com.example.mayuranddhyeyinternshipproject.ui.motion.horizontalShake
+import com.example.mayuranddhyeyinternshipproject.ui.motion.rememberFocusedIconScaleState
 import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
@@ -225,25 +232,22 @@ fun MedicineDetailsScreen(
         }
     }
 
-    val confettiController = remember { ConfettiController() }
-    val nameShake = remember { Animatable(0f) }
-    val doseShake = remember { Animatable(0f) }
-    val shakeScope = rememberCoroutineScope()
+    val confettiController = LocalConfettiController.current
+    var nameShakeTrigger by remember { mutableStateOf(0) }
+    var doseShakeTrigger by remember { mutableStateOf(0) }
     val reducedMotion = LocalReducedMotion.current
-    val shakeDistPx = with(LocalDensity.current) { 7.dp.toPx() }
-
-    suspend fun runShake(target: Animatable<Float, *>) {
-        if (reducedMotion) return
-        val offsets = listOf(1f, -1f, 0.7f, -0.7f, 0.35f, -0.35f, 0f)
-        for (o in offsets) {
-            target.animateTo(o * shakeDistPx, tween(55, easing = FastOutSlowInEasing))
-        }
-    }
+    val nameInteraction = remember { MutableInteractionSource() }
+    val nameFocused by nameInteraction.collectIsFocusedAsState()
+    val nameIconScale = rememberFocusedIconScaleState(nameFocused)
+    val doseInteraction = remember { MutableInteractionSource() }
+    val doseFocused by doseInteraction.collectIsFocusedAsState()
+    val stockInteraction = remember { MutableInteractionSource() }
+    val stockFocused by stockInteraction.collectIsFocusedAsState()
 
     // If successfully saved, trigger confetti celebration then go back
     LaunchedEffect(uiState.saveSuccess) {
         if (uiState.saveSuccess) {
-            confettiController.burst()
+            confettiController?.burst()
             if (!reducedMotion) {
                 delay(550L)
             }
@@ -330,10 +334,12 @@ fun MedicineDetailsScreen(
                     }
 
                     // 1. Basic Info Card
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 22.dp,
-                        contentPadding = PaddingValues(18.dp)
+                    StaggeredReveal(index = 0) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 22.dp)
+                            .padding(18.dp)
                     ) {
                         Text(
                             text = tr("Medicine Information", "दवा की जानकारी"),
@@ -355,14 +361,25 @@ fun MedicineDetailsScreen(
                             label = { Text(tr("Medicine Name *", "दवा का नाम *")) },
                             placeholder = { Text(tr("e.g. Paracetamol, Metformin", "उदा. पैरासिटामोल, मेटफॉर्मिन")) },
                             leadingIcon = {
-                                Icon(Icons.Default.Medication, contentDescription = null, tint = palette.accent)
+                                Icon(
+                                    Icons.Default.Medication,
+                                    contentDescription = null,
+                                    tint = palette.accent,
+                                    modifier = Modifier.graphicsLayer {
+                                        val s = nameIconScale.value
+                                        scaleX = s
+                                        scaleY = s
+                                    }
+                                )
                             },
+                            interactionSource = nameInteraction,
                             singleLine = true,
                             shape = RoundedCornerShape(20.dp),
                             colors = fieldColors,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .graphicsLayer { translationX = nameShake.value }
+                                .emeraldFocusHalo(nameFocused, cornerRadius = 20.dp)
+                                .horizontalShake(nameShakeTrigger)
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -375,12 +392,14 @@ fun MedicineDetailsScreen(
                             },
                             label = { Text(tr("Dosage *", "खुराक *")) },
                             placeholder = { Text(tr("e.g. 500 mg, 1 tablet, 5 ml", "उदा. 500 mg, 1 गोली, 5 ml")) },
+                            interactionSource = doseInteraction,
                             singleLine = true,
                             shape = RoundedCornerShape(20.dp),
                             colors = fieldColors,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .graphicsLayer { translationX = doseShake.value }
+                                .emeraldFocusHalo(doseFocused, cornerRadius = 20.dp)
+                                .horizontalShake(doseShakeTrigger)
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -451,17 +470,22 @@ fun MedicineDetailsScreen(
                                 )
                             },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            interactionSource = stockInteraction,
                             shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .emeraldFocusHalo(stockFocused, cornerRadius = 14.dp)
                         )
 
+                    }
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
                     // Optional Details Card (Refill Alert, Formulation & Notes)
-                    EmeraldExpandableFeatureCard(
+                    StaggeredReveal(index = 1) {
+                    SmoothAccordionCard(
                         icon = Icons.Default.Medication,
                         title = tr("Refill Alert, Form & Notes", "रिफिल अलर्ट, प्रकार और नोट्स"),
                         subtitle = tr(
@@ -534,12 +558,14 @@ fun MedicineDetailsScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
+                    }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
                     // 2. Reminder Time Slots Card (1-tap expandable box)
                     val activeSlotCountSummary = slotTimes.values.count { it.isNotBlank() }
-                    EmeraldExpandableFeatureCard(
+                    StaggeredReveal(index = 2) {
+                    SmoothAccordionCard(
                         icon = Icons.Default.AccessTime,
                         title = tr("Reminder Schedule", "रिमाइंडर समय-सारणी"),
                         subtitle = tr("$activeSlotCountSummary reminder slot(s) enabled", "$activeSlotCountSummary रिमाइंडर स्लॉट चालू"),
@@ -622,11 +648,13 @@ fun MedicineDetailsScreen(
                             }
                         }
                     }
+                    }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
                     // 3. Linked Medical Facility & Doctor Info Card (1-tap expandable box)
-                    EmeraldExpandableFeatureCard(
+                    StaggeredReveal(index = 3) {
+                    SmoothAccordionCard(
                         icon = Icons.Default.LocalPharmacy,
                         title = tr("Pharmacy & Doctor Info", "फ़ार्मेसी और डॉक्टर की जानकारी"),
                         subtitle = pharmacyName.ifBlank {
@@ -896,6 +924,7 @@ fun MedicineDetailsScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
+                    }
 
                     Spacer(modifier = Modifier.height(24.dp))
 
@@ -904,10 +933,10 @@ fun MedicineDetailsScreen(
                         text = if (isNew) tr("Save Medicine", "दवा सहेजें") else tr("Update Medicine", "दवा अपडेट करें"),
                         onClick = {
                             if (name.isBlank()) {
-                                shakeScope.launch { runShake(nameShake) }
+                                nameShakeTrigger += 1
                             }
                             if (dosage.isBlank()) {
-                                shakeScope.launch { runShake(doseShake) }
+                                doseShakeTrigger += 1
                             }
                             stockError = validateStockInput(stockCountText)
                             refillError = validateStockInput(refillAtText)
@@ -973,39 +1002,39 @@ fun MedicineDetailsScreen(
                 LoadingOverlay(isLoading = uiState.isSaving)
 
                 if (invalidPhonePopupMessage != null) {
-                    AlertDialog(
-                        onDismissRequest = { invalidPhonePopupMessage = null },
-                        title = {
-                            Text(
-                                text = tr("Invalid Number", "अमान्य नंबर"),
+                    AnimatedMedMateDialog(
+                        onDismissRequest = { invalidPhonePopupMessage = null }
+                    ) {
+                        Text(
+                            text = tr("Invalid Number", "अमान्य नंबर"),
+                            style = MaterialTheme.typography.titleLarge.copy(
                                 fontFamily = PlusJakartaSansFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.textPrimary
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = invalidPhonePopupMessage ?: "",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = palette.textSecondary
-                            )
-                        },
-                        confirmButton = {
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = invalidPhonePopupMessage ?: "",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textSecondary
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
                             EmeraldPrimaryButton(
                                 text = tr("OK", "ठीक है"),
                                 onClick = { invalidPhonePopupMessage = null },
                                 height = 42.dp,
                                 cornerRadius = 12.dp
                             )
-                        },
-                        shape = RoundedCornerShape(22.dp),
-                        containerColor = palette.elevatedCard,
-                        tonalElevation = 0.dp
-                    )
+                        }
+                    }
                 }
             }
         }
     }
-    ConfettiBurst(controller = confettiController)
     }
 }

@@ -187,13 +187,6 @@ fun AuroraButton(
             .border(1.dp, if (enabled) palette.cardBorder else palette.cardBorder.copy(alpha = 0.4f), shape)
     } else if (enabled) {
         Modifier
-            .shadow(
-                elevation = 8.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = palette.buttonGlow,
-                spotColor = palette.buttonGlow
-            )
             .background(palette.primaryButtonBrush, shape)
             .shimmerSheen(enabled = true)
     } else {
@@ -394,8 +387,8 @@ fun AppSwitch(
             modifier = Modifier
                 .offset { IntOffset(thumbOffset.roundToPx(), 0) }
                 .size(24.dp)
-                .shadow(2.dp, CircleShape, clip = false)
                 .background(Color.White, CircleShape)
+                .border(0.5.dp, Color(0x1A0F2620), CircleShape)
         )
     }
 }

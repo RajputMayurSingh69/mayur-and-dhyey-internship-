@@ -1,6 +1,7 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.settings
 
 import android.widget.Toast
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,7 +30,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PrivacyTip
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -36,18 +37,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -60,14 +63,18 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPrefer
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.AppSwitch
-import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
-import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
-import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
-import com.example.mayuranddhyeyinternshipproject.ui.motion.RadarPulseRings
 import com.example.mayuranddhyeyinternshipproject.ui.components.IconTile
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
+import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedMedMateDialog
+import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs
+import com.example.mayuranddhyeyinternshipproject.ui.motion.RadarPulseRings
+import com.example.mayuranddhyeyinternshipproject.ui.motion.SmoothAccordionCard
+import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
+import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldGlassCard
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateTeal
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
 
@@ -88,7 +95,8 @@ fun SettingsScreen(
     onLogout: () -> Unit
 ) {
     var showLogoutDialog by remember { mutableStateOf(false) }
-    var showLanguageDialog by remember { mutableStateOf(false) }
+    var languageExpanded by rememberSaveable { mutableStateOf(false) }
+    var legalExpanded by rememberSaveable { mutableStateOf(true) }
     val context = LocalContext.current
     val palette = MedMateColors.current
     val displayName = remember {
@@ -105,94 +113,37 @@ fun SettingsScreen(
             .ifBlank { "MM" }
     }
 
-    if (showLanguageDialog) {
-        AlertDialog(
-            onDismissRequest = { showLanguageDialog = false },
-            title = {
-                Text(
-                    text = tr("Languages", "भाषाएं"),
+    if (showLogoutDialog) {
+        AnimatedMedMateDialog(onDismissRequest = { showLogoutDialog = false }) {
+            Text(
+                text = tr("Sign Out", "साइन आउट"),
+                style = MaterialTheme.typography.titleLarge.copy(
                     fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        AppLanguage.ENGLISH to "English",
-                        AppLanguage.HINDI to "हिन्दी"
-                    ).forEach { (lang, label) ->
-                        val isSelected = currentLanguage == lang
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (isSelected) palette.accentSoft else Color.Transparent)
-                                .clickable {
-                                    showLanguageDialog = false
-                                    onSelectLanguage(lang)
-                                }
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                ),
-                                color = if (isSelected) palette.accent else palette.textPrimary
-                            )
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = tr(
+                    "Are you sure you want to sign out from MedMate?",
+                    "क्या आप वाकई MedMate से साइन आउट करना चाहते हैं?"
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+            ) {
                 OutlinedButton(
-                    onClick = { showLanguageDialog = false },
+                    onClick = { showLogoutDialog = false },
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, palette.cardBorder)
                 ) {
-                    Text(tr("Close", "बंद करें"), color = palette.textPrimary)
+                    Text(tr("Cancel", "रद्द करें"), color = palette.textPrimary)
                 }
-            },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = palette.elevatedCard,
-            tonalElevation = 0.dp
-        )
-    }
-
-    if (showLogoutDialog) {
-        AlertDialog(
-            onDismissRequest = { showLogoutDialog = false },
-            title = {
-                Text(
-                    text = tr("Sign Out", "साइन आउट"),
-                    fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary
-                )
-            },
-            text = {
-                Text(
-                    text = tr(
-                        "Are you sure you want to sign out from MedMate?",
-                        "क्या आप वाकई MedMate से साइन आउट करना चाहते हैं?"
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textSecondary
-                )
-            },
-            confirmButton = {
                 Button(
                     onClick = {
                         showLogoutDialog = false
@@ -203,20 +154,8 @@ fun SettingsScreen(
                 ) {
                     Text(tr("Sign Out", "साइन आउट"), color = Color.White)
                 }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = { showLogoutDialog = false },
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, palette.cardBorder)
-                ) {
-                    Text(tr("Cancel", "रद्द करें"), color = palette.textPrimary)
-                }
-            },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = palette.elevatedCard,
-            tonalElevation = 0.dp
-        )
+            }
+        }
     }
 
     EmeraldScreenBackground {
@@ -247,14 +186,12 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     // Profile & Active Theme Header Card
-                    ScreenRevealItem(index = 0) {
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        elevated = true,
-                        contentPadding = PaddingValues(16.dp)
-                    ) {
+                    StaggeredReveal(index = 0) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 24.dp)
+                                .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
@@ -298,220 +235,254 @@ fun SettingsScreen(
                             }
                         }
                     }
-                    }
 
                     Spacer(modifier = Modifier.height(22.dp))
 
                     // 1. Display & Eye Care Section
-                    ScreenRevealItem(index = 1) {
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(vertical = 12.dp)
-                    ) {
-                        Text(
-                            text = tr("DISPLAY & EYE CARE", "दिखावट और आंखों की देखभाल"),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.8.sp
-                            ),
-                            color = palette.textMuted,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                        )
+                    StaggeredReveal(index = 1) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 24.dp)
+                                .padding(vertical = 12.dp)
+                        ) {
+                            Text(
+                                text = tr("DISPLAY & EYE CARE", "दिखावट और आंखों की देखभाल"),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.8.sp
+                                ),
+                                color = palette.textMuted,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                            )
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
 
-                        SettingsSwitchRow(
-                            title = tr("Dark Mode", "डार्क मोड"),
-                            subtitle = tr("Switch current style Dark / Light", "डार्क और लाइट थीम बदलें"),
-                            checked = isDarkMode,
-                            onCheckedChange = onToggleDarkMode
-                        )
+                            SettingsSwitchRow(
+                                title = tr("Dark Mode", "डार्क मोड"),
+                                subtitle = tr("Switch current style Dark / Light", "डार्क और लाइट थीम बदलें"),
+                                checked = isDarkMode,
+                                onCheckedChange = onToggleDarkMode
+                            )
 
-                        HorizontalDivider(
-                            color = palette.cardBorder,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
+                            HorizontalDivider(
+                                color = palette.cardBorder,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
 
-                        SettingsSwitchRow(
-                            title = tr("Eye-Comfort Warm Filter", "आंख-आराम वार्म फ़िल्टर"),
-                            subtitle = tr("Soft amber tint reduces blue glare", "हल्का पीला रंग नीली चमक कम करता है"),
-                            checked = isEyeComfortEnabled,
-                            onCheckedChange = { enabled ->
-                                onToggleEyeComfort(enabled)
-                                Toast.makeText(
-                                    context,
-                                    if (enabled) {
-                                        AppLanguageManager.tr("Eye-Comfort Warm Filter ON", "आंख-आराम वार्म फ़िल्टर चालू")
-                                    } else {
-                                        AppLanguageManager.tr("Eye-Comfort Warm Filter OFF", "आंख-आराम वार्म फ़िल्टर बंद")
-                                    },
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        )
+                            SettingsSwitchRow(
+                                title = tr("Eye-Comfort Warm Filter", "आंख-आराम वार्म फ़िल्टर"),
+                                subtitle = tr("Soft amber tint reduces blue glare", "हल्का पीला रंग नीली चमक कम करता है"),
+                                checked = isEyeComfortEnabled,
+                                onCheckedChange = { enabled ->
+                                    onToggleEyeComfort(enabled)
+                                    Toast.makeText(
+                                        context,
+                                        if (enabled) {
+                                            AppLanguageManager.tr("Eye-Comfort Warm Filter ON", "आंख-आराम वार्म फ़िल्टर चालू")
+                                        } else {
+                                            AppLanguageManager.tr("Eye-Comfort Warm Filter OFF", "आंख-आराम वार्म फ़िल्टर बंद")
+                                        },
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            )
+                        }
                     }
-                    }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                    // 1B. Languages Section (Only English & Hindi)
-                    ScreenRevealItem(index = 2) {
-                    Column {
-                    Text(
-                        text = tr("Languages", "भाषाएं"),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = palette.textSecondary
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(vertical = 4.dp)
-                    ) {
-                        SettingsRow(
-                            icon = Icons.Default.Language,
+                    // 1B. Languages SmoothAccordionCard (Only English & Hindi)
+                    StaggeredReveal(index = 2) {
+                        SmoothAccordionCard(
                             title = tr("Languages", "भाषाएं"),
-                            subtitle = if (currentLanguage == AppLanguage.HINDI) {
-                                "हिन्दी"
-                            } else {
-                                "English"
-                            },
-                            onClick = { showLanguageDialog = true }
-                        )
-                    }
-                    }
+                            subtitle = if (currentLanguage == AppLanguage.HINDI) "हिन्दी" else "English",
+                            expanded = languageExpanded,
+                            onToggle = { languageExpanded = !languageExpanded },
+                            icon = Icons.Default.Language
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(
+                                    AppLanguage.ENGLISH to "English",
+                                    AppLanguage.HINDI to "हिन्दी"
+                                ).forEach { (lang, label) ->
+                                    val isSelected = currentLanguage == lang
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(if (isSelected) palette.accentSoft else palette.inputBackground)
+                                            .bouncyPress(
+                                                pressedScale = 0.97f,
+                                                onClick = {
+                                                    languageExpanded = false
+                                                    onSelectLanguage(lang)
+                                                }
+                                            )
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontFamily = PlusJakartaSansFamily,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (isSelected) palette.accent else palette.textPrimary
+                                        )
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = palette.accent,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
                     // 2. Reminders & Sound Test Card
-                    var testAlarmSecondsLeft by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
-                    androidx.compose.runtime.LaunchedEffect(testAlarmSecondsLeft) {
+                    var testAlarmSecondsLeft by remember { mutableIntStateOf(-1) }
+                    val countdownScale = remember { Animatable(1f) }
+                    LaunchedEffect(testAlarmSecondsLeft) {
+                        if (testAlarmSecondsLeft >= 0) {
+                            countdownScale.snapTo(0.82f)
+                            countdownScale.animateTo(1f, animationSpec = MedMateMotionSpecs.OvershootSpring)
+                        }
                         if (testAlarmSecondsLeft > 0) {
                             kotlinx.coroutines.delay(1000L)
                             testAlarmSecondsLeft -= 1
                         }
                     }
-                    Text(
-                        text = tr("Reminders & Sound", "रिमाइंडर और ध्वनि"),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = palette.textSecondary
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(vertical = 4.dp)
-                    ) {
-                        SettingsRow(
-                            icon = Icons.Default.Alarm,
-                            title = tr("Test Medicine Alarm (5s)", "दवाई अलार्म परीक्षण (5 सेकंड)"),
-                            subtitle = tr(
-                                "Plays alarm sound & opens reminder pop-up in 5s",
-                                "अलार्म ध्वनि बजाता है और 5 सेकंड में रिमाइंडर खोलता है"
-                            ),
-                            onClick = {
-                                testAlarmSecondsLeft = 5
-                                ReminderScheduler(context).scheduleTestAlarm(
-                                    medicineName = AppLanguageManager.tr("Paracetamol", "पैरासिटामोल"),
-                                    dosage = AppLanguageManager.tr("500 mg", "500 मिग्रा"),
-                                    seconds = 5
-                                )
-                                Toast.makeText(
-                                    context,
-                                    AppLanguageManager.tr(
-                                        "Test medicine reminder scheduled for 5 seconds from now.",
-                                        "परीक्षण दवाई रिमाइंडर 5 सेकंड के लिए सेट हो गया है।"
-                                    ),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        )
-                        androidx.compose.animation.AnimatedVisibility(visible = testAlarmSecondsLeft >= 0) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 14.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Box(
-                                    modifier = Modifier.size(136.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    RadarPulseRings(
-                                        active = testAlarmSecondsLeft > 0,
-                                        color = Color(0xFF14B8A6),
-                                        durationMs = 1400,
-                                        offsetMs = 700,
-                                        modifier = Modifier.fillMaxSize()
+                    StaggeredReveal(index = 3) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 24.dp)
+                                .padding(vertical = 4.dp)
+                        ) {
+                            SettingsRow(
+                                icon = Icons.Default.Alarm,
+                                title = tr("Test Medicine Alarm (5s)", "दवाई अलार्म परीक्षण (5 सेकंड)"),
+                                subtitle = tr(
+                                    "Plays alarm sound & opens reminder pop-up in 5s",
+                                    "अलार्म ध्वनि बजाता है और 5 सेकंड में रिमाइंडर खोलता है"
+                                ),
+                                onClick = {
+                                    testAlarmSecondsLeft = 5
+                                    ReminderScheduler(context).scheduleTestAlarm(
+                                        medicineName = AppLanguageManager.tr("Paracetamol", "पैरासिटामोल"),
+                                        dosage = AppLanguageManager.tr("500 mg", "500 मिग्रा"),
+                                        seconds = 5
                                     )
+                                    Toast.makeText(
+                                        context,
+                                        AppLanguageManager.tr(
+                                            "Test medicine reminder scheduled for 5 seconds from now.",
+                                            "परीक्षण दवाई रिमाइंडर 5 सेकंड के लिए सेट हो गया है।"
+                                        ),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            )
+                            androidx.compose.animation.AnimatedVisibility(visible = testAlarmSecondsLeft >= 0) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 14.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
                                     Box(
-                                        modifier = Modifier
-                                            .size(92.dp)
-                                            .clip(androidx.compose.foundation.shape.CircleShape)
-                                            .background(palette.primaryButtonBrush),
+                                        modifier = Modifier.size(144.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text(
-                                            text = if (testAlarmSecondsLeft > 0) "$testAlarmSecondsLeft" else "✓",
-                                            style = MaterialTheme.typography.headlineMedium.copy(
-                                                fontFamily = PlusJakartaSansFamily,
-                                                fontWeight = FontWeight.ExtraBold
-                                            ),
-                                            color = Color.White
+                                        RadarPulseRings(
+                                            active = testAlarmSecondsLeft > 0,
+                                            color = MedMateTeal,
+                                            durationMs = 1400,
+                                            offsetMs = 700,
+                                            modifier = Modifier.fillMaxSize()
                                         )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(92.dp)
+                                                .graphicsLayer {
+                                                    val s = countdownScale.value
+                                                    scaleX = s
+                                                    scaleY = s
+                                                }
+                                                .clip(CircleShape)
+                                                .background(palette.primaryButtonBrush),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = if (testAlarmSecondsLeft > 0) "$testAlarmSecondsLeft" else "✓",
+                                                style = MaterialTheme.typography.headlineMedium.copy(
+                                                    fontFamily = PlusJakartaSansFamily,
+                                                    fontWeight = FontWeight.ExtraBold
+                                                ),
+                                                color = Color.White
+                                            )
+                                        }
                                     }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = if (testAlarmSecondsLeft > 0) {
+                                            tr("Alarm test running...", "अलार्म परीक्षण चल रहा है...")
+                                        } else {
+                                            tr("Reminder pop-up triggered", "रिमाइंडर पॉप-अप चालू हो गया")
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = palette.accent
+                                    )
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = if (testAlarmSecondsLeft > 0) {
-                                        tr("Alarm test running...", "अलार्म परीक्षण चल रहा है...")
-                                    } else {
-                                        tr("Reminder pop-up triggered", "रिमाइंडर पॉप-अप चालू हो गया")
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = palette.accent
-                                )
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                    // 3. Legal & Policies Card
-                    Text(
-                        text = tr("Legal", "कानूनी जानकारी"),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = palette.textSecondary
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(vertical = 4.dp)
-                    ) {
-                        SettingsRow(
-                            icon = Icons.Default.Description,
-                            title = tr("Terms & Conditions", "नियम और शर्तें"),
-                            subtitle = tr(
-                                "Usage rules, user responsibilities & medical disclaimers",
-                                "उपयोग नियम, ज़िम्मेदारियां और चिकित्सीय अस्वीकरण"
-                            ),
-                            onClick = onNavigateToTerms
-                        )
+                    // 3. Legal & Policies SmoothAccordionCard
+                    StaggeredReveal(index = 4) {
+                        SmoothAccordionCard(
+                            title = tr("Terms & Privacy Policy", "नियम और गोपनीयता नीति"),
+                            subtitle = tr("Usage rules, disclaimers & data protection", "उपयोग नियम, अस्वीकरण और डेटा सुरक्षा"),
+                            expanded = legalExpanded,
+                            onToggle = { legalExpanded = !legalExpanded },
+                            icon = Icons.Default.Description
+                        ) {
+                            SettingsRow(
+                                icon = Icons.Default.Description,
+                                title = tr("Terms & Conditions", "नियम और शर्तें"),
+                                subtitle = tr(
+                                    "Usage rules, user responsibilities & medical disclaimers",
+                                    "उपयोग नियम, ज़िम्मेदारियां और चिकित्सीय अस्वीकरण"
+                                ),
+                                onClick = onNavigateToTerms
+                            )
 
-                        HorizontalDivider(
-                            color = palette.cardBorder,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
+                            HorizontalDivider(
+                                color = palette.cardBorder,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
 
-                        SettingsRow(
-                            icon = Icons.Default.PrivacyTip,
-                            title = tr("Privacy Policy", "गोपनीयता नीति"),
-                            subtitle = tr(
-                                "How personal health data is protected and encrypted",
-                                "आपका व्यक्तिगत स्वास्थ्य डेटा कैसे सुरक्षित रखा जाता है"
-                            ),
-                            onClick = onNavigateToPrivacy
-                        )
+                            SettingsRow(
+                                icon = Icons.Default.PrivacyTip,
+                                title = tr("Privacy Policy", "गोपनीयता नीति"),
+                                subtitle = tr(
+                                    "How personal health data is protected and encrypted",
+                                    "आपका व्यक्तिगत स्वास्थ्य डेटा कैसे सुरक्षित रखा जाता है"
+                                ),
+                                onClick = onNavigateToPrivacy
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))
@@ -622,7 +593,7 @@ fun SettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .bouncyPress(pressedScale = 0.98f, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween

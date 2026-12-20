@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,15 +53,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mayuranddhyeyinternshipproject.R
 import com.example.mayuranddhyeyinternshipproject.data.repository.FeedbackErrorType
 import com.example.mayuranddhyeyinternshipproject.ui.components.AuroraButton
-import com.example.mayuranddhyeyinternshipproject.ui.components.ConfettiBurst
-import com.example.mayuranddhyeyinternshipproject.ui.components.ConfettiController
-import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
-import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
-import com.example.mayuranddhyeyinternshipproject.ui.components.auroraFocusRing
 import com.example.mayuranddhyeyinternshipproject.ui.components.medMateFieldColors
+import com.example.mayuranddhyeyinternshipproject.ui.motion.LocalConfettiController
+import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs
 import com.example.mayuranddhyeyinternshipproject.ui.motion.RadarPulseRings
+import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldFocusHalo
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldGlassCard
 import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateMotion
@@ -79,20 +80,27 @@ fun FeedbackScreen(
     val uiState by viewModel.uiState.collectAsState()
     val reducedMotion = LocalReducedMotion.current
     val checkProgress = remember { Animatable(0f) }
-    val confettiController = remember { ConfettiController() }
+    val circleScale = remember { Animatable(0.55f) }
+    val confettiController = LocalConfettiController.current
     val fieldInteraction = remember { MutableInteractionSource() }
     val fieldFocused by fieldInteraction.collectIsFocusedAsState()
 
     LaunchedEffect(uiState.showSuccessDialog) {
         if (uiState.showSuccessDialog) {
-            confettiController.burst()
+            confettiController?.burst()
             if (reducedMotion) {
+                circleScale.snapTo(1f)
                 checkProgress.snapTo(1f)
                 delay(450L)
             } else {
+                circleScale.snapTo(0.55f)
                 checkProgress.snapTo(0f)
-                checkProgress.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
-                delay((MedMateMotion.FEEDBACK_CHECK_MS - 520).coerceAtLeast(400).toLong())
+                circleScale.animateTo(1f, animationSpec = MedMateMotionSpecs.OvershootSpring)
+                checkProgress.animateTo(
+                    1f,
+                    tween(550, easing = MedMateMotionSpecs.SmoothDecel)
+                )
+                delay((MedMateMotion.FEEDBACK_CHECK_MS - 550).coerceAtLeast(500).toLong())
             }
             viewModel.dismissSuccessDialog()
             onFeedbackSubmitted()
@@ -122,155 +130,158 @@ fun FeedbackScreen(
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                ScreenRevealItem(index = 0) {
-                EmeraldCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    elevated = true,
-                    cornerRadius = 24.dp,
-                    contentPadding = PaddingValues(18.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.feedback_privacy_note),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = 16.sp,
-                            lineHeight = 23.sp
-                        ),
-                        color = palette.textSecondary
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    OutlinedTextField(
-                        value = uiState.message,
-                        onValueChange = { viewModel.onMessageChanged(it) },
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.feedback_input_placeholder),
-                                fontSize = 16.sp
-                            )
-                        },
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = 16.sp,
-                            lineHeight = 23.sp
-                        ),
-                        minLines = 5,
-                        maxLines = 8,
-                        enabled = !uiState.isSending,
-                        interactionSource = fieldInteraction,
-                        shape = RoundedCornerShape(18.dp),
-                        colors = fieldColors,
+                StaggeredReveal(index = 0) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .auroraFocusRing(fieldFocused)
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = stringResource(
-                            R.string.feedback_counter_format,
-                            uiState.message.length
-                        ),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        color = palette.textSecondary,
-                        modifier = Modifier.align(Alignment.End)
-                    )
-
-                    val errorType = uiState.errorType
-                    if (errorType != null) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        val errorText = when (errorType) {
-                            FeedbackErrorType.EMPTY_MESSAGE ->
-                                stringResource(R.string.feedback_empty_error)
-                            FeedbackErrorType.DAILY_LIMIT_REACHED ->
-                                stringResource(R.string.feedback_daily_limit_error)
-                            FeedbackErrorType.SEND_FAILED ->
-                                stringResource(R.string.feedback_send_failed_error)
-                        }
+                            .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 24.dp)
+                            .padding(18.dp)
+                    ) {
                         Text(
-                            text = errorText,
+                            text = stringResource(R.string.feedback_privacy_note),
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 fontSize = 16.sp,
-                                lineHeight = 22.sp,
+                                lineHeight = 23.sp
+                            ),
+                            color = palette.textSecondary
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        OutlinedTextField(
+                            value = uiState.message,
+                            onValueChange = { viewModel.onMessageChanged(it) },
+                            placeholder = {
+                                Text(
+                                    text = stringResource(R.string.feedback_input_placeholder),
+                                    fontSize = 16.sp
+                                )
+                            },
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                fontSize = 16.sp,
+                                lineHeight = 23.sp
+                            ),
+                            minLines = 5,
+                            maxLines = 8,
+                            enabled = !uiState.isSending,
+                            interactionSource = fieldInteraction,
+                            shape = RoundedCornerShape(18.dp),
+                            colors = fieldColors,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .emeraldFocusHalo(fieldFocused, cornerRadius = 18.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = stringResource(
+                                R.string.feedback_counter_format,
+                                uiState.message.length
+                            ),
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Medium
                             ),
-                            color = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
+                            color = palette.textSecondary,
+                            modifier = Modifier.align(Alignment.End)
+                        )
+
+                        val errorType = uiState.errorType
+                        if (errorType != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            val errorText = when (errorType) {
+                                FeedbackErrorType.EMPTY_MESSAGE ->
+                                    stringResource(R.string.feedback_empty_error)
+                                FeedbackErrorType.DAILY_LIMIT_REACHED ->
+                                    stringResource(R.string.feedback_daily_limit_error)
+                                FeedbackErrorType.SEND_FAILED ->
+                                    stringResource(R.string.feedback_send_failed_error)
+                            }
+                            Text(
+                                text = errorText,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontSize = 16.sp,
+                                    lineHeight = 22.sp,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        AuroraButton(
+                            text = stringResource(R.string.feedback_send_button),
+                            onClick = { viewModel.sendFeedback(context) },
+                            enabled = uiState.message.isNotEmpty() && !uiState.isSending,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    AuroraButton(
-                        text = stringResource(R.string.feedback_send_button),
-                        onClick = { viewModel.sendFeedback(context) },
-                        enabled = uiState.message.isNotEmpty() && !uiState.isSending,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
                 }
             }
         }
     }
 
-    ConfettiBurst(controller = confettiController)
-
-    // Full-screen dimmed overlay with animated check-draw badge (~1.6s) before returning Home
+    // Full-screen emerald success overlay with bouncing circle, 550ms self-drawing checkmark & 1500ms halo pulse
     AnimatedVisibility(
         visible = uiState.showSuccessDialog,
-        enter = fadeIn(tween(220)),
+        enter = fadeIn(tween(240)),
         exit = fadeOut(tween(220))
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.55f)),
+                .background(Color(0xE0062E26)),
             contentAlignment = Alignment.Center
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(horizontal = 32.dp)
             ) {
-            Box(contentAlignment = Alignment.Center) {
-                RadarPulseRings(
-                    active = uiState.showSuccessDialog,
-                    color = Color(0xFF14B8A6),
-                    durationMs = 1600,
-                    offsetMs = 800,
-                    modifier = Modifier.size(136.dp)
-                )
-                Box(
-                    modifier = Modifier
-                        .size(110.dp)
-                        .clip(CircleShape)
-                        .background(palette.primaryButtonBrush, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(modifier = Modifier.size(52.dp)) {
-                        val p = Path().apply {
-                            moveTo(size.width * 0.14f, size.height * 0.52f)
-                            lineTo(size.width * 0.42f, size.height * 0.80f)
-                            lineTo(size.width * 0.88f, size.height * 0.22f)
-                        }
-                        val pm = PathMeasure().apply { setPath(p, false) }
-                        val seg = Path()
-                        if (pm.getSegment(0f, pm.length * checkProgress.value, seg, true)) {
-                            drawPath(
-                                path = seg,
-                                color = Color.White,
-                                style = Stroke(
-                                    width = 4.5.dp.toPx(),
-                                    cap = StrokeCap.Round,
-                                    join = StrokeJoin.Round
+                Box(contentAlignment = Alignment.Center) {
+                    RadarPulseRings(
+                        active = uiState.showSuccessDialog,
+                        color = Color(0xFF2EE59D),
+                        durationMs = 1500,
+                        offsetMs = 750,
+                        modifier = Modifier.size(152.dp)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(112.dp)
+                            .graphicsLayer {
+                                val s = circleScale.value
+                                scaleX = s
+                                scaleY = s
+                            }
+                            .clip(CircleShape)
+                            .background(palette.primaryButtonBrush, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.size(54.dp)) {
+                            val p = Path().apply {
+                                moveTo(size.width * 0.14f, size.height * 0.52f)
+                                lineTo(size.width * 0.42f, size.height * 0.80f)
+                                lineTo(size.width * 0.88f, size.height * 0.22f)
+                            }
+                            val pm = PathMeasure().apply { setPath(p, false) }
+                            val seg = Path()
+                            if (pm.getSegment(0f, pm.length * checkProgress.value, seg, true)) {
+                                drawPath(
+                                    path = seg,
+                                    color = Color.White,
+                                    style = Stroke(
+                                        width = 5.dp.toPx(),
+                                        cap = StrokeCap.Round,
+                                        join = StrokeJoin.Round
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
                 }
-            }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
                 Text(
                     text = stringResource(R.string.feedback_success_title),
                     style = MaterialTheme.typography.titleLarge.copy(

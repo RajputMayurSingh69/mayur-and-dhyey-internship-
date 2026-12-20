@@ -60,7 +60,7 @@ object MedMateMotion {
     const val ACCORDION_COLLAPSE_MS = 360
     const val ACCORDION_FADE_DELAY_MS = 50
     const val ACCORDION_CHILD_STAGGER_MS = 55
-    const val NAV_PUSH_MS = 280
+    const val NAV_PUSH_MS = 320
     const val NAV_TAB_CROSSFADE_MS = 220
     const val SHARED_ELEMENT_MS = 450
     const val RING_SWEEP_MS = 1100
@@ -68,8 +68,8 @@ object MedMateMotion {
     const val ECG_LOOP_MS = 2800
     const val BUTTON_SHEEN_LOOP_MS = 3600
     const val HERO_SHEEN_LOOP_MS = 5500
-    const val ORB_PULSE_LOOP_MS = 2800
-    const val FAB_PULSE_LOOP_MS = 2200
+    const val ORB_PULSE_LOOP_MS = 2600
+    const val FAB_PULSE_LOOP_MS = 2400
     const val LIQUID_NAV_SPRING_MS = 520
     const val BAR_GROW_MS = 1000
     const val BAR_STAGGER_MS = 75
@@ -338,7 +338,7 @@ fun MedMateTheme(
     val targetPalette = if (darkTheme) DarkEmeraldPalette else LightEmeraldPalette
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
-    val themeSpec = androidx.compose.animation.core.tween<Color>(durationMillis = 500)
+    val themeSpec = androidx.compose.animation.core.tween<Color>(durationMillis = 450)
     val animBg by androidx.compose.animation.animateColorAsState(targetPalette.background, themeSpec, label = "themeBg")
     val animBgEnd by androidx.compose.animation.animateColorAsState(targetPalette.backgroundEnd, themeSpec, label = "themeBgEnd")
     val animCard by androidx.compose.animation.animateColorAsState(targetPalette.card, themeSpec, label = "themeCard")

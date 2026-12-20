@@ -73,9 +73,19 @@ class MainActivity : ComponentActivity() {
             var selectedLanguage by remember {
                 mutableStateOf(initialLanguage)
             }
+            var showColdLaunchSplash by remember {
+                mutableStateOf(true)
+            }
             val activeAlarm by AlarmStateManager.activeAlarm.collectAsState()
 
-            CompositionLocalProvider(LocalAppLanguage provides selectedLanguage) {
+            val rootConfettiController = remember {
+                com.example.mayuranddhyeyinternshipproject.ui.components.ConfettiController()
+            }
+
+            CompositionLocalProvider(
+                LocalAppLanguage provides selectedLanguage,
+                com.example.mayuranddhyeyinternshipproject.ui.motion.LocalConfettiController provides rootConfettiController
+            ) {
                 MedMateTheme(darkTheme = isDarkMode) {
                     Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) {
                         com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMeshBackground(modifier = Modifier.fillMaxSize()) {
@@ -169,6 +179,19 @@ class MainActivity : ComponentActivity() {
                                     .align(androidx.compose.ui.Alignment.BottomCenter)
                                     .padding(bottom = 96.dp)
                             )
+
+                            // Global non-blocking Confetti overlay triggered via LocalConfettiController
+                            com.example.mayuranddhyeyinternshipproject.ui.motion.ConfettiOverlay(
+                                controller = rootConfettiController,
+                                modifier = Modifier.fillMaxSize()
+                            )
+
+                            // Cinematic cold-launch splash overlay (dissolves smoothly after 1150ms)
+                            if (showColdLaunchSplash) {
+                                com.example.mayuranddhyeyinternshipproject.ui.motion.CinematicSplashOverlay(
+                                    onFinished = { showColdLaunchSplash = false }
+                                )
+                            }
                         }
                     }
                 }

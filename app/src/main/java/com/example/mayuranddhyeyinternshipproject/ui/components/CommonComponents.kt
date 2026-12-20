@@ -1057,18 +1057,6 @@ fun EmeraldFloatingNotificationPill(
         ) {
             Surface(
                 modifier = Modifier
-                    .bioluminescentGlow(
-                        glowColor = palette.buttonGlow.copy(alpha = 0.35f),
-                        cornerRadius = 50.dp,
-                        blurRadius = 16.dp,
-                        offsetY = 4.dp
-                    )
-                    .shadow(
-                        elevation = 14.dp,
-                        shape = CircleShape,
-                        ambientColor = palette.cardShadow,
-                        spotColor = palette.cardShadow
-                    )
                     .clip(CircleShape)
                     .clickable {
                         TopNotificationBannerState.dismiss()
@@ -1077,6 +1065,7 @@ fun EmeraldFloatingNotificationPill(
                 shape = CircleShape,
                 color = palette.elevatedCard.copy(alpha = 0.96f),
                 border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.28f)),
+                shadowElevation = 6.dp,
                 tonalElevation = 0.dp
             ) {
                 Row(

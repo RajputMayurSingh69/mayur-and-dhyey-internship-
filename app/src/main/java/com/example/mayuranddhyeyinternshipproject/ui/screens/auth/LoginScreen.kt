@@ -6,7 +6,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,20 +30,24 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -77,11 +89,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -97,20 +113,23 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageMan
 import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
-import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
-import com.example.mayuranddhyeyinternshipproject.ui.components.GoogleButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
-import com.example.mayuranddhyeyinternshipproject.ui.components.SegmentedControl
-import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
-import com.example.mayuranddhyeyinternshipproject.ui.components.floatingMotion
-import com.example.mayuranddhyeyinternshipproject.ui.components.rememberShakeController
-import com.example.mayuranddhyeyinternshipproject.ui.components.shakeOnTrigger
+import com.example.mayuranddhyeyinternshipproject.ui.motion.LocalConfettiController
+import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs
+import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateToastController
+import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
 import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
-import com.example.mayuranddhyeyinternshipproject.ui.motion.rememberFocusedIconScaleState
-import com.example.mayuranddhyeyinternshipproject.ui.components.auroraFocusRing
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldFocusHalo
+import com.example.mayuranddhyeyinternshipproject.ui.motion.horizontalShake
+import com.example.mayuranddhyeyinternshipproject.ui.motion.shimmerSheen
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateGlow
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMatePrimary
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateTeal
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
 import com.google.android.gms.auth.api.signin.GoogleSignIn
@@ -211,10 +230,13 @@ fun LoginScreen(
     }
 
     // Navigation on Success or Email Verification Required
+    val confettiController = LocalConfettiController.current
     LaunchedEffect(uiState.isSuccess, uiState.isEmailVerificationPending) {
         if (uiState.isEmailVerificationPending) {
+            confettiController?.burst()
             onNavigateToVerifyEmail()
         } else if (uiState.isSuccess) {
+            confettiController?.burst()
             authViewModel.resetState()
             onNavigateToHome()
         }
@@ -713,36 +735,123 @@ fun LoginScreen(
         ) {
             Spacer(modifier = Modifier.height(26.dp))
 
-            // 1. Floating MedMate App Logo (88dp, 26dp radius, 3600ms floatY via graphicsLayer ONLY)
-            val logoBrush = remember(palette.isDark) {
+            // 1. Floating MedMate App Logo (84dp rounded 24dp inside 88dp frosted badge) + Breathing Emerald Aura
+            val animateAmbient = LocalAnimationsActive.current && !LocalReducedMotion.current
+            val auraScaleState = if (animateAmbient) {
+                val auraInf = rememberInfiniteTransition(label = "loginAuraBreath")
+                auraInf.animateFloat(
+                    initialValue = 0.95f,
+                    targetValue = 1.16f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 3200, easing = EaseInOut),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "auraScale"
+                )
+            } else {
+                remember { mutableStateOf(1f) }
+            }
+            val auraAlphaState = if (animateAmbient) {
+                val auraAlphaInf = rememberInfiniteTransition(label = "loginAuraAlpha")
+                auraAlphaInf.animateFloat(
+                    initialValue = 0.65f,
+                    targetValue = 1.0f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 3200, easing = EaseInOut),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "auraAlpha"
+                )
+            } else {
+                remember { mutableStateOf(0.8f) }
+            }
+            val floatYState = if (animateAmbient) {
+                val floatInf = rememberInfiniteTransition(label = "loginLogoFloat")
+                floatInf.animateFloat(
+                    initialValue = 0f,
+                    targetValue = -7f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 3600, easing = EaseInOut),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "logoFloatY"
+                )
+            } else {
+                remember { mutableStateOf(0f) }
+            }
+            val logoBadgeBrush = remember(palette.isDark) {
                 Brush.linearGradient(
                     colors = if (palette.isDark) {
-                        listOf(Color(0x400F766E), Color(0x1A14B8A6))
+                        listOf(Color(0x4D0F766E), Color(0x2614B8A6))
                     } else {
-                        listOf(Color(0x330F766E), Color(0x1414B8A6))
+                        listOf(Color(0xE6FFFFFF), Color(0xCCF0FDF9))
                     }
                 )
             }
+
             Box(
-                modifier = Modifier
-                    .size(88.dp)
-                    .floatingMotion(amplitudeDp = 6.dp, durationMs = 3600)
-                    .background(logoBrush, RoundedCornerShape(26.dp))
-                    .border(1.dp, palette.accent.copy(alpha = 0.25f), RoundedCornerShape(26.dp)),
+                modifier = Modifier.size(132.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Medication,
-                    contentDescription = "MedMate",
-                    tint = palette.accent,
-                    modifier = Modifier.size(42.dp)
+                // Soft radial emerald breathing aura (3200ms, graphicsLayer ONLY)
+                Box(
+                    modifier = Modifier
+                        .size(124.dp)
+                        .graphicsLayer {
+                            val s = auraScaleState.value
+                            scaleX = s
+                            scaleY = s
+                            alpha = auraAlphaState.value
+                        }
+                        .drawWithCache {
+                            val auraBrush = Brush.radialGradient(
+                                colors = listOf(
+                                    MedMateTeal.copy(alpha = if (palette.isDark) 0.34f else 0.30f),
+                                    MedMateGlow.copy(alpha = if (palette.isDark) 0.16f else 0.18f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(size.width / 2f, size.height / 2f),
+                                radius = size.minDimension / 2f
+                            )
+                            onDrawBehind { drawCircle(brush = auraBrush) }
+                        }
                 )
+
+                // Floating frosted 88dp badge (26dp radius, 1.5dp #14B8A6 border) containing real 84dp logo
+                Surface(
+                    modifier = Modifier
+                        .size(88.dp)
+                        .graphicsLayer {
+                            translationY = floatYState.value.dp.toPx()
+                        },
+                    shape = RoundedCornerShape(26.dp),
+                    color = Color.Transparent,
+                    shadowElevation = 8.dp,
+                    tonalElevation = 0.dp
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(logoBadgeBrush, RoundedCornerShape(26.dp))
+                            .border(1.5.dp, MedMateTeal, RoundedCornerShape(26.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.medmate_header_logo),
+                            contentDescription = "MedMate",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(84.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                        )
+                    }
+                }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // 2. Title & Subtitle with subtle entrance reveal
-            ScreenRevealItem(index = 0) {
+            // 2. Title & Subtitle with StaggeredReveal
+            StaggeredReveal(index = 0) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "MedMate",
@@ -764,9 +873,9 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // 3. Sliding Emerald Pill Segmented Toggle: [ Sign In ] [ Create Account ]
-            ScreenRevealItem(index = 1) {
-                SegmentedControl(
+            // 3. Elastic Sliding Emerald Pill Segmented Toggle: [ Sign In ] [ Create Account ]
+            StaggeredReveal(index = 1) {
+                AuthSegmentedToggle(
                     options = listOf(
                         stringResource(R.string.sign_in),
                         tr("Create Account", "खाता बनाएं")
@@ -835,22 +944,24 @@ fun LoginScreen(
                 }
             }
 
-            val signInShake = rememberShakeController()
-            val signUpShake = rememberShakeController()
+            var signInShakeTrigger by remember { mutableIntStateOf(0) }
+            var signUpShakeTrigger by remember { mutableIntStateOf(0) }
             LaunchedEffect(uiState.errorMessage) {
                 if (uiState.errorMessage != null) {
-                    if (selectedTab == AuthTab.SIGN_IN) signInShake.trigger() else signUpShake.trigger()
+                    if (selectedTab == AuthTab.SIGN_IN) signInShakeTrigger += 1 else signUpShakeTrigger += 1
+                    MedMateToastController.show(uiState.errorMessage.orEmpty())
                 }
             }
 
-            // Smooth AnimatedContent switch between Sign In and Create Account forms
+            val formSlidePx = with(LocalDensity.current) { 10.dp.roundToPx() }
+            // Smooth AnimatedContent switch between Sign In and Create Account forms (fade + 10dp vertical slide)
             AnimatedContent(
                 targetState = selectedTab,
                 transitionSpec = {
-                    (fadeIn(tween(260, easing = FastOutSlowInEasing)) +
-                        slideInVertically(tween(280, easing = FastOutSlowInEasing)) { 22 }) togetherWith
+                    (fadeIn(tween(260, easing = MedMateMotionSpecs.SmoothDecel)) +
+                        slideInVertically(tween(280, easing = MedMateMotionSpecs.SmoothDecel)) { formSlidePx }) togetherWith
                         (fadeOut(tween(180)) +
-                            slideOutVertically(tween(200)) { -16 })
+                            slideOutVertically(tween(200)) { -formSlidePx })
                 },
                 label = "authFormSwitch"
             ) { activeTab ->
@@ -859,15 +970,15 @@ fun LoginScreen(
                 // ==================== SIGN IN FORM ====================
                 val emailInteraction = remember { MutableInteractionSource() }
                 val emailFocused by emailInteraction.collectIsFocusedAsState()
-                val emailIconScale = rememberFocusedIconScaleState(emailFocused)
+                val emailIconScale = rememberAuthIconScaleState(emailFocused)
                 val passInteraction = remember { MutableInteractionSource() }
                 val passFocused by passInteraction.collectIsFocusedAsState()
-                val passIconScale = rememberFocusedIconScaleState(passFocused)
+                val passIconScale = rememberAuthIconScaleState(passFocused)
 
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shakeOnTrigger(signInShake)
+                        .horizontalShake(signInShakeTrigger)
                 ) {
                     OutlinedTextField(
                         value = signInEmail,
@@ -898,7 +1009,7 @@ fun LoginScreen(
                         colors = fieldColors,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .auroraFocusRing(emailFocused)
+                            .emeraldFocusHalo(emailFocused, 18.dp)
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -946,7 +1057,13 @@ fun LoginScreen(
                                 if (signInEmail.isNotBlank() && signInPassword.isNotBlank()) {
                                     authViewModel.signIn(signInEmail, signInPassword, context = context)
                                 } else {
-                                    signInShake.trigger()
+                                    signInShakeTrigger += 1
+                                    MedMateToastController.show(
+                                        AppLanguageManager.tr(
+                                            "Please enter your email and password.",
+                                            "कृपया अपना ईमेल और पासवर्ड दर्ज करें।"
+                                        )
+                                    )
                                 }
                             }
                         ),
@@ -954,7 +1071,7 @@ fun LoginScreen(
                         colors = fieldColors,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .auroraFocusRing(passFocused)
+                            .emeraldFocusHalo(passFocused, 18.dp)
                     )
                 }
 
@@ -984,25 +1101,44 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                EmeraldPrimaryButton(
+                AuthPrimaryGradientButton(
                     text = stringResource(R.string.sign_in),
                     onClick = {
                         focusManager.clearFocus()
                         if (signInEmail.isBlank() || signInPassword.isBlank()) {
-                            signInShake.trigger()
+                            signInShakeTrigger += 1
+                            MedMateToastController.show(
+                                AppLanguageManager.tr(
+                                    "Please enter your email and password.",
+                                    "कृपया अपना ईमेल और पासवर्ड दर्ज करें।"
+                                )
+                            )
                         } else {
                             authViewModel.signIn(signInEmail, signInPassword, context = context)
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = signInEmail.isNotBlank() && signInPassword.isNotBlank() && !uiState.isLoading
+                    enabled = !uiState.isLoading
                 )
             } else {
                 // ==================== CREATE ACCOUNT FORM ====================
+                val nameInteraction = remember { MutableInteractionSource() }
+                val nameFocused by nameInteraction.collectIsFocusedAsState()
+                val nameIconScale = rememberAuthIconScaleState(nameFocused)
+                val phoneInteraction = remember { MutableInteractionSource() }
+                val phoneFocused by phoneInteraction.collectIsFocusedAsState()
+                val phoneIconScale = rememberAuthIconScaleState(phoneFocused)
+                val signUpEmailInteraction = remember { MutableInteractionSource() }
+                val signUpEmailFocused by signUpEmailInteraction.collectIsFocusedAsState()
+                val signUpEmailIconScale = rememberAuthIconScaleState(signUpEmailFocused)
+                val signUpPassInteraction = remember { MutableInteractionSource() }
+                val signUpPassFocused by signUpPassInteraction.collectIsFocusedAsState()
+                val signUpPassIconScale = rememberAuthIconScaleState(signUpPassFocused)
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shakeOnTrigger(signUpShake)
+                        .horizontalShake(signUpShakeTrigger)
                 ) {
                 // Full Name
                 OutlinedTextField(
@@ -1013,9 +1149,21 @@ fun LoginScreen(
                         authViewModel.clearError()
                         authViewModel.clearInfo()
                     },
+                    interactionSource = nameInteraction,
                     label = { Text(stringResource(R.string.full_name_hint)) },
                     placeholder = { Text(tr("e.g. John Doe", "जैसे राहुल शर्मा")) },
-                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = palette.accent) },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.Person,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.graphicsLayer {
+                                val s = nameIconScale.value
+                                scaleX = s
+                                scaleY = s
+                            }
+                        )
+                    },
                     isError = nameError != null,
                     supportingText = nameError?.let { { Text(it, color = errorText) } },
                     singleLine = true,
@@ -1023,7 +1171,9 @@ fun LoginScreen(
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     shape = RoundedCornerShape(18.dp),
                     colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .emeraldFocusHalo(nameFocused, 18.dp)
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1076,9 +1226,21 @@ fun LoginScreen(
                         authViewModel.clearError()
                         authViewModel.clearInfo()
                     },
+                    interactionSource = phoneInteraction,
                     label = { Text(stringResource(R.string.phone_hint)) },
                     placeholder = { Text(tr("10 digit mobile number", "10 अंकों का मोबाइल नंबर")) },
-                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = palette.accent) },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.Phone,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.graphicsLayer {
+                                val s = phoneIconScale.value
+                                scaleX = s
+                                scaleY = s
+                            }
+                        )
+                    },
                     isError = phoneError != null,
                     supportingText = phoneError?.let { { Text(it, color = errorText) } },
                     singleLine = true,
@@ -1086,7 +1248,9 @@ fun LoginScreen(
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     shape = RoundedCornerShape(18.dp),
                     colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .emeraldFocusHalo(phoneFocused, 18.dp)
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1100,9 +1264,21 @@ fun LoginScreen(
                         authViewModel.clearError()
                         authViewModel.clearInfo()
                     },
+                    interactionSource = signUpEmailInteraction,
                     label = { Text(stringResource(R.string.email_hint)) },
                     placeholder = { Text("username@gmail.com") },
-                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = palette.accent) },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.Email,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.graphicsLayer {
+                                val s = signUpEmailIconScale.value
+                                scaleX = s
+                                scaleY = s
+                            }
+                        )
+                    },
                     isError = emailError != null,
                     supportingText = emailError?.let { { Text(it, color = errorText) } },
                     singleLine = true,
@@ -1110,7 +1286,9 @@ fun LoginScreen(
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     shape = RoundedCornerShape(18.dp),
                     colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .emeraldFocusHalo(signUpEmailFocused, 18.dp)
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1124,8 +1302,20 @@ fun LoginScreen(
                         authViewModel.clearError()
                         authViewModel.clearInfo()
                     },
+                    interactionSource = signUpPassInteraction,
                     label = { Text(stringResource(R.string.password_hint)) },
-                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = palette.accent) },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.graphicsLayer {
+                                val s = signUpPassIconScale.value
+                                scaleX = s
+                                scaleY = s
+                            }
+                        )
+                    },
                     trailingIcon = {
                         IconButton(onClick = { signUpPasswordVisible = !signUpPasswordVisible }) {
                             Icon(
@@ -1155,13 +1345,15 @@ fun LoginScreen(
                     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     shape = RoundedCornerShape(18.dp),
                     colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .emeraldFocusHalo(signUpPassFocused, 18.dp)
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // Phase 2A: Button starts Phone OTP verification
-                EmeraldPrimaryButton(
+                AuthPrimaryGradientButton(
                     text = tr("Verify Phone & Create Account", "फ़ोन सत्यापित करें और खाता बनाएं"),
                     onClick = {
                         focusManager.clearFocus()
@@ -1199,7 +1391,13 @@ fun LoginScreen(
                         }
 
                         if (!valid) {
-                            signUpShake.trigger()
+                            signUpShakeTrigger += 1
+                            MedMateToastController.show(
+                                AppLanguageManager.tr(
+                                    "Please check the highlighted fields.",
+                                    "कृपया हाइलाइट की गई जानकारी जांचें।"
+                                )
+                            )
                         } else if (activity != null) {
                             otpResendCooldown = 60
                             authViewModel.startSignUpWithPhoneOtp(
@@ -1242,7 +1440,7 @@ fun LoginScreen(
                 Spacer(modifier = Modifier.height(18.dp))
 
                 // ==================== CONTINUE WITH GOOGLE BUTTON ====================
-                GoogleButton(
+                AuthGoogleButton(
                     text = tr("Continue with Google", "Google के साथ जारी रखें"),
                     onClick = { startGoogleSignIn() }
                 )
@@ -1252,6 +1450,175 @@ fun LoginScreen(
         }
 
         LoadingOverlay(isLoading = uiState.isLoading)
+    }
+}
+
+@Composable
+private fun rememberAuthIconScaleState(focused: Boolean) = animateFloatAsState(
+    targetValue = if (focused && !LocalReducedMotion.current) 1.12f else 1f,
+    animationSpec = tween(durationMillis = 280, easing = MedMateMotionSpecs.SmoothDecel),
+    label = "authIconPop"
+)
+
+@Composable
+private fun AuthSegmentedToggle(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    val palette = MedMateColors.current
+    val pillBrush = remember { Brush.linearGradient(listOf(MedMatePrimary, MedMateTeal)) }
+    val containerColor = if (palette.isDark) palette.card else Color.White
+    val reducedMotion = LocalReducedMotion.current
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(CircleShape)
+            .background(containerColor, CircleShape)
+            .border(1.dp, palette.cardBorder, CircleShape)
+            .padding(5.dp)
+    ) {
+        val segmentWidth = maxWidth / options.size.coerceAtLeast(1)
+        val indicatorOffset by animateDpAsState(
+            targetValue = segmentWidth * selectedIndex,
+            animationSpec = if (reducedMotion) {
+                tween(120)
+            } else {
+                tween(durationMillis = 420, easing = MedMateMotionSpecs.WaveOvershootEasing)
+            },
+            label = "authSegIndicator"
+        )
+
+        Box(
+            modifier = Modifier
+                .offset(x = indicatorOffset)
+                .width(segmentWidth)
+                .fillMaxHeight()
+                .background(pillBrush, CircleShape)
+        )
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            options.forEachIndexed { index, label ->
+                val active = index == selectedIndex
+                val labelColor by animateColorAsState(
+                    targetValue = if (active) Color.White else palette.textPrimary,
+                    animationSpec = tween(durationMillis = 240, easing = MedMateMotionSpecs.SmoothDecel),
+                    label = "authSegLabel_$index"
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .bouncyPress(pressedScale = 0.96f, onPrimary = active, haptic = true) {
+                            onSelect(index)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                            fontSize = 14.5.sp
+                        ),
+                        color = labelColor,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthPrimaryGradientButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val palette = MedMateColors.current
+    val shape = remember { RoundedCornerShape(18.dp) }
+    val brush = remember { Brush.linearGradient(listOf(MedMatePrimary, MedMateTeal)) }
+
+    Box(
+        modifier = modifier
+            .height(54.dp)
+            .clip(shape)
+            .then(
+                if (enabled) {
+                    Modifier
+                        .background(brush, shape)
+                        .shimmerSheen(enabled = true)
+                } else {
+                    Modifier.background(palette.inputBackground, shape)
+                }
+            )
+            .bouncyPress(pressedScale = 0.96f, enabled = enabled, onPrimary = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontFamily = PlusJakartaSansFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.5.sp
+            ),
+            color = if (enabled) Color.White else palette.textMuted,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun AuthGoogleButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = MedMateColors.current
+    val shape = remember { RoundedCornerShape(18.dp) }
+    val containerColor = if (palette.isDark) palette.card else Color.White
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(shape)
+            .bouncyPress(pressedScale = 0.96f, onPrimary = false, onClick = onClick),
+        shape = shape,
+        color = containerColor,
+        border = BorderStroke(1.dp, palette.cardBorder),
+        shadowElevation = 1.dp,
+        tonalElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_google_logo),
+                contentDescription = "Google",
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp
+                ),
+                color = palette.textPrimary,
+                maxLines = 1
+            )
+        }
     }
 }
 

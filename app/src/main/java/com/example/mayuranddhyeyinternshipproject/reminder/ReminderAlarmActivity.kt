@@ -49,8 +49,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -202,7 +202,7 @@ fun MedicineAlarmPopupContent(
     }?.localizedTitle() ?: alarm.slotName
 
     val infiniteTransition = rememberInfiniteTransition(label = "alarm_pulse")
-    val pulseScale by infiniteTransition.animateFloat(
+    val pulseScaleState = infiniteTransition.animateFloat(
         initialValue = 0.92f,
         targetValue = 1.12f,
         animationSpec = infiniteRepeatable(
@@ -248,12 +248,11 @@ fun MedicineAlarmPopupContent(
                 Box(
                     modifier = Modifier
                         .size(98.dp)
-                        .scale(pulseScale)
-                        .bioluminescentGlow(
-                            glowColor = palette.buttonGlow,
-                            cornerRadius = 49.dp,
-                            blurRadius = 20.dp
-                        )
+                        .graphicsLayer {
+                            val s = pulseScaleState.value
+                            scaleX = s
+                            scaleY = s
+                        }
                         .background(palette.accentSoft, CircleShape)
                         .border(1.dp, palette.cardBorder, CircleShape),
                     contentAlignment = Alignment.Center

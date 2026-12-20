@@ -21,6 +21,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,7 +78,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -88,6 +89,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -111,9 +113,17 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBac
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.IconTile
 import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
+import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedMedMateDialog
+import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs
+import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldFocusHalo
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldGlassCard
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive
 import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateGlow
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateMotion
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateTeal
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
 import java.io.File
@@ -205,7 +215,7 @@ fun AiAssistantScreen(
     }
 
     if (showClearDialog) {
-        AppDialog(onDismissRequest = { showClearDialog = false }) {
+        AnimatedMedMateDialog(onDismissRequest = { showClearDialog = false }) {
             Text(
                 text = tr("Clear AI Chat?", "AI चैट साफ़ करें?"),
                 style = MaterialTheme.typography.titleLarge.copy(
@@ -247,108 +257,107 @@ fun AiAssistantScreen(
     }
 
     if (showScanSourceDialog) {
-        AlertDialog(
-            onDismissRequest = { showScanSourceDialog = false },
-            title = {
+        AnimatedMedMateDialog(onDismissRequest = { showScanSourceDialog = false }) {
+            Text(
+                text = tr("Scan Medicine or Prescription", "दवाई या प्रिस्क्रिप्शन स्कैन करें"),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = tr("Scan Medicine or Prescription", "दवाई या प्रिस्क्रिप्शन स्कैन करें"),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = palette.textPrimary
+                    text = tr(
+                        "Take a clear photo of a medicine strip or prescription, or choose one from your gallery.",
+                        "दवाई की स्ट्रिप या प्रिस्क्रिप्शन की साफ़ फोटो लें, या गैलरी से चुनें।"
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary
                 )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = tr(
-                            "Take a clear photo of a medicine strip or prescription, or choose one from your gallery.",
-                            "दवाई की स्ट्रिप या प्रिस्क्रिप्शन की साफ़ फोटो लें, या गैलरी से चुनें।"
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textSecondary
-                    )
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 16.dp,
-                        showGlow = false,
-                        onClick = {
-                            showScanSourceDialog = false
-                            requestCameraOrLaunch()
-                        },
-                        contentPadding = PaddingValues(14.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            EmeraldIconBox(size = 40.dp, cornerRadius = 12.dp) {
-                                Icon(
-                                    imageVector = Icons.Default.CameraAlt,
-                                    contentDescription = null,
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = tr("Take Photo (Camera)", "फोटो लें (कैमरा)"),
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = palette.textPrimary
-                                )
-                                Text(
-                                    text = tr("Best for medicine strips & prescriptions", "दवाई की स्ट्रिप और पर्चे के लिए"),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.textSecondary
-                                )
-                            }
-                        }
-                    }
-
-                    EmeraldCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 16.dp,
-                        showGlow = false,
-                        onClick = {
-                            showScanSourceDialog = false
-                            pickPhotoLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                EmeraldCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 16.dp,
+                    showGlow = false,
+                    onClick = {
+                        showScanSourceDialog = false
+                        requestCameraOrLaunch()
+                    },
+                    contentPadding = PaddingValues(14.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        EmeraldIconBox(size = 40.dp, cornerRadius = 12.dp) {
+                            Icon(
+                                imageVector = Icons.Default.CameraAlt,
+                                contentDescription = null,
+                                tint = palette.accent,
+                                modifier = Modifier.size(20.dp)
                             )
-                        },
-                        contentPadding = PaddingValues(14.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            EmeraldIconBox(size = 40.dp, cornerRadius = 12.dp) {
-                                Icon(
-                                    imageVector = Icons.Default.PhotoLibrary,
-                                    contentDescription = null,
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = tr("Choose from Gallery", "गैलरी से चुनें"),
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = palette.textPrimary
-                                )
-                                Text(
-                                    text = tr("Pick an existing photo on your phone", "फोन में मौजूद फोटो चुनें"),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.textSecondary
-                                )
-                            }
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = tr("Take Photo (Camera)", "फोटो लें (कैमरा)"),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = palette.textPrimary
+                            )
+                            Text(
+                                text = tr("Best for medicine strips & prescriptions", "दवाई की स्ट्रिप और पर्चे के लिए"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary
+                            )
                         }
                     }
                 }
-            },
-            confirmButton = {},
-            dismissButton = {
+
+                EmeraldCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 16.dp,
+                    showGlow = false,
+                    onClick = {
+                        showScanSourceDialog = false
+                        pickPhotoLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    contentPadding = PaddingValues(14.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        EmeraldIconBox(size = 40.dp, cornerRadius = 12.dp) {
+                            Icon(
+                                imageVector = Icons.Default.PhotoLibrary,
+                                contentDescription = null,
+                                tint = palette.accent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = tr("Choose from Gallery", "गैलरी से चुनें"),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = palette.textPrimary
+                            )
+                            Text(
+                                text = tr("Pick an existing photo on your phone", "फोन में मौजूद फोटो चुनें"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
                 TextButton(onClick = { showScanSourceDialog = false }) {
                     Text(tr("Close", "बंद करें"), color = palette.textSecondary)
                 }
-            },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = palette.elevatedCard,
-            tonalElevation = 0.dp
-        )
+            }
+        }
     }
 
     if (showPhotoEditor) {
@@ -383,43 +392,47 @@ fun AiAssistantScreen(
                     .imePadding()
             ) {
                 // Compact Medical Disclaimer
-                EmeraldCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    containerColor = palette.refillWarningBg,
-                    borderColor = palette.refillWarningText.copy(alpha = 0.35f),
-                    showGlow = false,
-                    cornerRadius = 16.dp,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = null,
-                            tint = palette.refillWarningText,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = tr(
-                                "AI guidance is informational only. Always consult a doctor before changing medicines or doses.",
-                                "AI जानकारी केवल मार्गदर्शन के लिए है। दवा या खुराक बदलने से पहले डॉक्टर से सलाह लें।"
-                            ),
-                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp),
-                            color = palette.textPrimary
-                        )
+                StaggeredReveal(index = 0) {
+                    EmeraldCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        containerColor = palette.refillWarningBg,
+                        borderColor = palette.refillWarningText.copy(alpha = 0.35f),
+                        showGlow = false,
+                        cornerRadius = 16.dp,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = palette.refillWarningText,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = tr(
+                                    "AI guidance is informational only. Always consult a doctor before changing medicines or doses.",
+                                    "AI जानकारी केवल मार्गदर्शन के लिए है। दवा या खुराक बदलने से पहले डॉक्टर से सलाह लें।"
+                                ),
+                                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp),
+                                color = palette.textPrimary
+                            )
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // Daily AI Token & Quota Bar (with automatic low-quota warning)
-                AiDailyQuotaBanner(
-            quota = uiState.quotaStatus,
-            isSyncingQuota = uiState.isSyncingQuota,
-            syncError = uiState.quotaSyncError
-        )
+                StaggeredReveal(index = 1) {
+                    AiDailyQuotaBanner(
+                        quota = uiState.quotaStatus,
+                        isSyncingQuota = uiState.isSyncingQuota,
+                        syncError = uiState.quotaSyncError
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -537,16 +550,42 @@ fun AiAssistantScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Image(
-                                    bitmap = bmp.asImageBitmap(),
-                                    contentDescription = tr("Attached scan photo", "संलग्न स्कैन फोटो"),
-                                    contentScale = ContentScale.Crop,
+                                Box(
                                     modifier = Modifier
                                         .size(52.dp)
                                         .clip(RoundedCornerShape(10.dp))
                                         .border(1.dp, palette.cardBorder, RoundedCornerShape(10.dp))
                                         .clickable { showPhotoEditor = true }
-                                )
+                                ) {
+                                    Image(
+                                        bitmap = bmp.asImageBitmap(),
+                                        contentDescription = tr("Attached scan photo", "संलग्न स्कैन फोटो"),
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    if (uiState.isSending && LocalAnimationsActive.current && !LocalReducedMotion.current) {
+                                        val laserInf = rememberInfiniteTransition(label = "rxLaser")
+                                        val laserFracState = laserInf.animateFloat(
+                                            initialValue = 0f,
+                                            targetValue = 1f,
+                                            animationSpec = infiniteRepeatable(
+                                                animation = tween(durationMillis = 1700, easing = FastOutSlowInEasing),
+                                                repeatMode = RepeatMode.Reverse
+                                            ),
+                                            label = "rxLaserY"
+                                        )
+                                        val maxTravelPx = with(LocalDensity.current) { 49.dp.toPx() }
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(2.5.dp)
+                                                .graphicsLayer {
+                                                    translationY = maxTravelPx * laserFracState.value
+                                                }
+                                                .background(MedMateGlow)
+                                        )
+                                    }
+                                }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(
                                     modifier = Modifier
@@ -633,6 +672,8 @@ fun AiAssistantScreen(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
+                    val composerInteraction = remember { MutableInteractionSource() }
+                    val composerFocused by composerInteraction.collectIsFocusedAsState()
                     OutlinedTextField(
                         value = inputText,
                         onValueChange = { inputText = it },
@@ -648,6 +689,7 @@ fun AiAssistantScreen(
                             )
                         },
                         maxLines = 3,
+                        interactionSource = composerInteraction,
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = palette.inputBackground,
@@ -660,7 +702,9 @@ fun AiAssistantScreen(
                             unfocusedPlaceholderColor = palette.textMuted,
                             cursorColor = palette.accent
                         ),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .emeraldFocusHalo(composerFocused, cornerRadius = 16.dp)
                     )
 
                     Spacer(modifier = Modifier.width(8.dp))
@@ -856,8 +900,8 @@ private fun AiDailyQuotaBanner(
         val animatedQuotaFraction by animateFloatAsState(
             targetValue = quota.remainingFraction,
             animationSpec = tween(
-                durationMillis = if (reducedMotionQuota) MedMateMotion.REDUCED_FEEDBACK_MS else MedMateMotion.QUOTA_BAR_MS,
-                easing = FastOutSlowInEasing
+                durationMillis = if (reducedMotionQuota) MedMateMotion.REDUCED_FEEDBACK_MS else 700,
+                easing = MedMateMotionSpecs.SmoothDecel
             ),
             label = "aiQuotaBar"
         )
@@ -930,54 +974,56 @@ private fun AiWelcomeSection(
             .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        EmeraldCard(
-            modifier = Modifier.fillMaxWidth(),
-            elevated = true,
-            cornerRadius = 22.dp,
-            contentPadding = PaddingValues(18.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                EmeraldIconBox(
-                    size = 48.dp,
-                    cornerRadius = 16.dp,
-                    containerColor = palette.accentSoft,
-                    borderColor = palette.cardBorder,
-                    glowColor = palette.cardGlow
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        tint = palette.accent,
-                        modifier = Modifier.size(24.dp)
-                    )
+        StaggeredReveal(index = 2) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 22.dp)
+                    .padding(18.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    EmeraldIconBox(
+                        size = 48.dp,
+                        cornerRadius = 16.dp,
+                        containerColor = palette.accentSoft,
+                        borderColor = palette.cardBorder,
+                        glowColor = palette.cardGlow
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tr("Namaste! I'm MedMate AI", "नमस्ते! मैं MedMate AI हूँ"),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.textPrimary
+                        )
+                        Text(
+                            text = tr(
+                                "Ask about your daily doses, stock, or scan a medicine strip/prescription to auto-add it.",
+                                "अपनी दैनिक खुराक, स्टॉक के बारे में पूछें या दवाई की स्ट्रिप/पर्चा स्कैन करें।"
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = tr("Namaste! I'm MedMate AI", "नमस्ते! मैं MedMate AI हूँ"),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = PlusJakartaSansFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = tr(
-                            "Ask about your daily doses, stock, or scan a medicine strip/prescription to auto-add it.",
-                            "अपनी दैनिक खुराक, स्टॉक के बारे में पूछें या दवाई की स्ट्रिप/पर्चा स्कैन करें।"
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textSecondary
-                    )
-                }
+                Spacer(modifier = Modifier.height(14.dp))
+                EmeraldPillButton(
+                    text = tr("Scan Prescription / Strip", "पर्चा / दवाई स्कैन करें"),
+                    leadingIcon = Icons.Default.CameraAlt,
+                    onClick = onScanClick,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-            Spacer(modifier = Modifier.height(14.dp))
-            EmeraldPillButton(
-                text = tr("Scan Prescription / Strip", "पर्चा / दवाई स्कैन करें"),
-                leadingIcon = Icons.Default.CameraAlt,
-                onClick = onScanClick,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
 
         Text(
@@ -1019,11 +1065,11 @@ private fun AiChatBubble(
     val skipAnim = reducedMotion || alreadyAnimated
     val alphaAnim = remember(message.id) { Animatable(if (skipAnim) 1f else 0f) }
     val riseAnim = remember(message.id) { Animatable(if (skipAnim) 0f else 1f) }
-    val risePx = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
+    val risePx = with(LocalDensity.current) { 10.dp.toPx() }
 
     LaunchedEffect(message.id) {
         if (!skipAnim) {
-            alphaAnim.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+            alphaAnim.animateTo(1f, tween(380, easing = MedMateMotionSpecs.SmoothDecel))
             alreadyAnimated = true
         } else {
             alphaAnim.snapTo(1f)
@@ -1032,7 +1078,7 @@ private fun AiChatBubble(
     }
     LaunchedEffect(message.id) {
         if (!skipAnim) {
-            riseAnim.animateTo(0f, tween(320, easing = FastOutSlowInEasing))
+            riseAnim.animateTo(0f, tween(380, easing = MedMateMotionSpecs.SmoothDecel))
         } else {
             riseAnim.snapTo(0f)
         }
@@ -1044,6 +1090,9 @@ private fun AiChatBubble(
             .graphicsLayer {
                 alpha = alphaAnim.value
                 translationY = risePx * riseAnim.value
+                val s = 0.96f + 0.04f * (1f - riseAnim.value)
+                scaleX = s
+                scaleY = s
             },
         horizontalArrangement = if (message.isUser) Arrangement.End else Arrangement.Start
     ) {
@@ -1077,13 +1126,20 @@ private fun AiChatBubble(
             val borderColor = if (message.isError) StatusError.copy(alpha = 0.4f) else palette.cardBorder
             val bgColor = if (message.isError) StatusError.copy(alpha = if (palette.isDark) 0.16f else 0.08f) else palette.card
 
-            EmeraldCard(
-                modifier = Modifier.widthIn(max = 320.dp),
-                containerColor = bgColor,
-                borderColor = borderColor,
-                showGlow = false,
-                cornerRadius = 18.dp,
-                contentPadding = PaddingValues(14.dp)
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 320.dp)
+                    .then(
+                        if (message.isError) {
+                            Modifier
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(bgColor, RoundedCornerShape(18.dp))
+                                .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                        } else {
+                            Modifier.emeraldGlassCard(isDark = palette.isDark, cornerRadius = 18.dp)
+                        }
+                    )
+                    .padding(14.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -1203,7 +1259,7 @@ private fun AiThinkingBubble() {
                 initialValue = 0f,
                 targetValue = -1f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 550, delayMillis = i * 150, easing = FastOutSlowInEasing),
+                    animation = tween(durationMillis = 525, delayMillis = i * 150, easing = FastOutSlowInEasing),
                     repeatMode = RepeatMode.Reverse
                 ),
                 label = "dot_$i"
@@ -1217,22 +1273,22 @@ private fun AiThinkingBubble() {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Start
     ) {
-        EmeraldCard(
-            cornerRadius = 20.dp,
-            showGlow = false,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+        Box(
+            modifier = Modifier
+                .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 20.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 for (i in 0 until 3) {
                     val state = dotStates.getOrNull(i)
                     Box(
                         modifier = Modifier
-                            .size(7.dp)
-                            .graphicsLayer { translationY = (state?.value ?: 0f) * 5f }
-                            .background(palette.textSecondary, CircleShape)
+                            .size(8.dp)
+                            .graphicsLayer { translationY = (state?.value ?: 0f) * 6f }
+                            .background(MedMateTeal, CircleShape)
                     )
                 }
             }

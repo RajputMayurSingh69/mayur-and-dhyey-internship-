@@ -27,14 +27,17 @@ fun Modifier.medMateSharedBounds(key: String): Modifier {
     val reducedMotion = LocalReducedMotion.current
     if (sharedScope == null || animatedScope == null) return this
 
-    val duration = if (reducedMotion) MedMateMotion.REDUCED_FEEDBACK_MS else MedMateMotion.SHARED_ELEMENT_MS
+    val duration = if (reducedMotion) MedMateMotion.REDUCED_FEEDBACK_MS else 500
     return with(sharedScope) {
         this@medMateSharedBounds.sharedBounds(
             sharedContentState = rememberSharedContentState(key = key),
             animatedVisibilityScope = animatedScope,
-        boundsTransform = { _, _ ->
-            tween(durationMillis = duration, easing = com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs.SmoothDecel)
-        }
+            boundsTransform = { _, _ ->
+                tween(
+                    durationMillis = duration,
+                    easing = com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs.SmoothDecel
+                )
+            }
         )
     }
 }

@@ -1,10 +1,13 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.history
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -65,7 +68,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,9 +99,24 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.BottomNavTab
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.DoseStatusChip
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.MedMateBottomNavigation
+import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedCounterText
+import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedMedMateDialog
+import com.example.mayuranddhyeyinternshipproject.ui.motion.LocalConfettiController
+import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs
+import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateToastController
+import com.example.mayuranddhyeyinternshipproject.ui.motion.SmoothAccordionCard
+import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
+import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldGlassCard
+import com.example.mayuranddhyeyinternshipproject.ui.motion.shimmerSheen
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMatePrimary
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateTeal
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateTealDark
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -269,6 +289,7 @@ fun MedicineHistoryScreen(
     val palette = MedMateColors.current
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val confettiController = LocalConfettiController.current
 
     val currentLang = LocalAppLanguage.current
     val insights = remember(uiState.allRecords, currentLang) { computeHistoryInsights(uiState.allRecords, currentLang) }
@@ -290,6 +311,7 @@ fun MedicineHistoryScreen(
         historyViewModel.eventFlow.collect { event ->
             when (event) {
                 is HistoryUiEvent.ReportSaved -> {
+                    confettiController?.burst()
                     val result = snackbarHostState.showSnackbar(
                         message = AppLanguageManager.tr("Report saved successfully", "रिपोर्ट सफलतापूर्वक सहेजी गई"),
                         actionLabel = AppLanguageManager.tr("Open", "खोलें"),
@@ -346,17 +368,19 @@ fun MedicineHistoryScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // 1. Insights: Current Streak & Weekly Score 2-Column Cards
-                item {
-                    ScreenRevealItem(index = 0) {
+                item(key = "history_stats") {
+                    StaggeredReveal(index = 0) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        EmeraldCard(
-                            modifier = Modifier.weight(1f),
-                            cornerRadius = 24.dp,
-                            contentPadding = PaddingValues(16.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 24.dp)
+                                .padding(16.dp)
                         ) {
+                            Column {
                             Text(
                                 text = tr("CURRENT STREAK", "वर्तमान स्ट्रीक"),
                                 style = MaterialTheme.typography.labelMedium.copy(
@@ -372,7 +396,7 @@ fun MedicineHistoryScreen(
                                 verticalAlignment = Alignment.Bottom,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                CountUpText(
+                                AnimatedCounterText(
                                     targetValue = insights.currentStreakDays,
                                     style = MaterialTheme.typography.headlineMedium.copy(
                                         fontFamily = PlusJakartaSansFamily,
@@ -399,13 +423,16 @@ fun MedicineHistoryScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            }
                         }
 
-                        EmeraldCard(
-                            modifier = Modifier.weight(1f),
-                            cornerRadius = 24.dp,
-                            contentPadding = PaddingValues(16.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 24.dp)
+                                .padding(16.dp)
                         ) {
+                            Column {
                             Text(
                                 text = tr("WEEKLY SCORE", "साप्ताहिक स्कोर"),
                                 style = MaterialTheme.typography.labelMedium.copy(
@@ -417,7 +444,7 @@ fun MedicineHistoryScreen(
                                 maxLines = 1
                             )
                             Spacer(modifier = Modifier.height(6.dp))
-                            CountUpText(
+                            AnimatedCounterText(
                                 targetValue = insights.weeklyScorePct,
                                 suffix = "%",
                                 style = MaterialTheme.typography.headlineMedium.copy(
@@ -435,13 +462,15 @@ fun MedicineHistoryScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            }
                         }
                     }
                     }
                 }
 
-                // 2. Insights: 7-Day Adherence Chart & Consistency Tip (1-tap expandable box)
-                item {
+                // 2. Insights: 7-Day Adherence Chart & Consistency Tip (SmoothAccordionCard)
+                item(key = "history_chart") {
+                    StaggeredReveal(index = 1) {
                     val selectedBar = insights.weeklyBars.firstOrNull { it.dateKey == selectedChartBarKey }
                     val chartSummary = if (selectedBar != null) {
                         tr(
@@ -455,7 +484,7 @@ fun MedicineHistoryScreen(
                         )
                     }
 
-                    EmeraldExpandableFeatureCard(
+                    SmoothAccordionCard(
                         icon = Icons.Default.BarChart,
                         title = tr("7-Day Adherence & Insights", "7-दिन का पालन और जानकारी"),
                         subtitle = chartSummary,
@@ -478,9 +507,17 @@ fun MedicineHistoryScreen(
                                 )
                             }
                         }
-                        BarChart(
+                        HistoryAdherenceBarChart(
                             entries = chartEntries,
-                            onSelectEntry = { picked -> selectedChartBarKey = picked.key }
+                            onSelectEntry = { picked ->
+                                selectedChartBarKey = picked.key
+                                MedMateToastController.show(
+                                    AppLanguageManager.tr(
+                                        "${picked.label}: ${picked.percentage}% adherence",
+                                        "${picked.label}: ${picked.percentage}% पालन"
+                                    )
+                                )
+                            }
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -524,12 +561,14 @@ fun MedicineHistoryScreen(
                             }
                         }
                     }
+                    }
                 }
 
-                // 3. Doctor-ready PDF Adherence Report export & share (1-tap expandable box)
-                item {
+                // 3. Doctor-ready PDF Adherence Report export & share (SmoothAccordionCard)
+                item(key = "history_pdf") {
+                    StaggeredReveal(index = 2) {
                     val savedReport = uiState.lastGeneratedReport
-                    EmeraldExpandableFeatureCard(
+                    SmoothAccordionCard(
                         icon = Icons.Default.PictureAsPdf,
                         title = tr("Doctor report (PDF)", "डॉक्टर रिपोर्ट (PDF)"),
                         subtitle = savedReport?.let { tr("Saved: ${it.fileName}", "सहेजी गई: ${it.fileName}") }
@@ -541,42 +580,56 @@ fun MedicineHistoryScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Button(
-                                onClick = { showConsentDialog = true },
-                                enabled = !uiState.isGeneratingReport,
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = palette.accent,
-                                    contentColor = palette.primaryButtonText,
-                                    disabledContainerColor = palette.accent.copy(alpha = 0.5f),
-                                    disabledContentColor = palette.primaryButtonText
-                                ),
+                            val pdfBtnEnabled = !uiState.isGeneratingReport
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .then(
+                                        if (pdfBtnEnabled) {
+                                            Modifier
+                                                .background(palette.primaryButtonBrush, RoundedCornerShape(16.dp))
+                                                .shimmerSheen(enabled = true)
+                                        } else {
+                                            Modifier.background(palette.inputBackground, RoundedCornerShape(16.dp))
+                                        }
+                                    )
+                                    .bouncyPress(
+                                        pressedScale = 0.96f,
+                                        enabled = pdfBtnEnabled,
+                                        onPrimary = pdfBtnEnabled,
+                                        onClick = { showConsentDialog = true }
+                                    ),
+                                contentAlignment = Alignment.Center
                             ) {
-                                if (uiState.isGeneratingReport) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                        color = palette.primaryButtonText
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = tr("Generating PDF...", "PDF बन रही है..."),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Default.PictureAsPdf,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = tr("Doctor report (PDF)", "डॉक्टर रिपोर्ट (PDF)"),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                                    )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (uiState.isGeneratingReport) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                            color = Color.White
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            text = tr("Generating PDF...", "PDF बन रही है..."),
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = Color.White
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.PictureAsPdf,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = tr("Doctor report (PDF)", "डॉक्टर रिपोर्ट (PDF)"),
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = Color.White
+                                        )
+                                    }
                                 }
                             }
 
@@ -627,16 +680,18 @@ fun MedicineHistoryScreen(
                             }
                         }
                     }
+                    }
                 }
 
-                // 4. Filters section (1-tap expandable box)
-                item {
+                // 4. Filters section (SmoothAccordionCard + popping chips)
+                item(key = "history_filter") {
+                    StaggeredReveal(index = 3) {
                     val selectedMedLabel = if (uiState.selectedMedicineFilter == "All") {
                         tr("All", "सभी")
                     } else {
                         uiState.selectedMedicineFilter
                     }
-                    EmeraldExpandableFeatureCard(
+                    SmoothAccordionCard(
                         icon = Icons.Default.FilterList,
                         title = tr("Filter History", "इतिहास फ़िल्टर करें"),
                         subtitle = "${uiState.selectedDateFilter.localizedLabel()} • $selectedMedLabel",
@@ -658,7 +713,7 @@ fun MedicineHistoryScreen(
                             ) {
                                 HistoryDateFilter.entries.forEach { filter ->
                                     val selected = uiState.selectedDateFilter == filter
-                                    Chip(
+                                    HistoryPopChip(
                                         text = filter.localizedLabel(),
                                         selected = selected,
                                         onClick = { historyViewModel.setDateFilter(filter) }
@@ -682,7 +737,7 @@ fun MedicineHistoryScreen(
                                 ) {
                                     uiState.availableMedicines.forEach { medName ->
                                         val selected = uiState.selectedMedicineFilter == medName
-                                        Chip(
+                                        HistoryPopChip(
                                             text = if (medName == "All") tr("All", "सभी") else medName,
                                             selected = selected,
                                             onClick = { historyViewModel.setMedicineFilter(medName) }
@@ -691,6 +746,7 @@ fun MedicineHistoryScreen(
                                 }
                             }
                         }
+                    }
                     }
                 }
 
@@ -722,7 +778,10 @@ fun MedicineHistoryScreen(
                     }
                 } else {
                     items(uiState.filteredRecords, key = { it.id }, contentType = { "history_record" }) { record ->
-                        Box(modifier = Modifier.animateItem()) {
+                        Box(modifier = Modifier.animateItem(
+                            fadeInSpec = tween(260, easing = MedMateMotionSpecs.SmoothDecel),
+                            fadeOutSpec = tween(180)
+                        )) {
                             HistoryCard(record = record)
                         }
                     }
@@ -731,7 +790,7 @@ fun MedicineHistoryScreen(
         }
 
         if (showConsentDialog) {
-            AppDialog(onDismissRequest = { showConsentDialog = false }) {
+            AnimatedMedMateDialog(onDismissRequest = { showConsentDialog = false }) {
                 Text(
                     text = tr("Doctor Report (PDF)", "डॉक्टर रिपोर्ट (PDF)"),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -768,7 +827,7 @@ fun MedicineHistoryScreen(
         }
 
         if (showRangeDialog) {
-            AppDialog(onDismissRequest = { showRangeDialog = false }) {
+            AnimatedMedMateDialog(onDismissRequest = { showRangeDialog = false }) {
                 Text(
                     text = tr("Select Report Range", "रिपोर्ट अवधि चुनें"),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -841,10 +900,11 @@ fun HistoryCard(record: DoseRecord) {
         else -> Triple(Icons.Default.CheckCircle, palette.accent, palette.accentSoft)
     }
 
-    EmeraldCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 22.dp,
-        contentPadding = PaddingValues(16.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 22.dp)
+            .padding(16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -914,5 +974,131 @@ fun HistoryCard(record: DoseRecord) {
 
             DoseStatusChip(status = status)
         }
+    }
+}
+
+@Composable
+private fun HistoryAdherenceBarChart(
+    entries: List<BarChartEntry>,
+    onSelectEntry: (BarChartEntry) -> Unit
+) {
+    val palette = MedMateColors.current
+    val reducedMotion = LocalReducedMotion.current
+    val overshoot = remember { CubicBezierEasing(0.28f, 1.32f, 0.56f, 1f) }
+    val defaultBrush = remember { Brush.verticalGradient(listOf(MedMateTeal, MedMatePrimary)) }
+    val todayBrush = remember { Brush.verticalGradient(listOf(MedMatePrimary, MedMateTealDark)) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(170.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        entries.forEachIndexed { index, entry ->
+            val targetRatio = (entry.percentage / 100f).coerceIn(0f, 1f).coerceAtLeast(0.08f)
+            val heightAnim = remember(entry.key) { Animatable(if (reducedMotion) targetRatio else 0f) }
+
+            LaunchedEffect(entry.key, targetRatio, reducedMotion) {
+                if (reducedMotion) {
+                    heightAnim.snapTo(targetRatio)
+                } else {
+                    delay((index * 75).toLong())
+                    heightAnim.animateTo(
+                        targetRatio,
+                        tween(durationMillis = 850, easing = overshoot)
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(10.dp))
+                    .bouncyPress(pressedScale = 0.94f, onClick = { onSelectEntry(entry) }),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Bottom
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.78f)
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .background(palette.inputBackground),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    val active = entry.isToday || entry.isHighlighted
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight(heightAnim.value.coerceIn(0.06f, 1f))
+                            .clip(CircleShape)
+                            .background(if (active) todayBrush else defaultBrush)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = entry.label,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 12.sp,
+                        fontWeight = if (entry.isHighlighted || entry.isToday) FontWeight.ExtraBold else FontWeight.SemiBold
+                    ),
+                    color = if (entry.isHighlighted || entry.isToday) palette.accent else palette.textSecondary,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryPopChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val palette = MedMateColors.current
+    val popScale = remember { Animatable(1f) }
+    val reducedMotion = LocalReducedMotion.current
+    LaunchedEffect(selected) {
+        if (selected && !reducedMotion) {
+            popScale.snapTo(0.90f)
+            popScale.animateTo(1f, MedMateMotionSpecs.OvershootSpring)
+        }
+    }
+    Box(
+        modifier = Modifier
+            .graphicsLayer {
+                val s = popScale.value
+                scaleX = s
+                scaleY = s
+            }
+            .clip(CircleShape)
+            .then(
+                if (selected) {
+                    Modifier.background(palette.primaryButtonBrush, CircleShape)
+                } else {
+                    Modifier
+                        .background(palette.inputBackground, CircleShape)
+                        .border(1.dp, palette.cardBorder, CircleShape)
+                }
+            )
+            .bouncyPress(pressedScale = 0.93f, onPrimary = selected, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = PlusJakartaSansFamily,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                fontSize = 13.sp
+            ),
+            color = if (selected) Color.White else palette.textPrimary,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }

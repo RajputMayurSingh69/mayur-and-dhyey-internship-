@@ -63,7 +63,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -85,7 +84,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs
+import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
 import com.example.mayuranddhyeyinternshipproject.ui.motion.rememberEmeraldTapGlow
+import com.example.mayuranddhyeyinternshipproject.ui.motion.shimmerSheen
 import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive
 import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
@@ -132,16 +133,10 @@ fun Toast(
         modifier = modifier
     ) {
         Surface(
-            modifier = Modifier.shadow(
-                elevation = 8.dp,
-                shape = CircleShape,
-                clip = false,
-                ambientColor = palette.cardShadow,
-                spotColor = palette.cardShadow
-            ),
             shape = CircleShape,
             color = palette.card,
             border = BorderStroke(1.dp, palette.cardBorder),
+            shadowElevation = 6.dp,
             tonalElevation = 0.dp
         ) {
             Row(
@@ -188,6 +183,12 @@ fun AppDialog(
         showInner = true
     }
 
+    val backdropAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (showInner) 0.45f else 0f,
+        animationSpec = tween(durationMillis = if (reducedMotion) 120 else MedMateMotionSpecs.DIALOG_BACKDROP_MS),
+        label = "appDialogBackdrop"
+    )
+
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -195,7 +196,7 @@ fun AppDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0x73061310))
+                .background(Color(0xFF061310).copy(alpha = backdropAlpha))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -209,14 +210,14 @@ fun AppDialog(
                     fadeIn(tween(150))
                 } else {
                     scaleIn(
-                        initialScale = 0.85f,
-                        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow)
+                        initialScale = 0.84f,
+                        animationSpec = MedMateMotionSpecs.OvershootSpring
                     ) + slideInVertically(
-                        initialOffsetY = { 48 },
-                        animationSpec = tween(500, easing = MedMateMotionSpecs.SmoothDecel)
-                    ) + fadeIn(tween(350))
+                        initialOffsetY = { 36 },
+                        animationSpec = tween(360, easing = MedMateMotionSpecs.SmoothDecel)
+                    ) + fadeIn(tween(240))
                 },
-                exit = scaleOut(targetScale = 0.88f) + fadeOut(tween(180))
+                exit = scaleOut(targetScale = 0.88f) + fadeOut(tween(160))
             ) {
                 Surface(
                     modifier = modifier
@@ -226,11 +227,11 @@ fun AppDialog(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = {}
-                        )
-                        .shadow(16.dp, RoundedCornerShape(26.dp), clip = false),
+                        ),
                     shape = RoundedCornerShape(26.dp),
                     color = palette.card,
                     border = BorderStroke(1.dp, palette.cardBorder),
+                    shadowElevation = 10.dp,
                     tonalElevation = 0.dp
                 ) {
                     Column(
@@ -268,7 +269,8 @@ fun LiquidWaveNav(
     items: List<LiquidNavItem>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    visible: Boolean = true
 ) {
     if (items.isEmpty()) return
 
@@ -287,17 +289,27 @@ fun LiquidWaveNav(
     val curveHeightDp = MedMateSpacing.NavCurveHeight
     val orbSizeDp = MedMateSpacing.NavOrbSize
 
-    // Deferred State<Float> read inside graphicsLayer / drawBehind (ZERO recomposition per frame)
-    val orbHighlightAlphaState = if (animationsActive && !reducedMotion) {
+    // Smooth bar slide-down off-screen (translationY +120%, 420ms) for sub-screens
+    val barSlideFraction by animateFloatAsState(
+        targetValue = if (visible) 0f else 1.2f,
+        animationSpec = tween(
+            durationMillis = if (reducedMotion) 120 else 420,
+            easing = MedMateMotionSpecs.SmoothDecel
+        ),
+        label = "navBarSlideDown"
+    )
+
+    // Deferred State<Float> read inside drawBehind (ZERO recomposition per frame)
+    val orbGlowPhaseState = if (animationsActive && !reducedMotion) {
         val inf = rememberInfiniteTransition(label = "orbGlowPulse")
         inf.animateFloat(
-            initialValue = 0.24f,
-            targetValue = 0.44f,
+            initialValue = 0f,
+            targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = MedMateMotion.ORB_PULSE_LOOP_MS / 2, easing = FastOutSlowInEasing),
+                animation = tween(durationMillis = MedMateMotionSpecs.ORB_GLOW_LOOP_MS / 2, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
             ),
-            label = "orbHighlight"
+            label = "orbHaloPhase"
         )
     } else {
         null
@@ -306,12 +318,16 @@ fun LiquidWaveNav(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                translationY = size.height * barSlideFraction
+                alpha = (1f - (barSlideFraction / 1.2f)).coerceIn(0f, 1f)
+            }
             .navigationBarsPadding()
             .height(totalHeightDp)
     ) {
         val widthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
         val halfPx = with(density) { 34.dp.toPx() }
-        val dipPx = with(density) { 28.dp.toPx() }
+        val dipPx = with(density) { 27.dp.toPx() }
         val c1OffsetPx = with(density) { 12.dp.toPx() }
         val c2OffsetPx = with(density) { 20.dp.toPx() }
         val orbSizePx = with(density) { orbSizeDp.toPx() }
@@ -331,14 +347,14 @@ fun LiquidWaveNav(
             Animatable(startX)
         }
 
-        val iconLiftY = remember { Animatable(if (LiquidNavMotionRegistry.lastSelectedIndex >= 0) 0f else 1f) }
+        val iconBounce = remember { Animatable(if (LiquidNavMotionRegistry.lastSelectedIndex >= 0) 0f else 1f) }
 
         LaunchedEffect(safeSelected, targetCenterPx, reducedMotion) {
             if (LiquidNavMotionRegistry.lastCenterPx < 0f || reducedMotion) {
                 animatedCx.snapTo(targetCenterPx)
-                iconLiftY.snapTo(1f)
+                iconBounce.snapTo(1f)
             } else if (kotlin.math.abs(animatedCx.value - targetCenterPx) > 0.5f) {
-                // Exact JS liquid wave overshoot curve over 480ms
+                // Glide notch X-position horizontally over 420ms with overshoot spring curve
                 animatedCx.animateTo(
                     targetValue = targetCenterPx,
                     animationSpec = tween(
@@ -354,71 +370,72 @@ fun LiquidWaveNav(
             val changed = LiquidNavMotionRegistry.lastSelectedIndex != safeSelected
             LiquidNavMotionRegistry.lastSelectedIndex = safeSelected
             if (changed && !reducedMotion) {
-                iconLiftY.snapTo(0f)
-                iconLiftY.animateTo(
+                iconBounce.snapTo(0f)
+                iconBounce.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(
-                        durationMillis = MedMateMotionSpecs.ORB_ICON_BOUNCE_MS,
-                        easing = MedMateMotionSpecs.TabBounceEasing
-                    )
+                    animationSpec = MedMateMotionSpecs.OvershootSpring
                 )
             } else {
-                iconLiftY.snapTo(1f)
+                iconBounce.snapTo(1f)
             }
         }
 
         val wavePath = remember { Path() }
         val borderPath = remember { Path() }
 
-        // 1. Solid curved wave surface + crisp hairline top border (hardware-accelerated Path)
-        Canvas(
+        // 1. Single Canvas via drawWithCache + reused Path instances
+        Spacer(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(curveHeightDp)
                 .align(Alignment.BottomCenter)
-        ) {
-            val w = size.width
-            val h = size.height
-            val cx = animatedCx.value.coerceIn(halfPx, (w - halfPx).coerceAtLeast(halfPx))
+                .drawWithCache {
+                    val strokeStyle = Stroke(width = 1.dp.toPx())
+                    onDrawBehind {
+                        val w = size.width
+                        val h = size.height
+                        val cx = animatedCx.value.coerceIn(halfPx, (w - halfPx).coerceAtLeast(halfPx))
 
-            wavePath.reset()
-            wavePath.moveTo(0f, 0f)
-            wavePath.lineTo(cx - halfPx, 0f)
-            wavePath.cubicTo(
-                cx - halfPx + c1OffsetPx, 0f,
-                cx - c2OffsetPx, dipPx,
-                cx, dipPx
-            )
-            wavePath.cubicTo(
-                cx + c2OffsetPx, dipPx,
-                cx + halfPx - c1OffsetPx, 0f,
-                cx + halfPx, 0f
-            )
-            wavePath.lineTo(w, 0f)
-            wavePath.lineTo(w, h)
-            wavePath.lineTo(0f, h)
-            wavePath.close()
+                        wavePath.reset()
+                        wavePath.moveTo(0f, 0f)
+                        wavePath.lineTo(cx - halfPx, 0f)
+                        wavePath.cubicTo(
+                            cx - halfPx + c1OffsetPx, 0f,
+                            cx - c2OffsetPx, dipPx,
+                            cx, dipPx
+                        )
+                        wavePath.cubicTo(
+                            cx + c2OffsetPx, dipPx,
+                            cx + halfPx - c1OffsetPx, 0f,
+                            cx + halfPx, 0f
+                        )
+                        wavePath.lineTo(w, 0f)
+                        wavePath.lineTo(w, h)
+                        wavePath.lineTo(0f, h)
+                        wavePath.close()
 
-            drawPath(path = wavePath, color = navBackgroundColor)
+                        drawPath(path = wavePath, color = navBackgroundColor)
 
-            borderPath.reset()
-            borderPath.moveTo(0f, 0.5f)
-            borderPath.lineTo(cx - halfPx, 0.5f)
-            borderPath.cubicTo(
-                cx - halfPx + c1OffsetPx, 0.5f,
-                cx - c2OffsetPx, dipPx,
-                cx, dipPx
-            )
-            borderPath.cubicTo(
-                cx + c2OffsetPx, dipPx,
-                cx + halfPx - c1OffsetPx, 0.5f,
-                cx + halfPx, 0.5f
-            )
-            borderPath.lineTo(w, 0.5f)
-            drawPath(path = borderPath, color = navBorderColor, style = Stroke(width = 1.dp.toPx()))
-        }
+                        borderPath.reset()
+                        borderPath.moveTo(0f, 0.5f)
+                        borderPath.lineTo(cx - halfPx, 0.5f)
+                        borderPath.cubicTo(
+                            cx - halfPx + c1OffsetPx, 0.5f,
+                            cx - c2OffsetPx, dipPx,
+                            cx, dipPx
+                        )
+                        borderPath.cubicTo(
+                            cx + c2OffsetPx, dipPx,
+                            cx + halfPx - c1OffsetPx, 0.5f,
+                            cx + halfPx, 0.5f
+                        )
+                        borderPath.lineTo(w, 0.5f)
+                        drawPath(path = borderPath, color = navBorderColor, style = strokeStyle)
+                    }
+                }
+        )
 
-        // 2. 44dp floating emerald->teal orb (top = 8dp) with white active icon & crisp inset highlight
+        // 2. 44dp floating emerald->teal orb with breathing halo glow (2600ms) & bouncing active icon
         val orbTopDp = 8.dp
         val orbBrush = remember {
             Brush.linearGradient(colors = listOf(MedMatePrimary, MedMateTeal))
@@ -433,14 +450,23 @@ fun LiquidWaveNav(
                     IntOffset(x, y)
                 }
                 .size(orbSizeDp)
+                .drawBehind {
+                    val phase = orbGlowPhaseState?.value ?: 0.3f
+                    val haloRadius = (size.minDimension / 2f) + (5.dp.toPx() + 5.dp.toPx() * phase)
+                    drawCircle(
+                        color = MedMateTeal.copy(alpha = 0.14f + 0.14f * phase),
+                        radius = haloRadius
+                    )
+                }
                 .clip(CircleShape)
                 .background(orbBrush, CircleShape)
                 .drawWithCache {
                     val r = size.minDimension / 2f
                     val stroke = Stroke(width = 2.dp.toPx())
                     onDrawBehind {
+                        val phase = orbGlowPhaseState?.value ?: 0.25f
                         drawCircle(
-                            color = Color.White.copy(alpha = orbHighlightAlphaState?.value ?: 0.28f),
+                            color = Color.White.copy(alpha = 0.22f + 0.20f * phase),
                             radius = r - 1.dp.toPx(),
                             style = stroke
                         )
@@ -448,11 +474,9 @@ fun LiquidWaveNav(
                 },
             contentAlignment = Alignment.Center
         ) {
-            val liftScale = 0.60f + 0.40f * iconLiftY.value
-            val liftShiftPx = with(density) { (18.dp.toPx()) * (1f - iconLiftY.value) }
             androidx.compose.animation.Crossfade(
                 targetState = activeItem.selectedIcon,
-                animationSpec = tween(durationMillis = 220),
+                animationSpec = tween(durationMillis = 200),
                 label = "orbIconFade"
             ) { icon ->
                 Icon(
@@ -462,9 +486,12 @@ fun LiquidWaveNav(
                     modifier = Modifier
                         .size(20.dp)
                         .graphicsLayer {
-                            translationY = liftShiftPx
-                            scaleX = liftScale
-                            scaleY = liftScale
+                            val b = iconBounce.value
+                            val s = 0.55f + 0.45f * b
+                            scaleX = s
+                            scaleY = s
+                            rotationZ = -12f * (1f - b)
+                            translationY = 14.dp.toPx() * (1f - b)
                         }
                 )
             }
@@ -571,16 +598,8 @@ fun AddMedFab(
     val palette = MedMateColors.current
     val reducedMotion = LocalReducedMotion.current
     val animate = visible && LocalAnimationsActive.current && !reducedMotion
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "fabPress"
-    )
     val slideOffsetDp by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (visible) 0.dp else 120.dp,
+        targetValue = if (visible) 0.dp else 115.dp,
         animationSpec = tween(durationMillis = MedMateMotionSpecs.FAB_SLIDE_MS, easing = MedMateMotionSpecs.SmoothDecel),
         label = "fabSlideY"
     )
@@ -600,7 +619,7 @@ fun AddMedFab(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = MedMateMotion.FAB_PULSE_LOOP_MS, easing = FastOutSlowInEasing),
+                animation = tween(durationMillis = MedMateMotionSpecs.FAB_PING_LOOP_MS, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "fabRing"
@@ -615,15 +634,15 @@ fun AddMedFab(
                 .height(50.dp)
                 .graphicsLayer {
                     translationY = slideOffsetDp.toPx()
-                    scaleX = slideScale * pressScale
-                    scaleY = slideScale * pressScale
+                    scaleX = slideScale
+                    scaleY = slideScale
                     alpha = slideScale.coerceIn(0f, 1f)
                 }
                 .drawBehind {
                     val pf = pulseFracState?.value ?: 0f
                     if (animate && pf > 0.01f) {
                         val expandPx = 10.dp.toPx() * pf
-                        val ringAlpha = (1f - pf) * 0.24f
+                        val ringAlpha = (1f - pf) * 0.28f
                         drawRoundRect(
                             color = MedMateTeal.copy(alpha = ringAlpha),
                             topLeft = Offset(-expandPx, -expandPx * 0.65f),
@@ -638,12 +657,8 @@ fun AddMedFab(
                 }
                 .clip(CircleShape)
                 .background(palette.primaryButtonBrush, CircleShape)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = rememberEmeraldTapGlow(onPrimary = true),
-                    role = Role.Button,
-                    onClick = onClick
-                )
+                .shimmerSheen(enabled = animate)
+                .bouncyPress(pressedScale = 0.91f, onPrimary = true, haptic = true, onClick = onClick)
                 .padding(horizontal = 20.dp),
             contentAlignment = Alignment.Center
         ) {

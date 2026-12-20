@@ -75,7 +75,6 @@ import com.example.mayuranddhyeyinternshipproject.R
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.DrugInfoErrorType
 import com.example.mayuranddhyeyinternshipproject.data.repository.LocalAppLanguage
-import com.example.mayuranddhyeyinternshipproject.ui.components.ChevronAccordion
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.medMateSharedBounds
@@ -83,6 +82,11 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.floatingMotion
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
+import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedMedMateDialog
+import com.example.mayuranddhyeyinternshipproject.ui.motion.SmoothAccordionCard
+import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldGlassCard
+import com.example.mayuranddhyeyinternshipproject.ui.motion.rememberEmeraldTapGlow
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
@@ -112,34 +116,38 @@ fun MedicineInfoDetailScreen(
     }
 
     fullTextDialog?.let { dialogData ->
-        AlertDialog(
-            onDismissRequest = { fullTextDialog = null },
-            title = {
-                Text(
-                    text = dialogData.title,
+        AnimatedMedMateDialog(
+            onDismissRequest = { fullTextDialog = null }
+        ) {
+            Text(
+                text = dialogData.title,
+                style = MaterialTheme.typography.titleLarge.copy(
                     fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = dialogData.body,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp
+                    ),
                     color = palette.textPrimary
                 )
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    Text(
-                        text = dialogData.body,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 15.sp,
-                            lineHeight = 22.sp
-                        ),
-                        color = palette.textPrimary
-                    )
-                }
-            },
-            confirmButton = {
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
                 TextButton(onClick = { fullTextDialog = null }) {
                     Text(
                         text = stringResource(R.string.medicine_detail_close),
@@ -147,11 +155,8 @@ fun MedicineInfoDetailScreen(
                         color = palette.accent
                     )
                 }
-            },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = palette.elevatedCard,
-            tonalElevation = 0.dp
-        )
+            }
+        }
     }
 
     EmeraldScreenBackground {
@@ -312,21 +317,19 @@ fun MedicineInfoDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         // Top Medicine Photo + Name / Generic / Form Card
-                        EmeraldCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            elevated = true,
-                            cornerRadius = 22.dp,
-                            contentPadding = PaddingValues(18.dp)
-                        ) {
+                        StaggeredReveal(index = 0) {
                             Column(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 22.dp)
+                                    .padding(18.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 val photoShape = RoundedCornerShape(24.dp)
                                 Box(
                                     modifier = Modifier
                                         .size(150.dp)
-                                        .floatingMotion(amplitudeDp = 8.dp, durationMs = 4000)
+                                        .floatingMotion(amplitudeDp = 8.dp, durationMs = 3800)
                                         .medMateSharedBounds(key = "drug-shot-$medicineId")
                                         .clip(photoShape)
                                         .background(palette.inputBackground, photoShape)
@@ -654,22 +657,15 @@ private fun LabelSectionCard(
     onReadFullClick: () -> Unit
 ) {
     val palette = MedMateColors.current
+    var isExpanded by rememberSaveable(title) { mutableStateOf(true) }
 
-    EmeraldCard(
-        modifier = Modifier.fillMaxWidth(),
-        elevated = false,
-        cornerRadius = 20.dp,
-        contentPadding = PaddingValues(16.dp)
+    SmoothAccordionCard(
+        title = title,
+        subtitle = if (isExpanded) "" else previewText.lineSequence().firstOrNull().orEmpty(),
+        expanded = isExpanded,
+        onToggle = { isExpanded = !isExpanded },
+        icon = Icons.Default.Info
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontFamily = PlusJakartaSansFamily,
-                fontWeight = FontWeight.Bold
-            ),
-            color = palette.accent
-        )
-        Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = previewText,
             style = MaterialTheme.typography.bodyLarge.copy(
@@ -703,8 +699,8 @@ private fun ExpandableSafetySectionCard(
     fullText: String
 ) {
     val palette = MedMateColors.current
-    var isCardExpanded by rememberSaveable { mutableStateOf(true) }
-    var isFullTextExpanded by rememberSaveable { mutableStateOf(false) }
+    var isCardExpanded by rememberSaveable(title) { mutableStateOf(true) }
+    var isFullTextExpanded by rememberSaveable(title) { mutableStateOf(false) }
 
     val (previewText, hasMore) = remember(fullText) {
         MediInfoTextFormatter.previewChars(
@@ -713,12 +709,12 @@ private fun ExpandableSafetySectionCard(
         )
     }
 
-    ChevronAccordion(
+    SmoothAccordionCard(
         title = title,
         subtitle = if (isCardExpanded) "" else previewText.lineSequence().firstOrNull().orEmpty(),
         expanded = isCardExpanded,
         onToggle = { isCardExpanded = !isCardExpanded },
-        cornerRadius = 22.dp
+        icon = Icons.Default.Warning
     ) {
         Text(
             text = if (isFullTextExpanded) fullText else previewText,
@@ -756,6 +752,7 @@ private fun ExpandableSafetySectionCard(
 @Composable
 private fun SafeUseTipsCard() {
     val palette = MedMateColors.current
+    var isExpanded by rememberSaveable { mutableStateOf(true) }
     val tips = listOf(
         stringResource(R.string.medicine_detail_safe_tip_1),
         stringResource(R.string.medicine_detail_safe_tip_2),
@@ -763,37 +760,13 @@ private fun SafeUseTipsCard() {
         stringResource(R.string.medicine_detail_safe_tip_4)
     )
 
-    EmeraldCard(
-        modifier = Modifier.fillMaxWidth(),
-        elevated = false,
-        cornerRadius = 20.dp,
-        contentPadding = PaddingValues(16.dp)
+    SmoothAccordionCard(
+        title = stringResource(R.string.medicine_detail_safe_use_title),
+        subtitle = if (isExpanded) "" else tips.firstOrNull().orEmpty(),
+        expanded = isExpanded,
+        onToggle = { isExpanded = !isExpanded },
+        icon = Icons.Default.Shield
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            EmeraldIconBox(
-                size = 34.dp,
-                cornerRadius = 10.dp,
-                containerColor = palette.accentSoft,
-                borderColor = palette.cardBorder
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Shield,
-                    contentDescription = null,
-                    tint = palette.accent,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = stringResource(R.string.medicine_detail_safe_use_title),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = palette.textPrimary
-            )
-        }
-        Spacer(modifier = Modifier.height(10.dp))
         tips.forEach { tip ->
             Text(
                 text = "• $tip",
@@ -816,11 +789,11 @@ private fun SafeUseVideosCard(
 ) {
     val palette = MedMateColors.current
 
-    EmeraldCard(
-        modifier = Modifier.fillMaxWidth(),
-        elevated = false,
-        cornerRadius = 20.dp,
-        contentPadding = PaddingValues(16.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 20.dp)
+            .padding(16.dp)
     ) {
         Text(
             text = stringResource(R.string.medicine_detail_videos_title),
@@ -834,21 +807,34 @@ private fun SafeUseVideosCard(
         videos.forEachIndexed { index, video ->
             val vidInteraction = remember { MutableInteractionSource() }
             val vidPressed by vidInteraction.collectIsPressedAsState()
-            val slideX by androidx.compose.animation.core.animateDpAsState(
+            val slideXState = androidx.compose.animation.core.animateDpAsState(
                 targetValue = if (vidPressed) 4.dp else 0.dp,
                 animationSpec = tween(durationMillis = 180),
                 label = "vidSlide_$index"
             )
+            val pressScaleState = androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (vidPressed) 0.97f else 1f,
+                animationSpec = androidx.compose.animation.core.spring(
+                    dampingRatio = 0.7f,
+                    stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
+                ),
+                label = "vidScale_$index"
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .graphicsLayer { translationX = slideX.toPx() }
+                    .graphicsLayer {
+                        translationX = slideXState.value.toPx()
+                        val s = pressScaleState.value
+                        scaleX = s
+                        scaleY = s
+                    }
                     .clip(RoundedCornerShape(14.dp))
                     .background(palette.inputBackground)
                     .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
                     .clickable(
                         interactionSource = vidInteraction,
-                        indication = androidx.compose.material3.ripple(),
+                        indication = rememberEmeraldTapGlow(onPrimary = false),
                         onClick = { onVideoClick(video) }
                     )
                     .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -936,11 +922,11 @@ private fun VerifiedGuideCard(
     val errorText = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
     val errorBg = StatusError.copy(alpha = if (palette.isDark) 0.16f else 0.08f)
 
-    EmeraldCard(
-        modifier = Modifier.fillMaxWidth(),
-        elevated = false,
-        cornerRadius = 20.dp,
-        contentPadding = PaddingValues(16.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 20.dp)
+            .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EmeraldIconBox(

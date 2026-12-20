@@ -3,9 +3,15 @@ package com.example.mayuranddhyeyinternshipproject.ui.screens.profile
 import android.app.Activity
 import android.app.TimePickerDialog
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -63,20 +70,21 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageMan
 import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
-import com.example.mayuranddhyeyinternshipproject.ui.components.ConfettiBurst
-import com.example.mayuranddhyeyinternshipproject.ui.components.ConfettiController
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
-import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldExpandableFeatureCard
-import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
-import com.example.mayuranddhyeyinternshipproject.ui.components.IconTile
 import com.example.mayuranddhyeyinternshipproject.ui.components.bounceOnTrigger
 import com.example.mayuranddhyeyinternshipproject.ui.components.rememberBounceController
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.components.Toast as MedMateToast
-import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
+import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedMedMateDialog
+import com.example.mayuranddhyeyinternshipproject.ui.motion.LocalConfettiController
+import com.example.mayuranddhyeyinternshipproject.ui.motion.SmoothAccordionCard
+import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
+import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldFocusHalo
+import com.example.mayuranddhyeyinternshipproject.ui.motion.rememberEmeraldTapGlow
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.BottomNavTab
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.MedMateBottomNavigation
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
@@ -114,7 +122,7 @@ fun ProfileScreen(
     }
 
     var showSuccessToast by remember { mutableStateOf(false) }
-    val confettiController = remember { ConfettiController() }
+    val confettiController = LocalConfettiController.current
     var enteredPhoneOtp by rememberSaveable { mutableStateOf("") }
     var phoneError by rememberSaveable { mutableStateOf<String?>(null) }
     var invalidPhonePopupMessage by rememberSaveable { mutableStateOf<String?>(null) }
@@ -141,7 +149,7 @@ fun ProfileScreen(
     LaunchedEffect(uiState.saveSuccess) {
         if (uiState.saveSuccess) {
             showSuccessToast = true
-            confettiController.burst()
+            confettiController?.burst()
             profileViewModel.resetSaveSuccess()
         }
     }
@@ -211,12 +219,19 @@ fun ProfileScreen(
                 ) {
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Soft teal Avatar header (.avatar: 104dp, 32dp radius, inset white ring)
+                    // Soft teal Avatar header (.avatar: 104dp, 32dp radius, inset white ring) with -6deg press micro-tilt
+                    StaggeredReveal(index = 0) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        var avatarTilted by remember { mutableStateOf(false) }
+                        val avatarInteraction = remember { MutableInteractionSource() }
+                        val avatarPressed by avatarInteraction.collectIsPressedAsState()
+                        val avatarTiltState = animateFloatAsState(
+                            targetValue = if (avatarPressed) -6f else 0f,
+                            animationSpec = spring(dampingRatio = 0.55f, stiffness = 400f),
+                            label = "profileAvatarTilt"
+                        )
                         val avatarBrush = remember {
                             androidx.compose.ui.graphics.Brush.linearGradient(
                                 colors = listOf(Color(0x400F766E), Color(0x1F14B8A6))
@@ -225,21 +240,24 @@ fun ProfileScreen(
                         Box(
                             modifier = Modifier
                                 .size(104.dp)
+                                .graphicsLayer { rotationZ = avatarTiltState.value }
                                 .clip(RoundedCornerShape(32.dp))
                                 .background(avatarBrush, RoundedCornerShape(32.dp))
                                 .border(1.dp, palette.cardBorder, RoundedCornerShape(32.dp))
+                                .clickable(
+                                    interactionSource = avatarInteraction,
+                                    indication = rememberEmeraldTapGlow(onPrimary = false),
+                                    onClick = {}
+                                )
                                 .padding(6.dp)
                                 .border(6.dp, Color.White.copy(alpha = if (palette.isDark) 0.14f else 0.40f), RoundedCornerShape(26.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            IconTile(
-                                icon = Icons.Default.Person,
-                                size = 92.dp,
-                                cornerRadius = 26.dp,
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = null,
                                 tint = palette.accent,
-                                containerColor = Color.Transparent,
-                                tilted = avatarTilted,
-                                onClick = { avatarTilted = !avatarTilted }
+                                modifier = Modifier.size(44.dp)
                             )
                         }
                         Spacer(modifier = Modifier.height(10.dp))
@@ -256,6 +274,7 @@ fun ProfileScreen(
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                             color = palette.textSecondary
                         )
+                    }
                     }
 
                     Spacer(modifier = Modifier.height(18.dp))
@@ -309,7 +328,12 @@ fun ProfileScreen(
 
                     // 1. Personal Details Card (1-tap expandable box)
                     val profileErrorText = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
-                    EmeraldExpandableFeatureCard(
+                    val nameInteraction = remember { MutableInteractionSource() }
+                    val nameFocused by nameInteraction.collectIsFocusedAsState()
+                    val phoneInteraction = remember { MutableInteractionSource() }
+                    val phoneFocused by phoneInteraction.collectIsFocusedAsState()
+                    StaggeredReveal(index = 1) {
+                    SmoothAccordionCard(
                         icon = Icons.Default.Person,
                         title = tr("Personal Details", "व्यक्तिगत विवरण"),
                         subtitle = "${fullName.ifBlank { tr("User", "उपयोगकर्ता") }} • ${phone.ifBlank { tr("Add phone number", "फ़ोन नंबर जोड़ें") }}",
@@ -321,10 +345,13 @@ fun ProfileScreen(
                             onValueChange = { fullName = it },
                             label = { Text(tr("Full Name", "पूरा नाम")) },
                             leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = palette.accent) },
+                            interactionSource = nameInteraction,
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .emeraldFocusHalo(nameFocused, cornerRadius = 14.dp)
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -368,9 +395,12 @@ fun ProfileScreen(
                             supportingText = phoneError?.let { { Text(it, color = profileErrorText) } },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                            interactionSource = phoneInteraction,
                             shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .emeraldFocusHalo(phoneFocused, cornerRadius = 14.dp)
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -386,11 +416,13 @@ fun ProfileScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
+                    }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
                     // 2. Default App Reminder Times Card (1-tap expandable box)
-                    EmeraldExpandableFeatureCard(
+                    StaggeredReveal(index = 2) {
+                    SmoothAccordionCard(
                         icon = Icons.Default.AccessTime,
                         title = tr("Default Reminder Times", "डिफ़ॉल्ट रिमाइंडर समय"),
                         subtitle = tr("Global notification hours for 4 daily slots", "4 दैनिक स्लॉट के लिए मुख्य रिमाइंडर समय"),
@@ -411,14 +443,14 @@ fun ProfileScreen(
                                     color = palette.textPrimary
                                 )
 
-                                OutlinedButton(
-                                    onClick = { openTimePicker(slot) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, palette.cardBorder),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = palette.inputBackground,
-                                        contentColor = palette.textPrimary
-                                    )
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(palette.inputBackground, RoundedCornerShape(12.dp))
+                                        .border(1.dp, palette.cardBorder, RoundedCornerShape(12.dp))
+                                        .bouncyPress(pressedScale = 0.94f, onClick = { openTimePicker(slot) })
+                                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.AccessTime,
@@ -441,6 +473,7 @@ fun ProfileScreen(
                             }
                         }
                     }
+                    }
 
                     Spacer(modifier = Modifier.height(22.dp))
 
@@ -451,6 +484,7 @@ fun ProfileScreen(
                             saveBounce.trigger()
                         }
                     }
+                    StaggeredReveal(index = 3) {
                     EmeraldPrimaryButton(
                         text = if (showSuccessToast) {
                             tr("Saved ✓", "सहेजा गया ✓")
@@ -483,89 +517,104 @@ fun ProfileScreen(
                             .bounceOnTrigger(saveBounce),
                         enabled = !uiState.isSaving
                     )
+                    }
 
                     Spacer(modifier = Modifier.height(32.dp))
                 }
 
                 // Invalid 10-digit Contact Number Popup
                 if (invalidPhonePopupMessage != null) {
-                    AlertDialog(
-                        onDismissRequest = { invalidPhonePopupMessage = null },
-                        title = {
-                            Text(
-                                text = tr("Invalid Number", "अमान्य नंबर"),
+                    AnimatedMedMateDialog(
+                        onDismissRequest = { invalidPhonePopupMessage = null }
+                    ) {
+                        Text(
+                            text = tr("Invalid Number", "अमान्य नंबर"),
+                            style = MaterialTheme.typography.titleLarge.copy(
                                 fontFamily = PlusJakartaSansFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.textPrimary
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = invalidPhonePopupMessage ?: "",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = palette.textSecondary
-                            )
-                        },
-                        confirmButton = {
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = invalidPhonePopupMessage ?: "",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textSecondary
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
                             EmeraldPrimaryButton(
                                 text = tr("OK", "ठीक है"),
                                 onClick = { invalidPhonePopupMessage = null },
                                 height = 42.dp,
                                 cornerRadius = 12.dp
                             )
-                        },
-                        shape = RoundedCornerShape(22.dp),
-                        containerColor = palette.elevatedCard,
-                        tonalElevation = 0.dp
-                    )
+                        }
+                    }
                 }
 
                 // Phone Change OTP Verification Dialog
                 if (uiState.isPhoneOtpPending) {
-                    AlertDialog(
+                    AnimatedMedMateDialog(
                         onDismissRequest = {
                             profileViewModel.cancelPhoneOtp()
                             enteredPhoneOtp = ""
-                        },
-                        title = {
-                            Text(
-                                text = tr("Verify New Phone Number", "नया फ़ोन नंबर सत्यापित करें"),
+                        }
+                    ) {
+                        Text(
+                            text = tr("Verify New Phone Number", "नया फ़ोन नंबर सत्यापित करें"),
+                            style = MaterialTheme.typography.titleLarge.copy(
                                 fontFamily = PlusJakartaSansFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.textPrimary
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = tr(
+                                    "Enter the 6-digit verification code sent to your new phone number to confirm the update.",
+                                    "अपडेट की पुष्टि करने के लिए अपने नए फ़ोन नंबर पर भेजा गया 6-अंकों का सत्यापन कोड दर्ज करें।"
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.textSecondary
                             )
-                        },
-                        text = {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = tr(
-                                        "Enter the 6-digit verification code sent to your new phone number to confirm the update.",
-                                        "अपडेट की पुष्टि करने के लिए अपने नए फ़ोन नंबर पर भेजा गया 6-अंकों का सत्यापन कोड दर्ज करें।"
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = palette.textSecondary
-                                )
-                                Spacer(modifier = Modifier.height(14.dp))
-                                OutlinedTextField(
-                                    value = enteredPhoneOtp,
-                                    onValueChange = {
-                                        if (it.length <= 6 && it.all { c -> c.isDigit() }) {
-                                            enteredPhoneOtp = it
-                                        }
-                                    },
-                                    label = { Text(tr("6-Digit OTP Code", "6-अंकों का OTP कोड")) },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.NumberPassword,
-                                        imeAction = ImeAction.Done
-                                    ),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = fieldColors,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+                            Spacer(modifier = Modifier.height(14.dp))
+                            OutlinedTextField(
+                                value = enteredPhoneOtp,
+                                onValueChange = {
+                                    if (it.length <= 6 && it.all { c -> c.isDigit() }) {
+                                        enteredPhoneOtp = it
+                                    }
+                                },
+                                label = { Text(tr("6-Digit OTP Code", "6-अंकों का OTP कोड")) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.NumberPassword,
+                                    imeAction = ImeAction.Done
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = fieldColors,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    profileViewModel.cancelPhoneOtp()
+                                    enteredPhoneOtp = ""
+                                }
+                            ) {
+                                Text(tr("Cancel", "रद्द करें"), color = palette.textSecondary)
                             }
-                        },
-                        confirmButton = {
                             EmeraldPrimaryButton(
                                 text = tr("Confirm & Update", "पुष्टि करें और अपडेट करें"),
                                 onClick = {
@@ -577,28 +626,14 @@ fun ProfileScreen(
                                 height = 44.dp,
                                 cornerRadius = 12.dp
                             )
-                        },
-                        dismissButton = {
-                            TextButton(
-                                onClick = {
-                                    profileViewModel.cancelPhoneOtp()
-                                    enteredPhoneOtp = ""
-                                }
-                            ) {
-                                Text(tr("Cancel", "रद्द करें"), color = palette.textSecondary)
-                            }
-                        },
-                        shape = RoundedCornerShape(22.dp),
-                        containerColor = palette.elevatedCard,
-                        tonalElevation = 0.dp
-                    )
+                        }
+                    }
                 }
 
                 LoadingOverlay(isLoading = uiState.isSaving)
             }
         }
     }
-    ConfettiBurst(controller = confettiController)
     MedMateToast(
         visible = showSuccessToast,
         message = tr("Profile saved!", "प्रोफ़ाइल सहेजी गई!"),

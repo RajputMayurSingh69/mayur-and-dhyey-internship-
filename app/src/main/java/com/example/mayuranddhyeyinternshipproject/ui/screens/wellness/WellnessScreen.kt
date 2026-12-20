@@ -1,6 +1,8 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.wellness
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -10,6 +12,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,10 +67,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -93,9 +102,24 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBac
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
+import com.example.mayuranddhyeyinternshipproject.ui.components.StaggeredItemReveal
+import com.example.mayuranddhyeyinternshipproject.ui.components.bounceOnTrigger
+import com.example.mayuranddhyeyinternshipproject.ui.motion.LocalConfettiController
+import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs
+import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateToastController
+import com.example.mayuranddhyeyinternshipproject.ui.motion.SmoothAccordionCard
+import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
+import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldFocusHalo
+import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldGlassCard
+import com.example.mayuranddhyeyinternshipproject.ui.motion.horizontalShake
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.BottomNavTab
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.MedMateBottomNavigation
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateGlow
+import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateTeal
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
 import kotlinx.coroutines.delay
@@ -114,19 +138,28 @@ fun WellnessScreen(
     val uiState by wellnessViewModel.uiState.collectAsState()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
-    val confettiController = remember { ConfettiController() }
+    val confettiController = LocalConfettiController.current ?: remember { ConfettiController() }
     val palette = MedMateColors.current
 
     LaunchedEffect(Unit) {
         wellnessViewModel.loadWellness(context)
     }
 
+    var bpShakeTrigger by remember { mutableIntStateOf(0) }
+    var sleepShakeTrigger by remember { mutableIntStateOf(0) }
+
     LaunchedEffect(uiState.feedbackMessage) {
         uiState.feedbackMessage?.let { msg ->
-            if (!msg.startsWith("Enter ", ignoreCase = true) && !msg.startsWith("मान्य ")) {
+            val isInvalid = msg.startsWith("Enter ", ignoreCase = true) ||
+                msg.startsWith("Please ", ignoreCase = true) ||
+                msg.startsWith("मान्य ") ||
+                msg.startsWith("कृपया ")
+            if (!isInvalid) {
                 confettiController.burst()
+                MedMateToastController.show(msg)
+            } else {
+                MedMateToastController.show(msg)
             }
-            snackbarHostState.showSnackbar(msg)
             wellnessViewModel.clearFeedback()
         }
     }
@@ -207,16 +240,15 @@ fun WellnessScreen(
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. Personalized Daily Schedule Summary Card (Q1-Q4 + Q7 + Q10)
-                item {
-                    ScreenRevealItem(index = 0) {
-                    EmeraldExpandableFeatureCard(
+                // 1. Personalized Daily Schedule Summary Card (SmoothAccordionCard)
+                item(key = "care_schedule") {
+                    StaggeredReveal(index = 0) {
+                    SmoothAccordionCard(
                         icon = Icons.Default.AccessTime,
                         title = tr("Your Daily Schedule", "आपका दैनिक शेड्यूल"),
                         subtitle = tr("Morning, Afternoon, Evening & Night care plan", "सुबह, दोपहर, शाम और रात की देखभाल योजना"),
                         expanded = expandedSectionKey == "schedule",
-                        onToggle = { toggleSection("schedule") },
-                        elevated = true
+                        onToggle = { toggleSection("schedule") }
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -359,15 +391,14 @@ fun WellnessScreen(
                         onToggle = { toggleSection("meditation") }
                     ) {
                         AnimatedVisibility(visible = isMeditating) {
-                            val animateBreath = com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive.current &&
-                                !com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion.current
+                            val animateBreath = LocalAnimationsActive.current && !LocalReducedMotion.current
                             val breathScaleState = if (animateBreath) {
                                 val infiniteTransition = rememberInfiniteTransition(label = "breath")
                                 infiniteTransition.animateFloat(
-                                    initialValue = 0.88f,
-                                    targetValue = 1.12f,
+                                    initialValue = 0.78f,
+                                    targetValue = 1.38f,
                                     animationSpec = infiniteRepeatable(
-                                        animation = tween(4000, easing = FastOutSlowInEasing),
+                                        animation = tween(4000, easing = EaseInOut),
                                         repeatMode = RepeatMode.Reverse
                                     ),
                                     label = "breath_scale"
@@ -375,22 +406,36 @@ fun WellnessScreen(
                             } else {
                                 null
                             }
+                            val isBreathingIn = ((60 - meditationSecondsLeft) / 4) % 2 == 0
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 14.dp),
+                                    .padding(vertical = 18.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Box(
-                                    modifier = Modifier
-                                        .size(96.dp)
-                                        .graphicsLayer {
-                                            val bs = breathScaleState?.value ?: 1f
-                                            scaleX = bs
-                                            scaleY = bs
-                                        },
+                                    modifier = Modifier.size(144.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
+                                    // Soft pulsing emerald breathing halo (0.78f <-> 1.38f, 4s In / 4s Out)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(96.dp)
+                                            .graphicsLayer {
+                                                val bs = breathScaleState?.value ?: 1f
+                                                scaleX = bs
+                                                scaleY = bs
+                                                alpha = (0.35f + 0.45f * ((bs - 0.78f) / 0.60f)).coerceIn(0.25f, 0.85f)
+                                            }
+                                            .drawWithCache {
+                                                val halo = Brush.radialGradient(
+                                                    colors = listOf(MedMateGlow.copy(alpha = 0.42f), MedMateTeal.copy(alpha = 0.16f), Color.Transparent),
+                                                    center = Offset(size.width / 2f, size.height / 2f),
+                                                    radius = size.minDimension / 2f
+                                                )
+                                                onDrawBehind { drawCircle(brush = halo) }
+                                            }
+                                    )
                                     com.example.mayuranddhyeyinternshipproject.ui.components.Ring(
                                         progress = ((60 - meditationSecondsLeft).toFloat() / 60f).coerceIn(0f, 1f),
                                         centerLabel = tr("${meditationSecondsLeft}s", "${meditationSecondsLeft}से"),
@@ -401,9 +446,16 @@ fun WellnessScreen(
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Text(
-                                    text = tr("Inhale slowly... Exhale slowly...", "धीरे-धीरे सांस अंदर लें... धीरे-धीरे बाहर छोड़ें..."),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                                    color = palette.textSecondary
+                                    text = if (isBreathingIn) {
+                                        tr("Breathe In...", "सांस अंदर लें...")
+                                    } else {
+                                        tr("Breathe Out...", "सांस बाहर छोड़ें...")
+                                    },
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = palette.accent
                                 )
                             }
                         }
@@ -423,8 +475,12 @@ fun WellnessScreen(
                                 cornerRadius = 14.dp,
                                 modifier = Modifier.weight(1f)
                             )
+                            val log5Bounce = remember { com.example.mayuranddhyeyinternshipproject.ui.components.BounceController() }
                             OutlinedButton(
-                                onClick = { wellnessViewModel.logMeditationSession(5) },
+                                onClick = {
+                                    log5Bounce.trigger()
+                                    wellnessViewModel.logMeditationSession(5)
+                                },
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(1.dp, palette.cardBorder),
                                 colors = ButtonDefaults.outlinedButtonColors(
@@ -434,6 +490,7 @@ fun WellnessScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(46.dp)
+                                    .bounceOnTrigger(log5Bounce)
                             ) {
                                 Text(
                                     text = tr("Log 5-Min Done", "5-मिनट पूरा दर्ज करें"),
@@ -478,37 +535,62 @@ fun WellnessScreen(
                             color = palette.textSecondary
                         )
                         Spacer(modifier = Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val sysInteraction = remember { MutableInteractionSource() }
+                        val sysFocused by sysInteraction.collectIsFocusedAsState()
+                        val diaInteraction = remember { MutableInteractionSource() }
+                        val diaFocused by diaInteraction.collectIsFocusedAsState()
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.horizontalShake(bpShakeTrigger)
+                        ) {
                             OutlinedTextField(
                                 value = systolicInput,
                                 onValueChange = { if (it.length <= 3) systolicInput = it.filter { c -> c.isDigit() } },
+                                interactionSource = sysInteraction,
                                 label = { Text(tr("Systolic", "सिस्टोलिक (ऊपरी)")) },
                                 placeholder = { Text("120") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = fieldColors,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .emeraldFocusHalo(sysFocused, 14.dp)
                             )
                             OutlinedTextField(
                                 value = diastolicInput,
                                 onValueChange = { if (it.length <= 3) diastolicInput = it.filter { c -> c.isDigit() } },
+                                interactionSource = diaInteraction,
                                 label = { Text(tr("Diastolic", "डायस्टोलिक (निचली)")) },
                                 placeholder = { Text("80") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = fieldColors,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .emeraldFocusHalo(diaFocused, 14.dp)
                             )
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         EmeraldPrimaryButton(
                             text = tr("Save BP Reading", "बीपी रीडिंग सहेजें"),
                             onClick = {
-                                wellnessViewModel.logBloodPressure(systolicInput, diastolicInput)
-                                systolicInput = ""
-                                diastolicInput = ""
+                                val sysVal = systolicInput.toIntOrNull()
+                                val diaVal = diastolicInput.toIntOrNull()
+                                if (sysVal == null || diaVal == null || sysVal !in 50..260 || diaVal !in 30..160) {
+                                    bpShakeTrigger += 1
+                                    MedMateToastController.show(
+                                        com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager.tr(
+                                            "Enter valid BP (e.g. 120 / 80)",
+                                            "मान्य बीपी दर्ज करें (जैसे 120 / 80)"
+                                        )
+                                    )
+                                } else {
+                                    wellnessViewModel.logBloodPressure(systolicInput, diastolicInput)
+                                    systolicInput = ""
+                                    diastolicInput = ""
+                                }
                             },
                             height = 46.dp,
                             cornerRadius = 14.dp,
@@ -758,7 +840,7 @@ fun WellnessScreen(
                                 "Light" to tr("Light", "हल्की"),
                                 "Interrupted" to tr("Interrupted", "टूटती हुई")
                             ).forEach { (q, qLabel) ->
-                                Chip(
+                                CarePopChip(
                                     text = qLabel,
                                     selected = sleepQuality == q,
                                     onClick = { sleepQuality = q }
@@ -766,26 +848,43 @@ fun WellnessScreen(
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
+                        val sleepInteraction = remember { MutableInteractionSource() }
+                        val sleepFocused by sleepInteraction.collectIsFocusedAsState()
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.horizontalShake(sleepShakeTrigger)
                         ) {
                             OutlinedTextField(
                                 value = sleepHours,
                                 onValueChange = { if (it.length <= 4) sleepHours = it },
+                                interactionSource = sleepInteraction,
                                 label = { Text(tr("Hours Slept", "सोने के घंटे")) },
                                 placeholder = { Text("7.5") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = fieldColors,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .emeraldFocusHalo(sleepFocused, 14.dp)
                             )
                             EmeraldPrimaryButton(
                                 text = tr("Log Sleep", "नींद दर्ज करें"),
                                 onClick = {
-                                    wellnessViewModel.logSleepQuality(sleepHours, sleepQuality)
-                                    sleepHours = ""
+                                    val hrs = sleepHours.toFloatOrNull()
+                                    if (hrs == null || hrs <= 0f || hrs > 24f) {
+                                        sleepShakeTrigger += 1
+                                        MedMateToastController.show(
+                                            com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager.tr(
+                                                "Enter valid sleep hours (1–24)",
+                                                "मान्य नींद के घंटे दर्ज करें (1–24)"
+                                            )
+                                        )
+                                    } else {
+                                        wellnessViewModel.logSleepQuality(sleepHours, sleepQuality)
+                                        sleepHours = ""
+                                    }
                                 },
                                 height = 52.dp,
                                 cornerRadius = 14.dp
@@ -794,9 +893,10 @@ fun WellnessScreen(
                     }
                 }
 
-                // 8. Recent Wellness Activity Logs (Compact Box)
-                item {
-                    EmeraldExpandableFeatureCard(
+                // 8. Recent Wellness Activity Logs (SmoothAccordionCard)
+                item(key = "care_logs") {
+                    StaggeredReveal(index = 2) {
+                    SmoothAccordionCard(
                         icon = Icons.Default.CheckCircle,
                         title = tr("Recent Wellness Check-Ins", "हाल के स्वास्थ्य चेक-इन"),
                         subtitle = if (uiState.logs.isEmpty()) {
@@ -817,18 +917,74 @@ fun WellnessScreen(
                                 color = palette.textSecondary
                             )
                         } else {
+                            val slide12Px = with(LocalDensity.current) { 12.dp.toPx() }
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                uiState.logs.forEach { log ->
-                                    WellnessLogRow(log)
+                                uiState.logs.forEachIndexed { idx, log ->
+                                    StaggeredItemReveal(index = idx, slideFromLeftPx = slide12Px, slideUpPx = 0f) {
+                                        WellnessLogRow(log)
+                                    }
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
         }
     }
-    ConfettiBurst(controller = confettiController)
+    if (LocalConfettiController.current == null) {
+        ConfettiBurst(controller = confettiController)
+    }
+    }
+}
+
+@Composable
+private fun CarePopChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val palette = MedMateColors.current
+    val popScale = remember { Animatable(1f) }
+    val reducedMotion = LocalReducedMotion.current
+    LaunchedEffect(selected) {
+        if (selected && !reducedMotion) {
+            popScale.snapTo(0.90f)
+            popScale.animateTo(1f, MedMateMotionSpecs.OvershootSpring)
+        }
+    }
+    Box(
+        modifier = Modifier
+            .graphicsLayer {
+                val s = popScale.value
+                scaleX = s
+                scaleY = s
+            }
+            .clip(CircleShape)
+            .then(
+                if (selected) {
+                    Modifier.background(palette.primaryButtonBrush, CircleShape)
+                } else {
+                    Modifier
+                        .background(palette.inputBackground, CircleShape)
+                        .border(1.dp, palette.cardBorder, CircleShape)
+                }
+            )
+            .bouncyPress(pressedScale = 0.93f, onPrimary = selected, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = PlusJakartaSansFamily,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                fontSize = 13.sp
+            ),
+            color = if (selected) Color.White else palette.textPrimary,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
@@ -842,8 +998,8 @@ private fun WellnessSectionCard(
     onToggle: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    ScreenRevealItem(index = 1) {
-        EmeraldExpandableFeatureCard(
+    StaggeredReveal(index = 1) {
+        SmoothAccordionCard(
             icon = icon,
             accentColor = accentColor,
             title = title,
@@ -862,11 +1018,11 @@ private fun WellnessLogRow(log: WellnessLog) {
     val displayLog = remember(log, isHindi) {
         LegacyDataLocalizer.localizeWellnessLog(log, isHindi)
     }
-    EmeraldCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 18.dp,
-        showGlow = false,
-        contentPadding = PaddingValues(14.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 18.dp)
+            .padding(14.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
