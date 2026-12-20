@@ -60,6 +60,7 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
 import com.example.mayuranddhyeyinternshipproject.ui.components.auroraFocusRing
 import com.example.mayuranddhyeyinternshipproject.ui.components.medMateFieldColors
+import com.example.mayuranddhyeyinternshipproject.ui.motion.RadarPulseRings
 import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateMotion
@@ -232,6 +233,14 @@ fun FeedbackScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(horizontal = 32.dp)
             ) {
+            Box(contentAlignment = Alignment.Center) {
+                RadarPulseRings(
+                    active = uiState.showSuccessDialog,
+                    color = Color(0xFF14B8A6),
+                    durationMs = 1600,
+                    offsetMs = 800,
+                    modifier = Modifier.size(136.dp)
+                )
                 Box(
                     modifier = Modifier
                         .size(110.dp)
@@ -260,6 +269,7 @@ fun FeedbackScreen(
                         }
                     }
                 }
+            }
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = stringResource(R.string.feedback_success_title),

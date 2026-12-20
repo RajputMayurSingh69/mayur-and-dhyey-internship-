@@ -153,6 +153,9 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.components.Ring
 import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
 import com.example.mayuranddhyeyinternshipproject.ui.components.Skeleton
+import com.example.mayuranddhyeyinternshipproject.ui.motion.FlipNumberText
+import com.example.mayuranddhyeyinternshipproject.ui.motion.HeaderSparkleDots
+import com.example.mayuranddhyeyinternshipproject.ui.motion.conicGlowBorder
 import com.example.mayuranddhyeyinternshipproject.ui.components.StaggeredItemReveal
 import com.example.mayuranddhyeyinternshipproject.ui.components.TopNotificationBannerState
 import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
@@ -413,7 +416,9 @@ fun HomeScreen(
         Scaffold(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
-                MedMateTopAppBar(
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    HeaderSparkleDots(modifier = Modifier.align(Alignment.Center))
+                    MedMateTopAppBar(
                     title = tr("Hello, ${uiState.userName} 👋", "नमस्ते, ${uiState.userName} 👋"),
                     subtitle = tr("Stay consistent with your medicines", "अपनी दवाइयां समय पर लेते रहें"),
                     useLargeTitle = false,
@@ -437,6 +442,7 @@ fun HomeScreen(
                         }
                     }
                 )
+                }
             },
             floatingActionButton = {
                 EmeraldFloatingAddButton(
@@ -903,7 +909,9 @@ fun TodaySummaryCard(
     val ecgBaseColor = if (palette.isDark) Color(0x332EE59D) else Color(0x330F766E)
 
     EmeraldCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .conicGlowBorder(cornerRadius = 24.dp, strokeWidth = 1.6.dp),
         elevated = !palette.isDark,
         cornerRadius = 24.dp,
         containerColor = palette.card,
@@ -929,9 +937,8 @@ fun TodaySummaryCard(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                CountUpText(
-                    targetValue = takenDoses,
-                    suffix = tr("/$totalDoses Taken", "/$totalDoses ली गई"),
+                FlipNumberText(
+                    text = tr("$takenDoses/$totalDoses Taken", "$takenDoses/$totalDoses ली गई"),
                     style = MaterialTheme.typography.displayLarge.copy(
                         fontFamily = PlusJakartaSansFamily,
                         fontWeight = FontWeight.ExtraBold,
@@ -1068,19 +1075,19 @@ private fun WeekDaySelectorRow(
     val reducedMotion = LocalReducedMotion.current
     val animate = com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive.current && !reducedMotion
     val dayShape = remember { RoundedCornerShape(18.dp) }
-    val pulseScale = if (animate) {
+    val pulseScaleState = if (animate) {
         val inf = rememberInfiniteTransition(label = "dayDotPulse")
         inf.animateFloat(
             initialValue = 1f,
-            targetValue = 1.6f,
+            targetValue = 1.8f,
             animationSpec = infiniteRepeatable(
                 animation = tween(800, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "dayDotScale"
-        ).value
+        )
     } else {
-        1f
+        null
     }
 
     Row(
@@ -1162,8 +1169,9 @@ private fun WeekDaySelectorRow(
                         .size(5.dp)
                         .graphicsLayer {
                             if (isSelected) {
-                                scaleX = pulseScale
-                                scaleY = pulseScale
+                                val ps = pulseScaleState?.value ?: 1f
+                                scaleX = ps
+                                scaleY = ps
                             }
                         }
                         .background(dotColor, CircleShape)

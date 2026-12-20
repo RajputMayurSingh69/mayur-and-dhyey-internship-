@@ -2,7 +2,7 @@ package com.example.mayuranddhyeyinternshipproject.navigation
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -135,13 +135,9 @@ fun MedMateNavGraph(
         }
     }
 
-    val density = LocalDensity.current
     val reducedMotion = LocalReducedMotion.current
-    val pushSlideInPx = remember(density) { with(density) { 34.dp.roundToPx() } }
-    val pushShiftOutPx = remember(density) { with(density) { 24.dp.roundToPx() } }
     val pushDuration = if (reducedMotion) MedMateMotion.REDUCED_FEEDBACK_MS else MedMateMotion.NAV_PUSH_MS
-    val tabDuration = if (reducedMotion) 120 else MedMateMotion.NAV_TAB_CROSSFADE_MS
-    val decelerateEasing = remember { CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f) }
+    val fadeDuration = if (reducedMotion) 120 else MedMateMotion.NAV_TAB_CROSSFADE_MS
 
     @OptIn(ExperimentalSharedTransitionApi::class)
     SharedTransitionLayout {
@@ -154,19 +150,15 @@ fun MedMateNavGraph(
                     val toRoute = targetState.destination.route
                     when {
                         fromRoute == Screen.Splash.route || (fromRoute in mainTabRoutes && toRoute in mainTabRoutes) ->
-                            fadeIn(animationSpec = tween(tabDuration, easing = decelerateEasing))
+                            fadeIn(animationSpec = tween(fadeDuration, easing = FastOutSlowInEasing))
                         fromRoute == Screen.DawaiJaankari.route && toRoute == Screen.MedicineInfoDetail.route ->
-                            fadeIn(animationSpec = tween(pushDuration, easing = decelerateEasing))
+                            fadeIn(animationSpec = tween(pushDuration, easing = FastOutSlowInEasing))
                         else ->
-                            slideInHorizontally(
-                                animationSpec = tween(pushDuration, easing = decelerateEasing),
-                                initialOffsetX = { pushSlideInPx }
-                            ) + fadeIn(
-                                animationSpec = tween(pushDuration, easing = decelerateEasing)
-                            ) + scaleIn(
-                                initialScale = 0.985f,
-                                animationSpec = tween(pushDuration, easing = decelerateEasing)
-                            )
+                            fadeIn(animationSpec = tween(pushDuration, easing = FastOutSlowInEasing)) +
+                                slideInHorizontally(
+                                    animationSpec = tween(pushDuration, easing = FastOutSlowInEasing),
+                                    initialOffsetX = { it / 12 }
+                                )
                     }
                 },
                 exitTransition = {
@@ -174,17 +166,15 @@ fun MedMateNavGraph(
                     val toRoute = targetState.destination.route
                     when {
                         fromRoute == Screen.Splash.route || (fromRoute in mainTabRoutes && toRoute in mainTabRoutes) ->
-                            fadeOut(animationSpec = tween(tabDuration, easing = decelerateEasing))
+                            fadeOut(animationSpec = tween(fadeDuration, easing = FastOutSlowInEasing))
                         fromRoute == Screen.DawaiJaankari.route && toRoute == Screen.MedicineInfoDetail.route ->
-                            fadeOut(animationSpec = tween(pushDuration, easing = decelerateEasing), targetAlpha = 0.85f)
+                            fadeOut(animationSpec = tween(pushDuration, easing = FastOutSlowInEasing))
                         else ->
-                            slideOutHorizontally(
-                                animationSpec = tween(pushDuration, easing = decelerateEasing),
-                                targetOffsetX = { -pushShiftOutPx }
-                            ) + fadeOut(
-                                targetAlpha = 0.85f,
-                                animationSpec = tween(pushDuration, easing = decelerateEasing)
-                            )
+                            fadeOut(animationSpec = tween(pushDuration, easing = FastOutSlowInEasing)) +
+                                slideOutHorizontally(
+                                    animationSpec = tween(pushDuration, easing = FastOutSlowInEasing),
+                                    targetOffsetX = { -it / 16 }
+                                )
                     }
                 },
                 popEnterTransition = {
@@ -192,17 +182,15 @@ fun MedMateNavGraph(
                     val toRoute = targetState.destination.route
                     when {
                         fromRoute in mainTabRoutes && toRoute in mainTabRoutes ->
-                            fadeIn(animationSpec = tween(tabDuration, easing = decelerateEasing))
+                            fadeIn(animationSpec = tween(fadeDuration, easing = FastOutSlowInEasing))
                         fromRoute == Screen.MedicineInfoDetail.route && toRoute == Screen.DawaiJaankari.route ->
-                            fadeIn(animationSpec = tween(pushDuration, easing = decelerateEasing), initialAlpha = 0.85f)
+                            fadeIn(animationSpec = tween(pushDuration, easing = FastOutSlowInEasing))
                         else ->
-                            slideInHorizontally(
-                                animationSpec = tween(pushDuration, easing = decelerateEasing),
-                                initialOffsetX = { -pushShiftOutPx }
-                            ) + fadeIn(
-                                initialAlpha = 0.85f,
-                                animationSpec = tween(pushDuration, easing = decelerateEasing)
-                            )
+                            fadeIn(animationSpec = tween(pushDuration, easing = FastOutSlowInEasing)) +
+                                slideInHorizontally(
+                                    animationSpec = tween(pushDuration, easing = FastOutSlowInEasing),
+                                    initialOffsetX = { -it / 16 }
+                                )
                     }
                 },
                 popExitTransition = {
@@ -210,19 +198,15 @@ fun MedMateNavGraph(
                     val toRoute = targetState.destination.route
                     when {
                         fromRoute in mainTabRoutes && toRoute in mainTabRoutes ->
-                            fadeOut(animationSpec = tween(tabDuration, easing = decelerateEasing))
+                            fadeOut(animationSpec = tween(fadeDuration, easing = FastOutSlowInEasing))
                         fromRoute == Screen.MedicineInfoDetail.route && toRoute == Screen.DawaiJaankari.route ->
-                            fadeOut(animationSpec = tween(pushDuration, easing = decelerateEasing))
+                            fadeOut(animationSpec = tween(pushDuration, easing = FastOutSlowInEasing))
                         else ->
-                            slideOutHorizontally(
-                                animationSpec = tween(pushDuration, easing = decelerateEasing),
-                                targetOffsetX = { pushSlideInPx }
-                            ) + fadeOut(
-                                animationSpec = tween(pushDuration, easing = decelerateEasing)
-                            ) + scaleOut(
-                                targetScale = 0.985f,
-                                animationSpec = tween(pushDuration, easing = decelerateEasing)
-                            )
+                            fadeOut(animationSpec = tween(pushDuration, easing = FastOutSlowInEasing)) +
+                                slideOutHorizontally(
+                                    animationSpec = tween(pushDuration, easing = FastOutSlowInEasing),
+                                    targetOffsetX = { it / 12 }
+                                )
                     }
                 }
             ) {

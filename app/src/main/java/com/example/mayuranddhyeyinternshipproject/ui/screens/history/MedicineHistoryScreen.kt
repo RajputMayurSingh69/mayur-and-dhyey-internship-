@@ -721,7 +721,7 @@ fun MedicineHistoryScreen(
                         )
                     }
                 } else {
-                    items(uiState.filteredRecords, key = { it.id }) { record ->
+                    items(uiState.filteredRecords, key = { it.id }, contentType = { "history_record" }) { record ->
                         Box(modifier = Modifier.animateItem()) {
                             HistoryCard(record = record)
                         }

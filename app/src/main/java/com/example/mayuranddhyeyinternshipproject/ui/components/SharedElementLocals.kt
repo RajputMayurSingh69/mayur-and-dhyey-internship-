@@ -32,9 +32,9 @@ fun Modifier.medMateSharedBounds(key: String): Modifier {
         this@medMateSharedBounds.sharedBounds(
             sharedContentState = rememberSharedContentState(key = key),
             animatedVisibilityScope = animatedScope,
-            boundsTransform = { _, _ ->
-                tween(durationMillis = duration, easing = FastOutSlowInEasing)
-            }
+        boundsTransform = { _, _ ->
+            tween(durationMillis = duration, easing = com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs.SmoothDecel)
+        }
         )
     }
 }

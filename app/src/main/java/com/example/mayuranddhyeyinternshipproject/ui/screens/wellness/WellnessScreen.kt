@@ -361,7 +361,7 @@ fun WellnessScreen(
                         AnimatedVisibility(visible = isMeditating) {
                             val animateBreath = com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive.current &&
                                 !com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion.current
-                            val breathScale = if (animateBreath) {
+                            val breathScaleState = if (animateBreath) {
                                 val infiniteTransition = rememberInfiniteTransition(label = "breath")
                                 infiniteTransition.animateFloat(
                                     initialValue = 0.88f,
@@ -371,9 +371,9 @@ fun WellnessScreen(
                                         repeatMode = RepeatMode.Reverse
                                     ),
                                     label = "breath_scale"
-                                ).value
+                                )
                             } else {
-                                1f
+                                null
                             }
                             Column(
                                 modifier = Modifier
@@ -385,20 +385,18 @@ fun WellnessScreen(
                                     modifier = Modifier
                                         .size(96.dp)
                                         .graphicsLayer {
-                                            scaleX = breathScale
-                                            scaleY = breathScale
-                                        }
-                                        .background(palette.inputBackground, CircleShape)
-                                        .border(1.5.dp, palette.accent, CircleShape),
+                                            val bs = breathScaleState?.value ?: 1f
+                                            scaleX = bs
+                                            scaleY = bs
+                                        },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = tr("${meditationSecondsLeft}s", "${meditationSecondsLeft}से"),
-                                        style = MaterialTheme.typography.titleLarge.copy(
-                                            fontFamily = PlusJakartaSansFamily,
-                                            fontWeight = FontWeight.ExtraBold
-                                        ),
-                                        color = palette.accent
+                                    com.example.mayuranddhyeyinternshipproject.ui.components.Ring(
+                                        progress = ((60 - meditationSecondsLeft).toFloat() / 60f).coerceIn(0f, 1f),
+                                        centerLabel = tr("${meditationSecondsLeft}s", "${meditationSecondsLeft}से"),
+                                        size = 96.dp,
+                                        strokeWidth = 7.dp,
+                                        textColor = palette.accent
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))

@@ -87,6 +87,17 @@ service cloud.firestore {
     // Subcollection: users/{userId}/usage/{usageId}
     // Access: Cloud Functions / Admin SDK only (all client access denied)
     //
+    // Subcollection: users/{userId}/ai_quota/{quotaId}
+    // Document ID: daily (strictly restricted to quotaId == 'daily')
+    // Fields:
+    //   - requestsUsed: int (required, 0..100, non-decreasing on same server UTC day)
+    //   - tokensUsed: int (required, 0..500000, non-decreasing on same server UTC day)
+    //   - lowWarningShownForDay: bool (required, monotonic false -> true on same server UTC day)
+    //   - updatedAt: timestamp (required, must equal request.time server timestamp)
+    // Access: Owner may read, create, and monotonically update 'daily' only; delete denied for all clients.
+    //         Note: Intentionally skips isNotRateLimited(userId) so quota usage cannot be bypassed during a write rate-limit.
+    //         Note: Same-day vs. rollover comparisons use server UTC dates via request.time.date() and resource.data.updatedAt.date().
+    //
     // Collection: feedback
     // Document ID: {feedbackId} (auto-generated)
     // Fields:
@@ -455,6 +466,31 @@ service cloud.firestore {
              data.createdAt == request.time;
     }
 
+    // Validate per-user daily AI quota schema and server timestamp
+    function isValidAiQuota(data) {
+      let requiredFields = ['requestsUsed', 'tokensUsed', 'lowWarningShownForDay', 'updatedAt'];
+      return data.keys().hasAll(requiredFields) &&
+             data.keys().hasOnly(requiredFields) &&
+             data.requestsUsed is int &&
+             data.requestsUsed >= 0 &&
+             data.requestsUsed <= 100 &&
+             data.tokensUsed is int &&
+             data.tokensUsed >= 0 &&
+             data.tokensUsed <= 500000 &&
+             data.lowWarningShownForDay is bool &&
+             data.updatedAt is timestamp &&
+             data.updatedAt == request.time;
+    }
+
+    // Enforce monotonic quota counters on the same server UTC day and forward-only day rollover
+    function isAiQuotaUpdateValid() {
+      return request.time.date() == resource.data.updatedAt.date()
+        ? (request.resource.data.requestsUsed >= resource.data.requestsUsed &&
+           request.resource.data.tokensUsed >= resource.data.tokensUsed &&
+           (!resource.data.lowWarningShownForDay || request.resource.data.lowWarningShownForDay == true))
+        : (request.time.date() > resource.data.updatedAt.date());
+    }
+
     // ===============================================================
     // Rules Definition (Deny by Default)
     // ===============================================================
@@ -518,6 +554,14 @@ service cloud.firestore {
       // Usage tracking subcollection (internal to Cloud Functions, deny all client access)
       match /usage/{usageId} {
         allow read, write: if false;
+      }
+
+      // Per-user daily AI quota persistence (anti-reinstall / anti-tamper; owner-only 'daily' doc, no deletes)
+      match /ai_quota/{quotaId} {
+        allow read: if isOwner(userId) && quotaId == 'daily';
+        allow create: if isOwner(userId) && quotaId == 'daily' && isValidAiQuota(request.resource.data);
+        allow update: if isOwner(userId) && quotaId == 'daily' && isValidAiQuota(request.resource.data) && isAiQuotaUpdateValid();
+        allow delete: if false;
       }
     }
 

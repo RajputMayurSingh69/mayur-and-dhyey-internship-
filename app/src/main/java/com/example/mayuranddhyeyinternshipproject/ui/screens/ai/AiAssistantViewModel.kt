@@ -16,9 +16,12 @@ import com.example.mayuranddhyeyinternshipproject.data.model.AiScanResultParser
 import com.example.mayuranddhyeyinternshipproject.data.model.ScannedMedicineDraft
 import com.example.mayuranddhyeyinternshipproject.data.repository.AiAssistantRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.AiDailyQuotaPolicy
+import com.example.mayuranddhyeyinternshipproject.data.repository.AiDailyQuotaRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.AiDailyUsageRecord
+import com.example.mayuranddhyeyinternshipproject.data.repository.AiQuotaCommitResult
 import com.example.mayuranddhyeyinternshipproject.data.repository.AiQuotaLevel
 import com.example.mayuranddhyeyinternshipproject.data.repository.AiQuotaStatus
+import com.example.mayuranddhyeyinternshipproject.data.repository.AiQuotaSyncError
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
@@ -50,6 +53,8 @@ data class AiChatMessageUi(
 data class AiAssistantUiState(
     val messages: List<AiChatMessageUi> = emptyList(),
     val isSending: Boolean = false,
+    val isSyncingQuota: Boolean = false,
+    val quotaSyncError: AiQuotaSyncError? = null,
     val pendingScanBitmap: Bitmap? = null,
     val isDecodingImage: Boolean = false,
     val errorMessage: String? = null,
@@ -62,7 +67,8 @@ class AiAssistantViewModel(
     private val historyRepository: HistoryRepository = HistoryRepository(),
     private val userRepository: UserRepository = UserRepository(),
     private val wellnessRepository: WellnessRepository = WellnessRepository(),
-    private val aiRepository: AiAssistantRepository = AiAssistantRepository()
+    private val aiRepository: AiAssistantRepository = AiAssistantRepository(),
+    private val aiQuotaRepository: AiDailyQuotaRepository = AiDailyQuotaRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AiAssistantUiState())
@@ -83,6 +89,7 @@ class AiAssistantViewModel(
 
     init {
         refreshQuotaStatus()
+        syncAndObserveCloudQuota()
         observeChatHistory()
         observeUserContext()
     }
@@ -90,6 +97,72 @@ class AiAssistantViewModel(
     private fun refreshQuotaStatus() {
         val record = securityPreferences?.getAiDailyUsage(currentUserId) ?: AiDailyUsageRecord()
         _uiState.update { it.copy(quotaStatus = AiDailyQuotaPolicy.evaluate(record)) }
+    }
+
+    private fun syncAndObserveCloudQuota() {
+        val uid = authRepository.getCurrentUserId()?.takeIf { it.isNotBlank() } ?: return
+        val localRecord = securityPreferences?.getAiDailyUsage(uid) ?: AiDailyUsageRecord()
+        val todayKey = AiDailyQuotaPolicy.dayKeyFor()
+        if (localRecord.dayKey != todayKey) {
+            _uiState.update { it.copy(isSyncingQuota = true) }
+        }
+
+        viewModelScope.launch {
+            try {
+                syncQuotaWithServer(uid)
+            } finally {
+                _uiState.update { it.copy(isSyncingQuota = false) }
+            }
+        }
+
+        viewModelScope.launch {
+            aiQuotaRepository.observeQuota(uid)
+                .catch { }
+                .collect { remote ->
+                    if (remote != null) {
+                        val latestLocal = securityPreferences?.getAiDailyUsage(uid) ?: AiDailyUsageRecord()
+                        val merged = AiDailyQuotaPolicy.merge(remote, latestLocal)
+                        securityPreferences?.saveAiDailyUsage(uid, merged)
+                        _uiState.update {
+                            it.copy(
+                                quotaStatus = AiDailyQuotaPolicy.evaluate(merged),
+                                isSyncingQuota = false,
+                                quotaSyncError = null
+                            )
+                        }
+                    }
+                }
+        }
+    }
+
+    private suspend fun syncQuotaWithServer(uid: String): AiDailyUsageRecord {
+        val localRecord = securityPreferences?.getAiDailyUsage(uid) ?: AiDailyUsageRecord()
+        if (uid.isBlank() || uid == "guest") return localRecord
+        val serverResult = aiQuotaRepository.fetchServerQuota(uid)
+        val remote = serverResult.getOrNull()
+        val merged = if (serverResult.isSuccess) {
+            val combined = AiDailyQuotaPolicy.merge(remote ?: AiDailyUsageRecord(), localRecord)
+            securityPreferences?.saveAiDailyUsage(uid, combined)
+            var pushError: AiQuotaSyncError? = null
+            if (AiDailyQuotaPolicy.isHigherUsageForToday(localRecord, remote)) {
+                val pushResult = aiQuotaRepository.pushLocalIfHigher(uid, localRecord)
+                if (pushResult.isFailure) {
+                    pushError = AiDailyQuotaRepository.classifyError(pushResult.exceptionOrNull())
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    quotaStatus = AiDailyQuotaPolicy.evaluate(combined),
+                    quotaSyncError = pushError
+                )
+            }
+            combined
+        } else {
+            val err = AiDailyQuotaRepository.classifyError(serverResult.exceptionOrNull())
+            _uiState.update { it.copy(quotaSyncError = err) }
+            localRecord
+        }
+        return merged
     }
 
     private fun observeChatHistory() {
@@ -198,7 +271,7 @@ class AiAssistantViewModel(
 
     fun sendMessage(rawPrompt: String) {
         val currentState = _uiState.value
-        if (currentState.isSending) return
+        if (currentState.isSending || currentState.isSyncingQuota) return
 
         val attachedBitmap = currentState.pendingScanBitmap
         val trimmedPrompt = rawPrompt.trim()
@@ -206,28 +279,6 @@ class AiAssistantViewModel(
 
         val uid = currentUserId
         val dao = aiChatDao
-        val currentRecord = securityPreferences?.getAiDailyUsage(uid) ?: AiDailyUsageRecord()
-        val preflightQuota = AiDailyQuotaPolicy.evaluate(currentRecord)
-        if (!preflightQuota.canSend) {
-            val exhaustedMsg = AppLanguageManager.tr(
-                "Daily AI quota reached (${preflightQuota.requestLimit} requests / ${preflightQuota.tokenLimit} tokens used today). Your quota resets tomorrow.",
-                "आज की दैनिक AI सीमा पूरी हो गई है (${preflightQuota.requestLimit} प्रश्न / ${preflightQuota.tokenLimit} टोकन)। आपका कोटा कल रीसेट होगा।"
-            )
-            _uiState.update { it.copy(quotaStatus = preflightQuota, errorMessage = exhaustedMsg) }
-            viewModelScope.launch {
-                dao?.insertMessage(
-                    AiChatMessageEntity(
-                        userId = uid,
-                        role = AiChatMessageEntity.ROLE_ASSISTANT,
-                        text = exhaustedMsg,
-                        isError = true,
-                        createdAt = System.currentTimeMillis()
-                    )
-                )
-            }
-            return
-        }
-
         val language = AppLanguageManager.currentLanguage
         val displayUserText = if (trimmedPrompt.isNotBlank()) {
             trimmedPrompt
@@ -241,13 +292,36 @@ class AiAssistantViewModel(
         _uiState.update {
             it.copy(
                 isSending = true,
-                pendingScanBitmap = null,
                 errorMessage = null
             )
         }
 
         viewModelScope.launch {
             try {
+                // Always verify authoritative cloud quota on the server before calling Gemini
+                // so uninstall/reinstall or cleared app data cannot bypass the daily limit.
+                val currentRecord = syncQuotaWithServer(uid)
+                val preflightQuota = AiDailyQuotaPolicy.evaluate(currentRecord)
+                if (!preflightQuota.canSend) {
+                    val exhaustedMsg = AppLanguageManager.tr(
+                        "Daily AI quota reached (${preflightQuota.requestLimit} requests / ${preflightQuota.tokenLimit} tokens used today). Your quota resets tomorrow.",
+                        "आज की दैनिक AI सीमा पूरी हो गई है (${preflightQuota.requestLimit} प्रश्न / ${preflightQuota.tokenLimit} टोकन)। आपका कोटा कल रीसेट होगा।"
+                    )
+                    _uiState.update { it.copy(quotaStatus = preflightQuota, errorMessage = exhaustedMsg) }
+                    dao?.insertMessage(
+                        AiChatMessageEntity(
+                            userId = uid,
+                            role = AiChatMessageEntity.ROLE_ASSISTANT,
+                            text = exhaustedMsg,
+                            isError = true,
+                            createdAt = System.currentTimeMillis()
+                        )
+                    )
+                    return@launch
+                }
+
+                _uiState.update { it.copy(pendingScanBitmap = null) }
+
                 val recentHistory = dao?.getRecentMessages(uid, limit = 10)?.reversed().orEmpty()
 
                 dao?.insertMessage(
@@ -295,16 +369,36 @@ class AiAssistantViewModel(
                             )
                         )
 
-                        var updatedRecord = AiDailyQuotaPolicy.recordSuccess(
-                            record = currentRecord,
+                        val commitOutcome = aiQuotaRepository.commitUsageSuccess(
+                            userId = uid,
+                            localFallback = currentRecord,
                             tokensConsumed = parsed.tokensUsed
                         )
-                        var updatedQuota = AiDailyQuotaPolicy.evaluate(updatedRecord)
-                        if ((updatedQuota.level == AiQuotaLevel.LOW || updatedQuota.level == AiQuotaLevel.EXHAUSTED) &&
-                            !updatedRecord.lowWarningShownForDay
-                        ) {
-                            updatedRecord = AiDailyQuotaPolicy.markLowWarningShown(updatedRecord)
-                            updatedQuota = AiDailyQuotaPolicy.evaluate(updatedRecord)
+                        val commitSyncError = if (commitOutcome.isFailure) {
+                            AiDailyQuotaRepository.classifyError(commitOutcome.exceptionOrNull())
+                        } else {
+                            null
+                        }
+                        val commitResult = commitOutcome.getOrElse {
+                            var localNext = AiDailyQuotaPolicy.recordSuccess(
+                                record = currentRecord,
+                                tokensConsumed = parsed.tokensUsed
+                            )
+                            val localStatus = AiDailyQuotaPolicy.evaluate(localNext)
+                            val warn = (localStatus.level == AiQuotaLevel.LOW || localStatus.level == AiQuotaLevel.EXHAUSTED) &&
+                                !localNext.lowWarningShownForDay
+                            if (warn) {
+                                localNext = AiDailyQuotaPolicy.markLowWarningShown(localNext)
+                            }
+                            AiQuotaCommitResult(
+                                record = localNext,
+                                shouldShowLowWarning = warn
+                            )
+                        }
+
+                        val updatedRecord = commitResult.record
+                        val updatedQuota = AiDailyQuotaPolicy.evaluate(updatedRecord)
+                        if (commitResult.shouldShowLowWarning) {
                             val warningMsg = if (updatedQuota.level == AiQuotaLevel.EXHAUSTED) {
                                 if (language == AppLanguage.HINDI) {
                                     "⚠️ आज की दैनिक AI टोकन सीमा समाप्त हो गई है। अब आप कल फिर से AI का उपयोग कर पाएंगे।"
@@ -328,14 +422,31 @@ class AiAssistantViewModel(
                             )
                         }
                         securityPreferences?.saveAiDailyUsage(uid, updatedRecord)
-                        _uiState.update { it.copy(quotaStatus = updatedQuota) }
+                        _uiState.update {
+                            it.copy(
+                                quotaStatus = updatedQuota,
+                                quotaSyncError = commitSyncError
+                            )
+                        }
                     },
                     onFailure = { error ->
                         val msgLower = (error.message ?: "").lowercase()
                         if (msgLower.contains("rate limit") || msgLower.contains("quota") || msgLower.contains("429")) {
-                            val exhaustedRecord = AiDailyQuotaPolicy.markExhausted(currentRecord)
+                            val exhaustedOutcome = aiQuotaRepository.commitExhausted(uid, currentRecord)
+                            val exhaustedSyncError = if (exhaustedOutcome.isFailure) {
+                                AiDailyQuotaRepository.classifyError(exhaustedOutcome.exceptionOrNull())
+                            } else {
+                                null
+                            }
+                            val exhaustedRecord = exhaustedOutcome
+                                .getOrElse { AiDailyQuotaPolicy.markExhausted(currentRecord) }
                             securityPreferences?.saveAiDailyUsage(uid, exhaustedRecord)
-                            _uiState.update { it.copy(quotaStatus = AiDailyQuotaPolicy.evaluate(exhaustedRecord)) }
+                            _uiState.update {
+                                it.copy(
+                                    quotaStatus = AiDailyQuotaPolicy.evaluate(exhaustedRecord),
+                                    quotaSyncError = exhaustedSyncError
+                                )
+                            }
                         }
                         val friendlyMsg = error.message ?: AppLanguageManager.tr(
                             "Unable to reach MedMate AI right now.",

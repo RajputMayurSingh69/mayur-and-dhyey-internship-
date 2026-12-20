@@ -10,6 +10,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,6 +79,7 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.ChevronAccordion
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.medMateSharedBounds
+import com.example.mayuranddhyeyinternshipproject.ui.components.floatingMotion
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
@@ -322,6 +326,7 @@ fun MedicineInfoDetailScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(150.dp)
+                                        .floatingMotion(amplitudeDp = 8.dp, durationMs = 4000)
                                         .medMateSharedBounds(key = "drug-shot-$medicineId")
                                         .clip(photoShape)
                                         .background(palette.inputBackground, photoShape)
@@ -827,13 +832,25 @@ private fun SafeUseVideosCard(
         )
         Spacer(modifier = Modifier.height(10.dp))
         videos.forEachIndexed { index, video ->
+            val vidInteraction = remember { MutableInteractionSource() }
+            val vidPressed by vidInteraction.collectIsPressedAsState()
+            val slideX by androidx.compose.animation.core.animateDpAsState(
+                targetValue = if (vidPressed) 4.dp else 0.dp,
+                animationSpec = tween(durationMillis = 180),
+                label = "vidSlide_$index"
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer { translationX = slideX.toPx() }
                     .clip(RoundedCornerShape(14.dp))
                     .background(palette.inputBackground)
                     .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
-                    .clickable { onVideoClick(video) }
+                    .clickable(
+                        interactionSource = vidInteraction,
+                        indication = androidx.compose.material3.ripple(),
+                        onClick = { onVideoClick(video) }
+                    )
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

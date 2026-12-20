@@ -330,22 +330,56 @@ fun DoseRow(
         label = "doseRowBg"
     )
     val checkProgress = remember { Animatable(if (isTaken) 1f else 0f) }
+    val rowBounce = remember { Animatable(1f) }
+    var wasTaken by remember { mutableStateOf(isTaken) }
 
     LaunchedEffect(isTaken) {
+        val newlyTaken = isTaken && !wasTaken
+        wasTaken = isTaken
         if (isTaken) {
             if (reducedMotion) {
                 checkProgress.snapTo(1f)
+                rowBounce.snapTo(1f)
             } else {
                 checkProgress.snapTo(0f)
                 checkProgress.animateTo(1f, tween(durationMillis = 500, easing = FastOutSlowInEasing))
+                if (newlyTaken) {
+                    rowBounce.snapTo(0.92f)
+                    rowBounce.animateTo(
+                        1f,
+                        spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium)
+                    )
+                }
             }
         } else {
             checkProgress.snapTo(0f)
+            rowBounce.snapTo(1f)
         }
     }
 
+    val animateBadgeGlow = isTaken && LocalAnimationsActive.current && !reducedMotion
+    val badgeGlowAlphaState = if (animateBadgeGlow) {
+        val inf = rememberInfiniteTransition(label = "takenSoftGlow")
+        inf.animateFloat(
+            initialValue = 0.14f,
+            targetValue = 0.28f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "takenGlowA"
+        )
+    } else {
+        null
+    }
+
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = rowBounce.value
+                scaleY = rowBounce.value
+            },
         shape = RoundedCornerShape(18.dp),
         color = bgColor,
         border = BorderStroke(
@@ -407,8 +441,17 @@ fun DoseRow(
             if (isTaken) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = palette.inputBackground,
-                    border = BorderStroke(1.dp, palette.cardBorder)
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, Color(0x5510B981)),
+                    modifier = Modifier.drawWithCache {
+                        val cr = CornerRadius(14.dp.toPx(), 14.dp.toPx())
+                        onDrawBehind {
+                            drawRoundRect(
+                                color = Color(0xFF10B981).copy(alpha = badgeGlowAlphaState?.value ?: 0.16f),
+                                cornerRadius = cr
+                            )
+                        }
+                    }
                 ) {
                     Row(
                         modifier = Modifier
@@ -558,7 +601,7 @@ fun EcgWave(
     height: Dp = 56.dp
 ) {
     val animate = LocalAnimationsActive.current && !LocalReducedMotion.current
-    val loopProgress = if (animate) {
+    val loopProgressState = if (animate) {
         val infiniteTransition = rememberInfiniteTransition(label = "ecgCycle")
         infiniteTransition.animateFloat(
             initialValue = 0f,
@@ -568,9 +611,9 @@ fun EcgWave(
                 repeatMode = RepeatMode.Restart
             ),
             label = "ecgPhase"
-        ).value
+        )
     } else {
-        0.52f
+        null
     }
 
     Spacer(
@@ -605,21 +648,30 @@ fun EcgWave(
                 onDrawBehind {
                     drawPath(path = ecgPath, color = baselineColor, style = baseStroke)
 
-                    val p = loopProgress
-                    val clipBounds: Pair<Float, Float>? = when {
-                        p < 0.45f -> 0f to (w * (p / 0.45f).coerceIn(0f, 1f))
-                        p < 0.62f -> 0f to w
-                        p < 0.84f -> (w * ((p - 0.62f) / 0.22f).coerceIn(0f, 1f)) to w
-                        else -> null
+                    val p = loopProgressState?.value ?: 0.52f
+                    val clipLeft: Float
+                    val clipRight: Float
+                    when {
+                        p < 0.45f -> {
+                            clipLeft = 0f
+                            clipRight = w * (p / 0.45f).coerceIn(0f, 1f)
+                        }
+                        p < 0.62f -> {
+                            clipLeft = 0f
+                            clipRight = w
+                        }
+                        p < 0.84f -> {
+                            clipLeft = w * ((p - 0.62f) / 0.22f).coerceIn(0f, 1f)
+                            clipRight = w
+                        }
+                        else -> {
+                            clipLeft = 0f
+                            clipRight = 0f
+                        }
                     }
 
-                    if (clipBounds != null && clipBounds.second > clipBounds.first) {
-                        clipRect(
-                            left = clipBounds.first,
-                            top = 0f,
-                            right = clipBounds.second,
-                            bottom = h
-                        ) {
+                    if (clipRight > clipLeft) {
+                        clipRect(left = clipLeft, top = 0f, right = clipRight, bottom = h) {
                             drawPath(path = ecgPath, color = waveColor, style = frontStroke)
                         }
                     }
@@ -862,7 +914,7 @@ fun Skeleton(
 ) {
     val palette = MedMateColors.current
     val animate = LocalAnimationsActive.current && !LocalReducedMotion.current
-    val shimmerOffset = if (animate) {
+    val shimmerState = if (animate) {
         val inf = rememberInfiniteTransition(label = "skelShimmer")
         inf.animateFloat(
             initialValue = -0.4f,
@@ -872,9 +924,9 @@ fun Skeleton(
                 repeatMode = RepeatMode.Restart
             ),
             label = "skelX"
-        ).value
+        )
     } else {
-        0.5f
+        null
     }
 
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
@@ -888,18 +940,17 @@ fun Skeleton(
             .drawWithCache {
                 val baseColor = palette.inputBackground
                 val hiColor = Color.White.copy(alpha = if (palette.isDark) 0.10f else 0.60f)
+                val band = size.width * 0.45f
+                val brush = Brush.linearGradient(
+                    colors = listOf(Color.Transparent, hiColor, Color.Transparent),
+                    start = Offset.Zero,
+                    end = Offset(band, size.height)
+                )
                 onDrawBehind {
                     drawRect(baseColor)
-                    if (animate) {
-                        val band = size.width * 0.45f
-                        val x = (size.width + band) * shimmerOffset - band
-                        drawRect(
-                            brush = Brush.linearGradient(
-                                colors = listOf(Color.Transparent, hiColor, Color.Transparent),
-                                start = Offset(x, 0f),
-                                end = Offset(x + band, size.height)
-                            )
-                        )
+                    if (shimmerState != null) {
+                        val x = (size.width + band) * shimmerState.value - band
+                        drawRect(brush = brush, topLeft = Offset(x, 0f), size = Size(band, size.height))
                     }
                 }
             }

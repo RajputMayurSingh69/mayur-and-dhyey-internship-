@@ -209,7 +209,7 @@ fun NotificationScreen(
                         contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(notifications, key = { it.id }) { item ->
+                        items(notifications, key = { it.id }, contentType = { "notification_card" }) { item ->
                             androidx.compose.foundation.layout.Box(modifier = Modifier.animateItem()) {
                                 NotificationItemCard(
                                     notification = item,

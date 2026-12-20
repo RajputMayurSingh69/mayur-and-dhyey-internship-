@@ -42,16 +42,76 @@ object AiDailyQuotaPolicy {
     const val DAILY_TOKEN_LIMIT = 40_000
     const val LOW_QUOTA_THRESHOLD_FRACTION = 0.25f
 
-    fun dayKeyFor(nowMillis: Long = System.currentTimeMillis(), timeZone: TimeZone = TimeZone.getDefault()): String {
+    /**
+     * UTC timezone ensures day rollover matches Firestore server `request.time`
+     * so changing the device timezone or date cannot reset the daily quota.
+     */
+    val UTC_TIME_ZONE: TimeZone
+        get() = TimeZone.getTimeZone("UTC")
+
+    fun dayKeyFor(
+        nowMillis: Long = System.currentTimeMillis(),
+        timeZone: TimeZone = UTC_TIME_ZONE
+    ): String {
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         fmt.timeZone = timeZone
         return fmt.format(Date(nowMillis))
     }
 
+    /**
+     * Merges two usage records (e.g., local cache and Firestore cloud state) by keeping
+     * the highest usage counters for the current day so an empty/reinstalled local cache
+     * can never overwrite or lower cloud usage.
+     */
+    fun merge(
+        primary: AiDailyUsageRecord,
+        secondary: AiDailyUsageRecord,
+        nowMillis: Long = System.currentTimeMillis(),
+        timeZone: TimeZone = UTC_TIME_ZONE
+    ): AiDailyUsageRecord {
+        val todayKey = dayKeyFor(nowMillis, timeZone)
+        val pToday = primary.dayKey == todayKey
+        val sToday = secondary.dayKey == todayKey
+        val reqUsed = maxOf(
+            if (pToday) primary.requestsUsed.coerceAtLeast(0) else 0,
+            if (sToday) secondary.requestsUsed.coerceAtLeast(0) else 0
+        )
+        val tokUsed = maxOf(
+            if (pToday) primary.tokensUsed.coerceAtLeast(0) else 0,
+            if (sToday) secondary.tokensUsed.coerceAtLeast(0) else 0
+        )
+        val warned = (pToday && primary.lowWarningShownForDay) ||
+            (sToday && secondary.lowWarningShownForDay)
+        return AiDailyUsageRecord(
+            dayKey = todayKey,
+            requestsUsed = reqUsed,
+            tokensUsed = tokUsed,
+            lowWarningShownForDay = warned
+        )
+    }
+
+    fun isHigherUsageForToday(
+        candidate: AiDailyUsageRecord,
+        baseline: AiDailyUsageRecord?,
+        nowMillis: Long = System.currentTimeMillis(),
+        timeZone: TimeZone = UTC_TIME_ZONE
+    ): Boolean {
+        val todayKey = dayKeyFor(nowMillis, timeZone)
+        if (candidate.dayKey != todayKey) return false
+        val hasAnyUsage = candidate.requestsUsed > 0 ||
+            candidate.tokensUsed > 0 ||
+            candidate.lowWarningShownForDay
+        if (!hasAnyUsage) return false
+        if (baseline == null || baseline.dayKey != todayKey) return true
+        return candidate.requestsUsed > baseline.requestsUsed ||
+            candidate.tokensUsed > baseline.tokensUsed ||
+            (candidate.lowWarningShownForDay && !baseline.lowWarningShownForDay)
+    }
+
     fun evaluate(
         record: AiDailyUsageRecord,
         nowMillis: Long = System.currentTimeMillis(),
-        timeZone: TimeZone = TimeZone.getDefault()
+        timeZone: TimeZone = UTC_TIME_ZONE
     ): AiQuotaStatus {
         val todayKey = dayKeyFor(nowMillis, timeZone)
         val isToday = record.dayKey == todayKey
@@ -91,7 +151,7 @@ object AiDailyQuotaPolicy {
         record: AiDailyUsageRecord,
         tokensConsumed: Int,
         nowMillis: Long = System.currentTimeMillis(),
-        timeZone: TimeZone = TimeZone.getDefault()
+        timeZone: TimeZone = UTC_TIME_ZONE
     ): AiDailyUsageRecord {
         val todayKey = dayKeyFor(nowMillis, timeZone)
         val baseReq = if (record.dayKey == todayKey) record.requestsUsed.coerceAtLeast(0) else 0
@@ -108,12 +168,15 @@ object AiDailyQuotaPolicy {
     fun markExhausted(
         record: AiDailyUsageRecord,
         nowMillis: Long = System.currentTimeMillis(),
-        timeZone: TimeZone = TimeZone.getDefault()
+        timeZone: TimeZone = UTC_TIME_ZONE
     ): AiDailyUsageRecord {
         val todayKey = dayKeyFor(nowMillis, timeZone)
         return AiDailyUsageRecord(
             dayKey = todayKey,
-            requestsUsed = DAILY_REQUEST_LIMIT,
+            requestsUsed = maxOf(
+                if (record.dayKey == todayKey) record.requestsUsed else 0,
+                DAILY_REQUEST_LIMIT
+            ),
             tokensUsed = maxOf(
                 if (record.dayKey == todayKey) record.tokensUsed else 0,
                 DAILY_TOKEN_LIMIT
@@ -125,7 +188,7 @@ object AiDailyQuotaPolicy {
     fun markLowWarningShown(
         record: AiDailyUsageRecord,
         nowMillis: Long = System.currentTimeMillis(),
-        timeZone: TimeZone = TimeZone.getDefault()
+        timeZone: TimeZone = UTC_TIME_ZONE
     ): AiDailyUsageRecord {
         val todayKey = dayKeyFor(nowMillis, timeZone)
         return if (record.dayKey == todayKey) {

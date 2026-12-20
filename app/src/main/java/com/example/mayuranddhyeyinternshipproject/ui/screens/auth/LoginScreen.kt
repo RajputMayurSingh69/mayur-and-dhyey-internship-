@@ -4,12 +4,19 @@ import android.app.Activity
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -71,7 +78,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -94,7 +103,12 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBac
 import com.example.mayuranddhyeyinternshipproject.ui.components.GoogleButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
 import com.example.mayuranddhyeyinternshipproject.ui.components.SegmentedControl
+import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
 import com.example.mayuranddhyeyinternshipproject.ui.components.floatingMotion
+import com.example.mayuranddhyeyinternshipproject.ui.components.rememberShakeController
+import com.example.mayuranddhyeyinternshipproject.ui.components.shakeOnTrigger
+import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
+import com.example.mayuranddhyeyinternshipproject.ui.motion.rememberFocusedIconScaleState
 import com.example.mayuranddhyeyinternshipproject.ui.components.auroraFocusRing
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
@@ -697,61 +711,76 @@ fun LoginScreen(
                 .imePadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(26.dp))
 
-            // MedMate Logo Header (gentle floatY matching reference HTML)
-            EmeraldIconBox(
-                size = 72.dp,
-                cornerRadius = 22.dp,
-                containerColor = palette.accentSoft,
-                borderColor = palette.cardBorder,
-                glowColor = palette.buttonGlow.copy(alpha = 0.45f),
-                modifier = Modifier.floatingMotion(amplitudeDp = 6.dp, durationMs = 4000)
+            // 1. Floating MedMate App Logo (88dp, 26dp radius, 3600ms floatY via graphicsLayer ONLY)
+            val logoBrush = remember(palette.isDark) {
+                Brush.linearGradient(
+                    colors = if (palette.isDark) {
+                        listOf(Color(0x400F766E), Color(0x1A14B8A6))
+                    } else {
+                        listOf(Color(0x330F766E), Color(0x1414B8A6))
+                    }
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(88.dp)
+                    .floatingMotion(amplitudeDp = 6.dp, durationMs = 3600)
+                    .background(logoBrush, RoundedCornerShape(26.dp))
+                    .border(1.dp, palette.accent.copy(alpha = 0.25f), RoundedCornerShape(26.dp)),
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Medication,
-                    contentDescription = null,
+                    contentDescription = "MedMate",
                     tint = palette.accent,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(42.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            Text(
-                text = "MedMate",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.ExtraBold
-                ),
-                color = palette.textPrimary
-            )
+            // 2. Title & Subtitle with subtle entrance reveal
+            ScreenRevealItem(index = 0) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "MedMate",
+                        style = MaterialTheme.typography.displayMedium.copy(
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 28.sp
+                        ),
+                        color = palette.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = tr("Your daily medicine & wellness companion", "आपका दैनिक दवाई और स्वास्थ्य साथी"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary
+                    )
+                }
+            }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            Text(
-                text = tr("Your daily medicine & wellness companion", "आपका दैनिक दवाई और स्वास्थ्य साथी"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.textSecondary
-            )
+            // 3. Sliding Emerald Pill Segmented Toggle: [ Sign In ] [ Create Account ]
+            ScreenRevealItem(index = 1) {
+                SegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.sign_in),
+                        tr("Create Account", "खाता बनाएं")
+                    ),
+                    selectedIndex = if (selectedTab == AuthTab.SIGN_IN) 0 else 1,
+                    onSelect = { idx ->
+                        selectedTab = if (idx == 0) AuthTab.SIGN_IN else AuthTab.CREATE_ACCOUNT
+                        authViewModel.clearError()
+                        authViewModel.clearInfo()
+                    }
+                )
+            }
 
             Spacer(modifier = Modifier.height(22.dp))
-
-            // Tab-like Segmented Bar: [ Sign In ] [ Create Account ]
-            SegmentedControl(
-                options = listOf(
-                    stringResource(R.string.sign_in),
-                    tr("Create Account", "खाता बनाएं")
-                ),
-                selectedIndex = if (selectedTab == AuthTab.SIGN_IN) 0 else 1,
-                onSelect = { idx ->
-                    selectedTab = if (idx == 0) AuthTab.SIGN_IN else AuthTab.CREATE_ACCOUNT
-                    authViewModel.clearError()
-                    authViewModel.clearInfo()
-                }
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
 
             // Error Banner (Red)
             AnimatedVisibility(
@@ -806,115 +835,175 @@ fun LoginScreen(
                 }
             }
 
-            // FORM CONTENT BASED ON SELECTED TAB
-            if (selectedTab == AuthTab.SIGN_IN) {
+            val signInShake = rememberShakeController()
+            val signUpShake = rememberShakeController()
+            LaunchedEffect(uiState.errorMessage) {
+                if (uiState.errorMessage != null) {
+                    if (selectedTab == AuthTab.SIGN_IN) signInShake.trigger() else signUpShake.trigger()
+                }
+            }
+
+            // Smooth AnimatedContent switch between Sign In and Create Account forms
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    (fadeIn(tween(260, easing = FastOutSlowInEasing)) +
+                        slideInVertically(tween(280, easing = FastOutSlowInEasing)) { 22 }) togetherWith
+                        (fadeOut(tween(180)) +
+                            slideOutVertically(tween(200)) { -16 })
+                },
+                label = "authFormSwitch"
+            ) { activeTab ->
+            Column(modifier = Modifier.fillMaxWidth()) {
+            if (activeTab == AuthTab.SIGN_IN) {
                 // ==================== SIGN IN FORM ====================
                 val emailInteraction = remember { MutableInteractionSource() }
                 val emailFocused by emailInteraction.collectIsFocusedAsState()
+                val emailIconScale = rememberFocusedIconScaleState(emailFocused)
                 val passInteraction = remember { MutableInteractionSource() }
                 val passFocused by passInteraction.collectIsFocusedAsState()
+                val passIconScale = rememberFocusedIconScaleState(passFocused)
 
-                OutlinedTextField(
-                    value = signInEmail,
-                    onValueChange = {
-                        signInEmail = it
-                        authViewModel.clearError()
-                        authViewModel.clearInfo()
-                    },
-                    interactionSource = emailInteraction,
-                    label = { Text(stringResource(R.string.email_hint)) },
-                    placeholder = { Text("example@gmail.com") },
-                    leadingIcon = {
-                        Icon(Icons.Default.Email, contentDescription = null, tint = palette.accent)
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = fieldColors,
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .auroraFocusRing(emailFocused)
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                OutlinedTextField(
-                    value = signInPassword,
-                    onValueChange = {
-                        signInPassword = it
-                        authViewModel.clearError()
-                        authViewModel.clearInfo()
-                    },
-                    interactionSource = passInteraction,
-                    label = { Text(tr("Password", "पासवर्ड")) },
-                    leadingIcon = {
-                        Icon(Icons.Default.Lock, contentDescription = null, tint = palette.accent)
-                    },
-                    trailingIcon = {
-                        IconButton(onClick = { signInPasswordVisible = !signInPasswordVisible }) {
-                            Icon(
-                                imageVector = if (signInPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                contentDescription = if (signInPasswordVisible) {
-                                    tr("Hide password", "पासवर्ड छुपाएं")
-                                } else {
-                                    tr("Show password", "पासवर्ड दिखाएं")
-                                },
-                                tint = palette.textSecondary
-                            )
-                        }
-                    },
-                    visualTransformation = if (signInPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            focusManager.clearFocus()
-                            if (signInEmail.isNotBlank() && signInPassword.isNotBlank()) {
-                                authViewModel.signIn(signInEmail, signInPassword, context = context)
-                            }
-                        }
-                    ),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = fieldColors,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .auroraFocusRing(passFocused)
-                )
-
-                // 2C: Forgot Password Link
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+                        .shakeOnTrigger(signInShake)
                 ) {
-                    TextButton(onClick = {
-                        forgotEmail = signInEmail
-                        showForgotPasswordDialog = true
-                    }) {
-                        Text(
-                            text = tr("Forgot password?", "पासवर्ड भूल गए?"),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontSize = 13.sp,
-                                color = palette.accent,
-                                fontWeight = FontWeight.SemiBold
+                    OutlinedTextField(
+                        value = signInEmail,
+                        onValueChange = {
+                            signInEmail = it
+                            authViewModel.clearError()
+                            authViewModel.clearInfo()
+                        },
+                        interactionSource = emailInteraction,
+                        label = { Text(stringResource(R.string.email_hint)) },
+                        placeholder = { Text("example@gmail.com") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Email,
+                                contentDescription = null,
+                                tint = palette.accent,
+                                modifier = Modifier.graphicsLayer {
+                                    val s = emailIconScale.value
+                                    scaleX = s
+                                    scaleY = s
+                                }
                             )
-                        )
-                    }
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = fieldColors,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .auroraFocusRing(emailFocused)
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    OutlinedTextField(
+                        value = signInPassword,
+                        onValueChange = {
+                            signInPassword = it
+                            authViewModel.clearError()
+                            authViewModel.clearInfo()
+                        },
+                        interactionSource = passInteraction,
+                        label = { Text(tr("Password", "पासवर्ड")) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = palette.accent,
+                                modifier = Modifier.graphicsLayer {
+                                    val s = passIconScale.value
+                                    scaleX = s
+                                    scaleY = s
+                                }
+                            )
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { signInPasswordVisible = !signInPasswordVisible }) {
+                                Icon(
+                                    imageVector = if (signInPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                    contentDescription = if (signInPasswordVisible) {
+                                        tr("Hide password", "पासवर्ड छुपाएं")
+                                    } else {
+                                        tr("Show password", "पासवर्ड दिखाएं")
+                                    },
+                                    tint = palette.textSecondary
+                                )
+                            }
+                        },
+                        visualTransformation = if (signInPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                focusManager.clearFocus()
+                                if (signInEmail.isNotBlank() && signInPassword.isNotBlank()) {
+                                    authViewModel.signIn(signInEmail, signInPassword, context = context)
+                                } else {
+                                    signInShake.trigger()
+                                }
+                            }
+                        ),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = fieldColors,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .auroraFocusRing(passFocused)
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                // 2C: Forgot Password Link with subtle press scale + emerald tap glow
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Text(
+                        text = tr("Forgot password?", "पासवर्ड भूल गए?"),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 13.5.sp,
+                            color = palette.accent,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .bouncyPress(pressedScale = 0.94f) {
+                                forgotEmail = signInEmail
+                                showForgotPasswordDialog = true
+                            }
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
 
                 EmeraldPrimaryButton(
                     text = stringResource(R.string.sign_in),
                     onClick = {
                         focusManager.clearFocus()
-                        authViewModel.signIn(signInEmail, signInPassword, context = context)
+                        if (signInEmail.isBlank() || signInPassword.isBlank()) {
+                            signInShake.trigger()
+                        } else {
+                            authViewModel.signIn(signInEmail, signInPassword, context = context)
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = signInEmail.isNotBlank() && signInPassword.isNotBlank() && !uiState.isLoading
                 )
             } else {
                 // ==================== CREATE ACCOUNT FORM ====================
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shakeOnTrigger(signUpShake)
+                ) {
                 // Full Name
                 OutlinedTextField(
                     value = signUpFullName,
@@ -932,7 +1021,7 @@ fun LoginScreen(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -954,7 +1043,7 @@ fun LoginScreen(
                     },
                     isError = dobError != null,
                     supportingText = dobError?.let { { Text(it, color = errorText) } },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = fieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -995,7 +1084,7 @@ fun LoginScreen(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1019,7 +1108,7 @@ fun LoginScreen(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1064,7 +1153,7 @@ fun LoginScreen(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1109,7 +1198,9 @@ fun LoginScreen(
                             valid = false
                         }
 
-                        if (valid && activity != null) {
+                        if (!valid) {
+                            signUpShake.trigger()
+                        } else if (activity != null) {
                             otpResendCooldown = 60
                             authViewModel.startSignUpWithPhoneOtp(
                                 activity = activity,
@@ -1124,6 +1215,9 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !uiState.isLoading
                 )
+                }
+            }
+            }
             }
 
             // Google Sign-In is only available on the Sign In tab

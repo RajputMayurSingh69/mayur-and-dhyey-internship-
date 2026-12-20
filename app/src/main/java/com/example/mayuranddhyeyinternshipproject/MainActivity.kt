@@ -8,7 +8,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,8 +77,8 @@ class MainActivity : ComponentActivity() {
 
             CompositionLocalProvider(LocalAppLanguage provides selectedLanguage) {
                 MedMateTheme(darkTheme = isDarkMode) {
-                    Surface(modifier = Modifier.fillMaxSize()) {
-                        Box(modifier = Modifier.fillMaxSize()) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) {
+                        com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMeshBackground(modifier = Modifier.fillMaxSize()) {
                             val navController = rememberNavController()
 
                             MedMateNavGraph(
@@ -160,6 +162,13 @@ class MainActivity : ComponentActivity() {
 
                             // Eye-Comfort Warm Filter overlay above all screen content (non-blocking)
                             EyeComfortWarmFilterOverlay(enabled = isEyeComfortEnabled)
+
+                            // Global Floating Toast Pill above bottom nav
+                            com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateFloatingToastHost(
+                                modifier = Modifier
+                                    .align(androidx.compose.ui.Alignment.BottomCenter)
+                                    .padding(bottom = 96.dp)
+                            )
                         }
                     }
                 }

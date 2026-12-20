@@ -99,6 +99,7 @@ import com.example.mayuranddhyeyinternshipproject.data.model.AiMedicinePrefillHo
 import com.example.mayuranddhyeyinternshipproject.data.model.ScannedMedicineDraft
 import com.example.mayuranddhyeyinternshipproject.data.repository.AiQuotaLevel
 import com.example.mayuranddhyeyinternshipproject.data.repository.AiQuotaStatus
+import com.example.mayuranddhyeyinternshipproject.data.repository.AiQuotaSyncError
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.ui.components.AppDialog
@@ -414,7 +415,11 @@ fun AiAssistantScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // Daily AI Token & Quota Bar (with automatic low-quota warning)
-                AiDailyQuotaBanner(quota = uiState.quotaStatus)
+                AiDailyQuotaBanner(
+            quota = uiState.quotaStatus,
+            isSyncingQuota = uiState.isSyncingQuota,
+            syncError = uiState.quotaSyncError
+        )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -435,7 +440,7 @@ fun AiAssistantScreen(
                             )
                         }
                     } else {
-                        items(uiState.messages, key = { it.id }) { msg ->
+                        items(uiState.messages, key = { it.id }, contentType = { if (it.isUser) "user_msg" else "ai_msg" }) { msg ->
                             AiChatBubble(
                                 message = msg,
                                 onAddScannedMedicine = { draft ->
@@ -661,6 +666,7 @@ fun AiAssistantScreen(
                     Spacer(modifier = Modifier.width(8.dp))
 
                     val canSend = uiState.quotaStatus.canSend &&
+                        !uiState.isSyncingQuota &&
                         !uiState.isSending &&
                         (inputText.isNotBlank() || uiState.pendingScanBitmap != null)
                     Box(
@@ -767,10 +773,14 @@ private fun AiTopBar(
 }
 
 @Composable
-private fun AiDailyQuotaBanner(quota: AiQuotaStatus) {
+private fun AiDailyQuotaBanner(
+    quota: AiQuotaStatus,
+    isSyncingQuota: Boolean = false,
+    syncError: AiQuotaSyncError? = null
+) {
     val palette = MedMateColors.current
-    val isLow = quota.level == AiQuotaLevel.LOW
-    val isExhausted = quota.level == AiQuotaLevel.EXHAUSTED
+    val isLow = !isSyncingQuota && quota.level == AiQuotaLevel.LOW
+    val isExhausted = !isSyncingQuota && quota.level == AiQuotaLevel.EXHAUSTED
     val statusColor = when {
         isExhausted -> if (palette.isDark) Color(0xFFFCA5A5) else StatusError
         isLow -> palette.refillWarningText
@@ -813,19 +823,30 @@ private fun AiDailyQuotaBanner(quota: AiQuotaStatus) {
                     Spacer(modifier = Modifier.width(5.dp))
                 }
                 Text(
-                    text = tr(
-                        "Daily AI Quota: ${quota.requestsRemaining}/${quota.requestLimit} left",
-                        "दैनिक AI कोटा: ${quota.requestsRemaining}/${quota.requestLimit} शेष"
-                    ),
+                    text = if (isSyncingQuota) {
+                        tr(
+                            "Syncing daily AI quota...",
+                            "दैनिक AI कोटा सिंक हो रहा है..."
+                        )
+                    } else {
+                        tr(
+                            "Daily AI Quota: ${quota.requestsRemaining}/${quota.requestLimit} left",
+                            "दैनिक AI कोटा: ${quota.requestsRemaining}/${quota.requestLimit} शेष"
+                        )
+                    },
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = if (isLow || isExhausted) statusColor else palette.textPrimary
                 )
             }
             Text(
-                text = tr(
-                    "${quota.tokensRemaining} / ${quota.tokenLimit} tok",
-                    "${quota.tokensRemaining} / ${quota.tokenLimit} टोकन"
-                ),
+                text = if (isSyncingQuota) {
+                    tr("Please wait...", "कृपया प्रतीक्षा करें...")
+                } else {
+                    tr(
+                        "${quota.tokensRemaining} / ${quota.tokenLimit} tok",
+                        "${quota.tokensRemaining} / ${quota.tokenLimit} टोकन"
+                    )
+                },
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = palette.textSecondary
             )
@@ -865,6 +886,32 @@ private fun AiDailyQuotaBanner(quota: AiQuotaStatus) {
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = statusColor
+            )
+        }
+        if (syncError != null && !isSyncingQuota) {
+            Spacer(modifier = Modifier.height(4.dp))
+            val syncWarningText = when (syncError) {
+                AiQuotaSyncError.PERMISSION_DENIED -> tr(
+                    "Cloud quota sync blocked — publish latest Firestore rules.",
+                    "क्लाउड कोटा सिंक ब्लॉक है — नवीनतम Firestore नियम प्रकाशित करें।"
+                )
+                AiQuotaSyncError.NETWORK_OR_TIMEOUT -> tr(
+                    "Cloud quota offline — will sync when online.",
+                    "क्लाउड कोटा ऑफ़लाइन है — ऑनलाइन होने पर सिंक होगा।"
+                )
+                AiQuotaSyncError.UNKNOWN -> tr(
+                    "Cloud quota sync unavailable right now.",
+                    "क्लाउड कोटा सिंक अभी उपलब्ध नहीं है।"
+                )
+            }
+            Text(
+                text = syncWarningText,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (syncError == AiQuotaSyncError.PERMISSION_DENIED) {
+                    if (palette.isDark) Color(0xFFFCA5A5) else StatusError
+                } else {
+                    palette.refillWarningText
+                }
             )
         }
     }
@@ -1149,40 +1196,21 @@ private fun AiThinkingBubble() {
     val palette = MedMateColors.current
     val animate = com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive.current && !LocalReducedMotion.current
 
-    val d0: Float
-    val d1: Float
-    val d2: Float
-    if (animate) {
+    val dotStates = if (animate) {
         val inf = rememberInfiniteTransition(label = "aiTypingDots")
-        d0 = inf.animateFloat(
-            initialValue = 0f,
-            targetValue = -1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 550, delayMillis = 0, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "dot_0"
-        ).value
-        d1 = inf.animateFloat(
-            initialValue = 0f,
-            targetValue = -1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 550, delayMillis = 150, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "dot_1"
-        ).value
-        d2 = inf.animateFloat(
-            initialValue = 0f,
-            targetValue = -1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 550, delayMillis = 300, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "dot_2"
-        ).value
+        List(3) { i ->
+            inf.animateFloat(
+                initialValue = 0f,
+                targetValue = -1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 550, delayMillis = i * 150, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "dot_$i"
+            )
+        }
     } else {
-        d0 = 0f; d1 = 0f; d2 = 0f
+        emptyList()
     }
 
     Row(
@@ -1198,11 +1226,12 @@ private fun AiThinkingBubble() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                listOf(d0, d1, d2).forEach { frac ->
+                for (i in 0 until 3) {
+                    val state = dotStates.getOrNull(i)
                     Box(
                         modifier = Modifier
                             .size(7.dp)
-                            .graphicsLayer { translationY = frac * 5f }
+                            .graphicsLayer { translationY = (state?.value ?: 0f) * 5f }
                             .background(palette.textSecondary, CircleShape)
                     )
                 }

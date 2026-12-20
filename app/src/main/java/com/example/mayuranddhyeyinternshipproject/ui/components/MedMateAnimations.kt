@@ -234,11 +234,11 @@ fun ScreenRevealItem(
  */
 fun Modifier.floatingMotion(
     amplitudeDp: Dp = 6.dp,
-    durationMs: Int = 4000
+    durationMs: Int = 3600
 ): Modifier = composed {
     val animate = LocalAnimationsActive.current && !LocalReducedMotion.current
     val ampPx = with(LocalDensity.current) { amplitudeDp.toPx() }
-    val offsetY = if (animate) {
+    val offsetYState = if (animate) {
         val inf = rememberInfiniteTransition(label = "floatY")
         inf.animateFloat(
             initialValue = 0f,
@@ -248,15 +248,15 @@ fun Modifier.floatingMotion(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "floatYVal"
-        ).value
+        )
     } else {
-        0f
+        null
     }
-    graphicsLayer { translationY = offsetY }
+    graphicsLayer { translationY = offsetYState?.value ?: 0f }
 }
 
 /**
- * Lifecycle- and reduced-motion-gated pulsing indicator dot matching `@keyframes pulse` (2s).
+ * Lifecycle- and reduced-motion-gated pulsing indicator dot (ZERO recomposition per frame).
  */
 @Composable
 fun PulseDot(
@@ -265,7 +265,7 @@ fun PulseDot(
     modifier: Modifier = Modifier
 ) {
     val animate = LocalAnimationsActive.current && !LocalReducedMotion.current
-    val scale = if (animate) {
+    val scaleState = if (animate) {
         val inf = rememberInfiniteTransition(label = "pulseDot")
         inf.animateFloat(
             initialValue = 1f,
@@ -275,16 +275,17 @@ fun PulseDot(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "pulseDotScale"
-        ).value
+        )
     } else {
-        1f
+        null
     }
     Box(
         modifier = modifier
             .size(size)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val s = scaleState?.value ?: 1f
+                scaleX = s
+                scaleY = s
             }
             .background(color, CircleShape)
     )

@@ -48,6 +48,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -64,6 +66,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mayuranddhyeyinternshipproject.ui.motion.rememberEmeraldTapGlow
+import com.example.mayuranddhyeyinternshipproject.ui.motion.shimmerSheen
 import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateMotion
@@ -93,63 +97,58 @@ fun GlassCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val reducedMotion = LocalReducedMotion.current
-    val pressScale by animateFloatAsState(
-        targetValue = if (onClick != null && isPressed && !reducedMotion) 0.985f else 1f,
+    val pressScaleState = animateFloatAsState(
+        targetValue = if (onClick != null && isPressed && !reducedMotion) 0.98f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "glassCardPress"
     )
+    val surfaceElevation = if (palette.isDark) 0.dp else if (elevated) 2.dp else 1.dp
+    val highlightAlpha = if (palette.isDark) 0.08f else 0.65f
 
-    val shadowElevation = when {
-        palette.isDark -> if (elevated) 4.dp else 0.dp
-        elevated -> 6.dp
-        else -> 3.dp
-    }
-    val shadowColor = if (palette.isDark) Color.Black.copy(alpha = 0.35f) else palette.textPrimary.copy(alpha = 0.08f)
-
-    Box(
+    Surface(
         modifier = modifier
             .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
+                val s = pressScaleState.value
+                scaleX = s
+                scaleY = s
             }
+            .fillMaxWidth()
             .then(
-                if (shadowElevation > 0.dp) {
-                    Modifier.shadow(
-                        elevation = shadowElevation,
-                        shape = shape,
-                        clip = false,
-                        ambientColor = shadowColor,
-                        spotColor = shadowColor
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = rememberEmeraldTapGlow(onPrimary = false),
+                        role = Role.Button,
+                        onClick = onClick
                     )
                 } else {
                     Modifier
                 }
-            )
+            ),
+        shape = shape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        tonalElevation = 0.dp,
+        shadowElevation = surfaceElevation
     ) {
-        Surface(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .then(
-                    if (onClick != null) {
-                        Modifier.clickable(
-                            interactionSource = interactionSource,
-                            indication = androidx.compose.material3.ripple(),
-                            role = Role.Button,
-                            onClick = onClick
+                .drawWithCache {
+                    val lineBrush = Brush.horizontalGradient(
+                        listOf(Color.Transparent, Color.White.copy(alpha = highlightAlpha), Color.Transparent)
+                    )
+                    onDrawBehind {
+                        drawLine(
+                            brush = lineBrush,
+                            start = Offset(20f, 1f),
+                            end = Offset((size.width - 20f).coerceAtLeast(21f), 1f),
+                            strokeWidth = 1.dp.toPx()
                         )
-                    } else {
-                        Modifier
                     }
-                ),
-            shape = shape,
-            color = containerColor,
-            border = BorderStroke(1.dp, borderColor),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp
-        ) {
-            Column(modifier = Modifier.padding(contentPadding), content = content)
-        }
+                }
+                .padding(contentPadding),
+            content = content
+        )
     }
 }
 
@@ -189,13 +188,14 @@ fun AuroraButton(
     } else if (enabled) {
         Modifier
             .shadow(
-                elevation = 6.dp,
+                elevation = 8.dp,
                 shape = shape,
                 clip = false,
                 ambientColor = palette.buttonGlow,
                 spotColor = palette.buttonGlow
             )
             .background(palette.primaryButtonBrush, shape)
+            .shimmerSheen(enabled = true)
     } else {
         Modifier.background(palette.inputBackground, shape)
     }
@@ -218,7 +218,7 @@ fun AuroraButton(
             .then(containerModifier)
             .clickable(
                 interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(),
+                indication = rememberEmeraldTapGlow(onPrimary = !outlined && enabled),
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick
@@ -298,7 +298,7 @@ fun Chip(
             )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = androidx.compose.material3.ripple(),
+                indication = rememberEmeraldTapGlow(onPrimary = selected),
                 role = Role.Tab,
                 onClick = onClick
             )
@@ -550,37 +550,34 @@ fun SegmentedControl(
     val palette = MedMateColors.current
     val reducedMotion = LocalReducedMotion.current
 
-    val animatedIndex by animateFloatAsState(
-        targetValue = selectedIndex.toFloat(),
-        animationSpec = if (reducedMotion) {
-            tween(MedMateMotion.REDUCED_FEEDBACK_MS)
-        } else {
-            spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
-        },
-        label = "segControlSlide"
-    )
-
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = CircleShape,
+        color = palette.card,
+        border = BorderStroke(1.dp, palette.cardBorder),
+        shadowElevation = if (palette.isDark) 0.dp else 2.dp
+    ) {
     BoxWithConstraints(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (!palette.isDark) {
-                    Modifier.shadow(3.dp, CircleShape, clip = false, ambientColor = palette.cardShadow, spotColor = palette.cardShadow)
-                } else {
-                    Modifier
-                }
-            )
-            .clip(CircleShape)
-            .background(palette.card, CircleShape)
-            .border(1.dp, palette.cardBorder, CircleShape)
             .padding(5.dp)
     ) {
         val segmentWidth = if (options.isNotEmpty()) maxWidth / options.size else maxWidth
 
+        val indicatorOffsetDp by animateDpAsState(
+            targetValue = segmentWidth * selectedIndex,
+            animationSpec = if (reducedMotion) {
+                tween(MedMateMotion.REDUCED_FEEDBACK_MS)
+            } else {
+                spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow)
+            },
+            label = "segControlSlideDp"
+        )
+
         if (options.isNotEmpty()) {
             Box(
                 modifier = Modifier
-                    .offset { IntOffset((segmentWidth * animatedIndex).roundToPx(), 0) }
+                    .offset { IntOffset(indicatorOffsetDp.roundToPx(), 0) }
                     .width(segmentWidth)
                     .height(44.dp)
                     .clip(CircleShape)
@@ -627,6 +624,7 @@ fun SegmentedControl(
             }
         }
     }
+    }
 }
 
 /**
@@ -657,17 +655,10 @@ fun GoogleButton(
             }
             .fillMaxWidth()
             .height(MedMateSpacing.ButtonHeight)
-            .then(
-                if (!palette.isDark) {
-                    Modifier.shadow(3.dp, shape, clip = false, ambientColor = palette.cardShadow, spotColor = palette.cardShadow)
-                } else {
-                    Modifier
-                }
-            )
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(),
+                indication = rememberEmeraldTapGlow(onPrimary = false),
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick

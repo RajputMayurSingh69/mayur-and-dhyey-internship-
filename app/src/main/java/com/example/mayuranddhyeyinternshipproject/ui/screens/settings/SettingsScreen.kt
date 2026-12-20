@@ -64,6 +64,7 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.ScreenRevealItem
+import com.example.mayuranddhyeyinternshipproject.ui.motion.RadarPulseRings
 import com.example.mayuranddhyeyinternshipproject.ui.components.IconTile
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
@@ -384,6 +385,13 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     // 2. Reminders & Sound Test Card
+                    var testAlarmSecondsLeft by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
+                    androidx.compose.runtime.LaunchedEffect(testAlarmSecondsLeft) {
+                        if (testAlarmSecondsLeft > 0) {
+                            kotlinx.coroutines.delay(1000L)
+                            testAlarmSecondsLeft -= 1
+                        }
+                    }
                     Text(
                         text = tr("Reminders & Sound", "रिमाइंडर और ध्वनि"),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
@@ -402,6 +410,7 @@ fun SettingsScreen(
                                 "अलार्म ध्वनि बजाता है और 5 सेकंड में रिमाइंडर खोलता है"
                             ),
                             onClick = {
+                                testAlarmSecondsLeft = 5
                                 ReminderScheduler(context).scheduleTestAlarm(
                                     medicineName = AppLanguageManager.tr("Paracetamol", "पैरासिटामोल"),
                                     dosage = AppLanguageManager.tr("500 mg", "500 मिग्रा"),
@@ -417,6 +426,53 @@ fun SettingsScreen(
                                 ).show()
                             }
                         )
+                        androidx.compose.animation.AnimatedVisibility(visible = testAlarmSecondsLeft >= 0) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 14.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(136.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    RadarPulseRings(
+                                        active = testAlarmSecondsLeft > 0,
+                                        color = Color(0xFF14B8A6),
+                                        durationMs = 1400,
+                                        offsetMs = 700,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(92.dp)
+                                            .clip(androidx.compose.foundation.shape.CircleShape)
+                                            .background(palette.primaryButtonBrush),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (testAlarmSecondsLeft > 0) "$testAlarmSecondsLeft" else "✓",
+                                            style = MaterialTheme.typography.headlineMedium.copy(
+                                                fontFamily = PlusJakartaSansFamily,
+                                                fontWeight = FontWeight.ExtraBold
+                                            ),
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = if (testAlarmSecondsLeft > 0) {
+                                        tr("Alarm test running...", "अलार्म परीक्षण चल रहा है...")
+                                    } else {
+                                        tr("Reminder pop-up triggered", "रिमाइंडर पॉप-अप चालू हो गया")
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = palette.accent
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))

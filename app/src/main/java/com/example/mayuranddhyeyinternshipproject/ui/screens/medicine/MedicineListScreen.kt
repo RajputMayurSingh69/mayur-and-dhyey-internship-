@@ -246,7 +246,7 @@ fun MedicineListScreen(
                         }
                     }
 
-                    items(uiState.medicines, key = { it.id }) { medicine ->
+                    items(uiState.medicines, key = { it.id }, contentType = { "medicine_card" }) { medicine ->
                         val isDeleting = deletingIds.contains(medicine.id)
                         AnimatedVisibility(
                             visible = !isDeleting,

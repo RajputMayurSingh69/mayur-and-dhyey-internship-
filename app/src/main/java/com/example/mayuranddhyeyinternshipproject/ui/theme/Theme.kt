@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -59,9 +60,9 @@ object MedMateMotion {
     const val ACCORDION_COLLAPSE_MS = 360
     const val ACCORDION_FADE_DELAY_MS = 50
     const val ACCORDION_CHILD_STAGGER_MS = 55
-    const val NAV_PUSH_MS = 320
-    const val NAV_TAB_CROSSFADE_MS = 200
-    const val SHARED_ELEMENT_MS = 380
+    const val NAV_PUSH_MS = 280
+    const val NAV_TAB_CROSSFADE_MS = 220
+    const val SHARED_ELEMENT_MS = 450
     const val RING_SWEEP_MS = 1100
     const val COUNT_UP_MS = 900
     const val ECG_LOOP_MS = 2800
@@ -334,8 +335,44 @@ fun MedMateTheme(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val targetPalette = if (darkTheme) DarkEmeraldPalette else LightEmeraldPalette
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    val emeraldPalette = if (darkTheme) DarkEmeraldPalette else LightEmeraldPalette
+
+    val themeSpec = androidx.compose.animation.core.tween<Color>(durationMillis = 500)
+    val animBg by androidx.compose.animation.animateColorAsState(targetPalette.background, themeSpec, label = "themeBg")
+    val animBgEnd by androidx.compose.animation.animateColorAsState(targetPalette.backgroundEnd, themeSpec, label = "themeBgEnd")
+    val animCard by androidx.compose.animation.animateColorAsState(targetPalette.card, themeSpec, label = "themeCard")
+    val animInnerCard by androidx.compose.animation.animateColorAsState(targetPalette.innerCard, themeSpec, label = "themeInnerCard")
+    val animElevatedCard by androidx.compose.animation.animateColorAsState(targetPalette.elevatedCard, themeSpec, label = "themeElevatedCard")
+    val animTextPrimary by androidx.compose.animation.animateColorAsState(targetPalette.textPrimary, themeSpec, label = "themeInk")
+    val animTextSecondary by androidx.compose.animation.animateColorAsState(targetPalette.textSecondary, themeSpec, label = "themeMuted")
+    val animNavBg by androidx.compose.animation.animateColorAsState(targetPalette.bottomNavBg, themeSpec, label = "themeNavBg")
+    val animInputBg by androidx.compose.animation.animateColorAsState(targetPalette.inputBackground, themeSpec, label = "themeField")
+
+    val emeraldPalette = remember(
+        darkTheme,
+        animBg,
+        animBgEnd,
+        animCard,
+        animInnerCard,
+        animElevatedCard,
+        animTextPrimary,
+        animTextSecondary,
+        animNavBg,
+        animInputBg
+    ) {
+        targetPalette.copy(
+            background = animBg,
+            backgroundEnd = animBgEnd,
+            card = animCard,
+            innerCard = animInnerCard,
+            elevatedCard = animElevatedCard,
+            textPrimary = animTextPrimary,
+            textSecondary = animTextSecondary,
+            bottomNavBg = animNavBg,
+            inputBackground = animInputBg
+        )
+    }
 
     var reducedMotion by remember(context) { mutableStateOf(isReducedMotionPreferred(context)) }
     var animationsActive by remember(lifecycleOwner) {
@@ -377,10 +414,12 @@ fun MedMateTheme(
         }
     }
 
+    val globalTapGlow = com.example.mayuranddhyeyinternshipproject.ui.motion.rememberEmeraldTapGlow(onPrimary = false)
     CompositionLocalProvider(
         LocalMedMateColors provides emeraldPalette,
         LocalReducedMotion provides reducedMotion,
-        LocalAnimationsActive provides animationsActive
+        LocalAnimationsActive provides animationsActive,
+        androidx.compose.foundation.LocalIndication provides globalTapGlow
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

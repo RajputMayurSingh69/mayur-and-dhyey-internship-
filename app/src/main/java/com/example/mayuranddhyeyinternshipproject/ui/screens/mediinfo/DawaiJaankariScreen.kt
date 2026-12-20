@@ -318,7 +318,7 @@ fun DawaiJaankariScreen(
                             contentPadding = PaddingValues(bottom = 28.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            items(uiState.results, key = { it.id }) { drug ->
+                            items(uiState.results, key = { it.id }, contentType = { "drug_card" }) { drug ->
                                 val thumb = uiState.thumbnails[drug.id]
                                 val isVerifiedGuide = uiState.verifiedGuideIds.contains(drug.id)
                                 EmeraldCard(

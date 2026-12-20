@@ -115,6 +115,9 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageMan
 import com.example.mayuranddhyeyinternshipproject.data.repository.LegacyDataLocalizer
 import com.example.mayuranddhyeyinternshipproject.data.repository.NotificationRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
+import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs
+import com.example.mayuranddhyeyinternshipproject.ui.motion.rememberEmeraldTapGlow
+import com.example.mayuranddhyeyinternshipproject.ui.motion.shimmerSheen
 import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive
 import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
@@ -139,58 +142,20 @@ fun Modifier.bioluminescentGlow(
 ): Modifier = this
 
 /**
- * Full-screen Emerald Bioluminescent backdrop with top-right and bottom-left radial glows.
+ * Transparent screen root container — the single animated MedMateMeshBackground runs once
+ * at MainActivity's root Box so screens never stack duplicate mesh gradients.
  */
 @Composable
 fun EmeraldScreenBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val palette = MedMateColors.current
-    val topRightGlow = palette.backgroundGlowTopRight
-    val bottomLeftGlow = palette.backgroundGlowBottomLeft
-    val backgroundBrush = palette.backgroundBrush
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(backgroundBrush)
-            .drawWithCache {
-                val maxDim = maxOf(size.width, size.height).coerceAtLeast(1f)
-                val glowRadius = maxDim * 0.45f
-                val topRightCenter = Offset(size.width * 0.85f, size.height * 0.08f)
-                val topRightBrush = if (topRightGlow != Color.Transparent) {
-                    Brush.radialGradient(
-                        colors = listOf(topRightGlow, Color.Transparent),
-                        center = topRightCenter,
-                        radius = glowRadius
-                    )
-                } else null
-
-                val bottomLeftCenter = Offset(size.width * 0.10f, size.height * 0.85f)
-                val bottomLeftBrush = if (bottomLeftGlow != Color.Transparent) {
-                    Brush.radialGradient(
-                        colors = listOf(bottomLeftGlow, Color.Transparent),
-                        center = bottomLeftCenter,
-                        radius = glowRadius
-                    )
-                } else null
-
-                onDrawBehind {
-                    topRightBrush?.let {
-                        drawCircle(brush = it, radius = glowRadius, center = topRightCenter)
-                    }
-                    bottomLeftBrush?.let {
-                        drawCircle(brush = it, radius = glowRadius, center = bottomLeftCenter)
-                    }
-                }
-            },
-        content = content
-    )
+    Box(modifier = modifier.fillMaxSize(), content = content)
 }
 
 /**
  * Non-interactive Eye-Comfort warm amber tint overlay matching HTML `#warm`:
- * Uses cheap hardware alpha-blend (NO BlendMode.Multiply offscreen layer!) with smooth 450ms fade.
+ * Uses cheap hardware alpha-blend (NO BlendMode.Multiply offscreen layer!) with smooth 600ms fade.
  */
 @Composable
 fun EyeComfortWarmFilterOverlay(
@@ -200,7 +165,7 @@ fun EyeComfortWarmFilterOverlay(
     val tint = MedMateColors.current.eyeComfortTint
     val alpha by animateFloatAsState(
         targetValue = if (enabled) 1f else 0f,
-        animationSpec = tween(durationMillis = 450),
+        animationSpec = tween(durationMillis = MedMateMotionSpecs.WARM_FILTER_MS),
         label = "warmFilterAlpha"
     )
     if (alpha <= 0.01f) return
@@ -336,14 +301,16 @@ fun EmeraldPillButton(
             .clip(shape)
             .then(
                 if (enabled) {
-                    Modifier.background(palette.primaryButtonBrush, shape)
+                    Modifier
+                        .background(palette.primaryButtonBrush, shape)
+                        .shimmerSheen(enabled = true)
                 } else {
                     Modifier.background(palette.inputBackground, shape)
                 }
             )
             .clickable(
                 interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(),
+                indication = rememberEmeraldTapGlow(onPrimary = enabled),
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick
@@ -646,7 +613,7 @@ fun MedMateTopAppBar(
 
         if (showNotificationIcon) {
             val animate = LocalAnimationsActive.current && !LocalReducedMotion.current
-            val dotScale = if (animate) {
+            val dotScaleState = if (animate) {
                 val inf = rememberInfiniteTransition(label = "bellDotPulse")
                 inf.animateFloat(
                     initialValue = 1f,
@@ -656,9 +623,9 @@ fun MedMateTopAppBar(
                         repeatMode = RepeatMode.Reverse
                     ),
                     label = "bellDotScale"
-                ).value
+                )
             } else {
-                1f
+                null
             }
 
             EmeraldIconBox(
@@ -682,8 +649,9 @@ fun MedMateTopAppBar(
                             .align(Alignment.TopEnd)
                             .size(8.dp)
                             .graphicsLayer {
-                                scaleX = dotScale
-                                scaleY = dotScale
+                                val s = dotScaleState?.value ?: 1f
+                                scaleX = s
+                                scaleY = s
                             }
                             .background(palette.accent2, CircleShape)
                             .border(1.5.dp, palette.card, CircleShape)
