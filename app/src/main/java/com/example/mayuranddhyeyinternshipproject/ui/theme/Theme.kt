@@ -2,7 +2,6 @@ package com.example.mayuranddhyeyinternshipproject.ui.theme
 
 import android.app.Activity
 import android.content.Context
-import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,7 +81,7 @@ object MedMateMotion {
 
 /**
  * CompositionLocal indicating whether ambient/decorative motion should be disabled
- * (system "Remove animations" setting or active Battery Saver).
+ * (system "Remove animations" setting: ANIMATOR_DURATION_SCALE == 0).
  */
 val LocalReducedMotion = staticCompositionLocalOf { false }
 
@@ -93,7 +92,7 @@ val LocalReducedMotion = staticCompositionLocalOf { false }
 val LocalAnimationsActive = staticCompositionLocalOf { true }
 
 fun isReducedMotionPreferred(context: Context): Boolean {
-    val animatorScaleZero = try {
+    return try {
         Settings.Global.getFloat(
             context.contentResolver,
             Settings.Global.ANIMATOR_DURATION_SCALE,
@@ -102,13 +101,6 @@ fun isReducedMotionPreferred(context: Context): Boolean {
     } catch (_: Exception) {
         false
     }
-    val powerSave = try {
-        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        pm?.isPowerSaveMode == true
-    } catch (_: Exception) {
-        false
-    }
-    return animatorScaleZero || powerSave
 }
 
 /**
