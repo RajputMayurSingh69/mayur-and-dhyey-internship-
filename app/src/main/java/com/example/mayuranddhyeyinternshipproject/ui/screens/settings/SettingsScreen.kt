@@ -29,13 +29,20 @@ import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,8 +51,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,8 +69,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
+import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
+import kotlinx.coroutines.launch
 import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.AppSwitch
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
@@ -97,6 +109,16 @@ fun SettingsScreen(
     var showLogoutDialog by remember { mutableStateOf(false) }
     var languageExpanded by rememberSaveable { mutableStateOf(false) }
     var legalExpanded by rememberSaveable { mutableStateOf(true) }
+    val authRepository = remember { AuthRepository() }
+    val isGoogleUser = remember { authRepository.isGoogleUser() }
+    var hasPasswordLinked by remember { mutableStateOf(authRepository.hasPasswordProvider()) }
+    var showLinkPasswordDialog by remember { mutableStateOf(false) }
+    var linkPassword by remember { mutableStateOf("") }
+    var linkConfirmPassword by remember { mutableStateOf("") }
+    var linkPasswordVisible by remember { mutableStateOf(false) }
+    var linkPasswordError by remember { mutableStateOf<String?>(null) }
+    var isLinkingPassword by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val palette = MedMateColors.current
     val displayName = remember {
@@ -111,6 +133,161 @@ fun SettingsScreen(
             .take(2)
             .joinToString("") { it.first().uppercaseChar().toString() }
             .ifBlank { "MM" }
+    }
+
+    if (showLinkPasswordDialog) {
+        AnimatedMedMateDialog(
+            onDismissRequest = {
+                if (!isLinkingPassword) {
+                    showLinkPasswordDialog = false
+                    linkPasswordError = null
+                }
+            }
+        ) {
+            Text(
+                text = tr("Set Email Sign-In Password", "ईमेल साइन-इन पासवर्ड सेट करें"),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = tr(
+                    "Link an 8-character password (letters + numbers) so signing in with email opens this same main profile and medicines.",
+                    "8 अक्षरों का पासवर्ड (अक्षर + अंक) लिंक करें ताकि ईमेल से साइन-इन करने पर भी यही मुख्य प्रोफ़ाइल और दवाइयां खुलें।"
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textSecondary
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = palette.inputBackground,
+                unfocusedContainerColor = palette.inputBackground,
+                focusedBorderColor = palette.accent,
+                unfocusedBorderColor = palette.cardBorder,
+                focusedTextColor = palette.textPrimary,
+                unfocusedTextColor = palette.textPrimary
+            )
+            OutlinedTextField(
+                value = linkPassword,
+                onValueChange = {
+                    if (it.length <= 8) {
+                        linkPassword = it
+                        linkPasswordError = null
+                    }
+                },
+                label = { Text(tr("Password (8 chars)", "पासवर्ड (8 अक्षर)")) },
+                singleLine = true,
+                visualTransformation = if (linkPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { linkPasswordVisible = !linkPasswordVisible }) {
+                        Icon(
+                            imageVector = if (linkPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            contentDescription = null,
+                            tint = palette.textSecondary
+                        )
+                    }
+                },
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedTextField(
+                value = linkConfirmPassword,
+                onValueChange = {
+                    if (it.length <= 8) {
+                        linkConfirmPassword = it
+                        linkPasswordError = null
+                    }
+                },
+                label = { Text(tr("Confirm Password", "पासवर्ड की पुष्टि करें")) },
+                singleLine = true,
+                visualTransformation = if (linkPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (linkPasswordError != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = linkPasswordError.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        showLinkPasswordDialog = false
+                        linkPasswordError = null
+                    },
+                    enabled = !isLinkingPassword,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, palette.cardBorder)
+                ) {
+                    Text(tr("Cancel", "रद्द करें"), color = palette.textPrimary)
+                }
+                Button(
+                    onClick = {
+                        val err = authRepository.validatePassword(linkPassword)
+                        if (err != null) {
+                            linkPasswordError = err
+                            return@Button
+                        }
+                        if (linkPassword != linkConfirmPassword) {
+                            linkPasswordError = AppLanguageManager.tr(
+                                "Passwords do not match.",
+                                "पासवर्ड मेल नहीं खाते।"
+                            )
+                            return@Button
+                        }
+                        isLinkingPassword = true
+                        linkPasswordError = null
+                        coroutineScope.launch {
+                            val res = authRepository.linkEmailPasswordToCurrentUser(linkPassword)
+                            isLinkingPassword = false
+                            res.fold(
+                                onSuccess = {
+                                    hasPasswordLinked = true
+                                    linkPassword = ""
+                                    linkConfirmPassword = ""
+                                    showLinkPasswordDialog = false
+                                    Toast.makeText(
+                                        context,
+                                        AppLanguageManager.tr(
+                                            "Password linked! Email Sign-In will now open this same main profile.",
+                                            "पासवर्ड लिंक हो गया! अब ईमेल साइन-इन से यही मुख्य प्रोफ़ाइल खुलेगी।"
+                                        ),
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                },
+                                onFailure = { error ->
+                                    linkPasswordError = error.localizedMessage ?: AppLanguageManager.tr(
+                                        "Failed to link password.",
+                                        "पासवर्ड लिंक करने में विफल रहा।"
+                                    )
+                                }
+                            )
+                        }
+                    },
+                    enabled = !isLinkingPassword,
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(
+                        text = if (isLinkingPassword) tr("Saving...", "सहेजा जा रहा है...") else tr("Save Password", "पासवर्ड सहेजें"),
+                        color = Color.White
+                    )
+                }
+            }
+        }
     }
 
     if (showLogoutDialog) {
@@ -443,6 +620,55 @@ fun SettingsScreen(
                                         color = palette.accent
                                     )
                                 }
+                            }
+                        }
+                    }
+
+                    if (isGoogleUser) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        StaggeredReveal(index = 3) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 24.dp)
+                                    .padding(vertical = 4.dp)
+                            ) {
+                                SettingsRow(
+                                    icon = if (hasPasswordLinked) Icons.Default.VerifiedUser else Icons.Default.Lock,
+                                    title = if (hasPasswordLinked) {
+                                        tr("Email & Google Sign-In Linked", "ईमेल और Google साइन-इन लिंक हैं")
+                                    } else {
+                                        tr("Set Password for Email Sign-In", "ईमेल साइन-इन के लिए पासवर्ड सेट करें")
+                                    },
+                                    subtitle = if (hasPasswordLinked) {
+                                        tr(
+                                            "Both sign-in methods open this same profile & medicines",
+                                            "दोनों साइन-इन तरीकों से यही प्रोफ़ाइल और दवाइयां खुलेंगी"
+                                        )
+                                    } else {
+                                        tr(
+                                            "Link a password so email sign-in opens this main profile",
+                                            "पासवर्ड लिंक करें ताकि ईमेल साइन-इन से यही मुख्य प्रोफ़ाइल खुले"
+                                        )
+                                    },
+                                    onClick = {
+                                        if (!hasPasswordLinked) {
+                                            linkPassword = ""
+                                            linkConfirmPassword = ""
+                                            linkPasswordError = null
+                                            showLinkPasswordDialog = true
+                                        } else {
+                                            Toast.makeText(
+                                                context,
+                                                AppLanguageManager.tr(
+                                                    "Your email password is already linked to this Google account.",
+                                                    "आपका ईमेल पासवर्ड पहले से इस Google खाते से लिंक है।"
+                                                ),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                )
                             }
                         }
                     }

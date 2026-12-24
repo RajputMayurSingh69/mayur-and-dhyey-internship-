@@ -10,9 +10,11 @@ import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.AuthCredential
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
@@ -50,6 +52,16 @@ class AuthRepository(
         val user = auth.currentUser ?: return false
         if (user.isEmailVerified) return true
         return user.providerData.any { it.providerId == "google.com" }
+    }
+
+    fun isGoogleUser(): Boolean {
+        val user = auth.currentUser ?: return false
+        return user.providerData.any { it.providerId == "google.com" }
+    }
+
+    fun hasPasswordProvider(): Boolean {
+        val user = auth.currentUser ?: return false
+        return user.providerData.any { it.providerId == "password" }
     }
 
     fun getCurrentUserId(): String? = auth.currentUser?.uid
@@ -339,12 +351,81 @@ class AuthRepository(
                 } catch (ignored: Exception) {}
             }
 
-            val profile = try {
-                val doc = firestore.collection("users").document(user.uid).get().await()
-                doc.toObject(UserProfile::class.java)
+            val userDocRef = firestore.collection("users").document(user.uid)
+            val userDocResult = try {
+                Result.success(userDocRef.get().await())
             } catch (e: Exception) {
+                Result.failure(e)
+            }
+            if (userDocResult.isFailure) {
+                return Result.failure(
+                    IllegalStateException(
+                        AppLanguageManager.tr(
+                            "Could not load your profile. Please check your internet connection and try again.",
+                            "आपकी प्रोफ़ाइल लोड नहीं हो सकी। कृपया अपना इंटरनेट कनेक्शन जांचें और पुनः प्रयास करें।"
+                        )
+                    )
+                )
+            }
+
+            val existingDoc = userDocResult.getOrNull()
+            val docExists = existingDoc?.exists() == true
+            val existingProfile = if (docExists) {
+                try {
+                    existingDoc?.toObject(UserProfile::class.java)
+                } catch (_: Exception) {
+                    return Result.failure(
+                        IllegalStateException(
+                            AppLanguageManager.tr(
+                                "Could not read your saved profile right now. Please try again.",
+                                "आपकी सहेजी गई प्रोफ़ाइल अभी पढ़ी नहीं जा सकी। कृपया पुनः प्रयास करें।"
+                            )
+                        )
+                    )
+                }
+            } else {
                 null
-            } ?: run {
+            }
+
+            // Guard against split Firebase Auth UIDs for the same email (e.g., main profile with
+            // saved medicines belongs to the Google Sign-In UID). Never silently create a duplicate
+            // blank profile that sends the user back to the 10 starting questions.
+            if (AuthProfileResolutionPolicy.shouldCheckPrimaryEmailIndex(docExists, existingProfile)) {
+                val indexedUid = try {
+                    val indexDoc = firestore.collection("users_by_email").document(cleanEmail).get().await()
+                    if (indexDoc.exists()) indexDoc.getString("uid")?.trim().orEmpty() else ""
+                } catch (_: Exception) {
+                    ""
+                }
+                if (AuthProfileResolutionPolicy.pointsToDifferentUid(user.uid, indexedUid)) {
+                    val currentHasNoMedicines = try {
+                        userDocRef.collection("medicines").limit(1).get().await().isEmpty
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (AuthProfileResolutionPolicy.shouldRedirectToPrimaryAccount(
+                            currentUid = user.uid,
+                            indexedUid = indexedUid,
+                            existingProfile = existingProfile,
+                            currentHasNoMedicines = currentHasNoMedicines
+                        )
+                    ) {
+                        auth.signOut()
+                        return Result.failure(IllegalStateException("GOOGLE_ACCOUNT_ONLY:$cleanEmail"))
+                    }
+                }
+            }
+
+            val profile = existingProfile ?: if (docExists) {
+                return Result.failure(
+                    IllegalStateException(
+                        AppLanguageManager.tr(
+                            "Could not read your saved profile right now. Please try again.",
+                            "आपकी सहेजी गई प्रोफ़ाइल अभी पढ़ी नहीं जा सकी। कृपया पुनः प्रयास करें।"
+                        )
+                    )
+                )
+            } else {
                 val fallback = UserProfile(
                     uid = user.uid,
                     fullName = user.displayName?.takeIf { it.isNotBlank() } ?: cleanEmail.substringBefore("@"),
@@ -353,7 +434,7 @@ class AuthRepository(
                     updatedAt = System.currentTimeMillis()
                 )
                 try {
-                    firestore.collection("users").document(user.uid).set(fallback).await()
+                    userDocRef.set(fallback).await()
                 } catch (ignored: Exception) {}
                 fallback
             }
@@ -612,6 +693,14 @@ class AuthRepository(
             val existing = doc?.toObject(UserProfile::class.java)
 
             if (existing != null) {
+                if (resolvedEmail.isNotBlank()) {
+                    ensureEmailIndexIfMissing(
+                        userId = user.uid,
+                        email = resolvedEmail,
+                        profile = existing,
+                        fallbackName = resolvedName
+                    )
+                }
                 Result.success(existing)
             } else {
                 // 2. Check if a profile exists for this email under a previous registration (e.g. password signup)
@@ -742,6 +831,99 @@ class AuthRepository(
         }
     }
 
+    /**
+     * Links an Email/Password credential to the currently signed-in Google account so signing in
+     * with either Google or Email/Password opens the exact same UID, profile, and medicines.
+     */
+    suspend fun linkEmailPasswordToCurrentUser(newPassword: String): Result<Unit> {
+        val user = auth.currentUser ?: return Result.failure(
+            IllegalStateException(
+                AppLanguageManager.tr("No active user session.", "कोई सक्रिय सत्र नहीं है।")
+            )
+        )
+        val email = user.email?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        if (email.isBlank()) {
+            return Result.failure(
+                IllegalStateException(
+                    AppLanguageManager.tr(
+                        "No email address is attached to this account.",
+                        "इस खाते से कोई ईमेल पता जुड़ा नहीं है।"
+                    )
+                )
+            )
+        }
+        validatePassword(newPassword)?.let { return Result.failure(IllegalArgumentException(it)) }
+        if (hasPasswordProvider()) {
+            return Result.success(Unit)
+        }
+
+        return try {
+            val credential = EmailAuthProvider.getCredential(email, newPassword)
+            user.linkWithCredential(credential).await()
+            Result.success(Unit)
+        } catch (e: FirebaseAuthUserCollisionException) {
+            Result.failure(
+                IllegalStateException(
+                    AppLanguageManager.tr(
+                        "A separate duplicate password account already exists for this email. Remove the empty duplicate user in Firebase Console (Authentication → Users) and enable 'Link accounts that use the same email', then try again.",
+                        "इस ईमेल के लिए एक अलग डुप्लिकेट पासवर्ड खाता पहले से मौजूद है। Firebase Console (Authentication → Users) से खाली डुप्लिकेट उपयोगकर्ता हटाएं और 'Link accounts that use the same email' चालू करें, फिर पुनः प्रयास करें।"
+                    )
+                )
+            )
+        } catch (e: FirebaseAuthRecentLoginRequiredException) {
+            Result.failure(
+                IllegalStateException(
+                    AppLanguageManager.tr(
+                        "For security, please sign out, sign in with Google again, and then set your password.",
+                        "सुरक्षा के लिए कृपया साइन आउट करें, Google से फिर से साइन इन करें, और फिर पासवर्ड सेट करें।"
+                    )
+                )
+            )
+        } catch (e: FirebaseNetworkException) {
+            Result.failure(
+                IllegalStateException(
+                    AppLanguageManager.tr(
+                        "Network connection error. Please check your internet connection.",
+                        "नेटवर्क कनेक्शन त्रुटि। कृपया अपना इंटरनेट कनेक्शन जांचें।"
+                    )
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(mapAuthError(e)))
+        }
+    }
+
+    private suspend fun ensureEmailIndexIfMissing(
+        userId: String,
+        email: String,
+        profile: UserProfile,
+        fallbackName: String
+    ) {
+        val cleanEmail = email.trim().lowercase(Locale.ROOT)
+        if (cleanEmail.isBlank()) return
+        try {
+            val indexRef = firestore.collection("users_by_email").document(cleanEmail)
+            if (indexRef.get().await().exists()) return
+            val safeName = profile.fullName.trim().ifBlank { fallbackName.trim() }.ifBlank { "User" }.take(100)
+            val safePhone = profile.phone.trim().take(20)
+            val safeFullPhone = profile.fullPhone.trim().takeIf { it.matches(Regex("^[0-9]{10}$")) }.orEmpty()
+            val safeDob = profile.dob.trim().takeIf { it.matches(Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) }.orEmpty()
+            val now = System.currentTimeMillis()
+            indexRef.set(
+                mapOf(
+                    "uid" to userId,
+                    "fullName" to safeName,
+                    "email" to cleanEmail,
+                    "phone" to safePhone,
+                    "fullPhone" to safeFullPhone,
+                    "dob" to safeDob,
+                    "createdAt" to (profile.createdAt.takeIf { it > 0L } ?: now),
+                    "updatedAt" to now
+                )
+            ).await()
+        } catch (_: Exception) {}
+    }
+
     private fun mapAuthError(e: Exception): String {
         return when (e) {
             is FirebaseAuthUserCollisionException -> AppLanguageManager.tr(
@@ -798,5 +980,26 @@ class AuthRepository(
                 }
             }
         }
+    }
+}
+
+internal object AuthProfileResolutionPolicy {
+    fun shouldCheckPrimaryEmailIndex(docExists: Boolean, existingProfile: UserProfile?): Boolean {
+        return !docExists || existingProfile == null || !existingProfile.onboardingCompleted
+    }
+
+    fun pointsToDifferentUid(currentUid: String, indexedUid: String): Boolean {
+        return currentUid.isNotBlank() && indexedUid.isNotBlank() && indexedUid != currentUid
+    }
+
+    fun shouldRedirectToPrimaryAccount(
+        currentUid: String,
+        indexedUid: String,
+        existingProfile: UserProfile?,
+        currentHasNoMedicines: Boolean
+    ): Boolean {
+        if (!pointsToDifferentUid(currentUid, indexedUid)) return false
+        if (existingProfile?.onboardingCompleted == true) return false
+        return currentHasNoMedicines
     }
 }

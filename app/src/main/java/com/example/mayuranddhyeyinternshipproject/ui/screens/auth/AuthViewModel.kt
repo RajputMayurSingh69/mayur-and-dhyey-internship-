@@ -130,8 +130,8 @@ class AuthViewModel(
                                 it.copy(
                                     isLoading = false,
                                     errorMessage = AppLanguageManager.tr(
-                                        "This email is registered with Google. Please tap 'Continue with Google' to sign in.",
-                                        "यह ईमेल Google से पंजीकृत है। कृपया साइन इन करने के लिए 'Google के साथ जारी रखें' पर टैप करें।"
+                                        "Your main MedMate profile (with your saved medicines) is linked to Google Sign-In. Please tap 'Continue with Google' to open it. You can also set a password in Settings afterward so Email Sign-In opens the same profile.",
+                                        "आपकी मुख्य MedMate प्रोफ़ाइल (सहेजी गई दवाइयों के साथ) Google साइन-इन से जुड़ी है। कृपया उसे खोलने के लिए 'Google के साथ जारी रखें' पर टैप करें। इसके बाद आप Settings में पासवर्ड सेट कर सकते हैं ताकि ईमेल साइन-इन से भी वही प्रोफ़ाइल खुले।"
                                     )
                                 )
                             }
