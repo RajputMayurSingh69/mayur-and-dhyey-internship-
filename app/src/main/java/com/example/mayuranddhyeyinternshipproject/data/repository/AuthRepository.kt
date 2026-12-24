@@ -418,11 +418,12 @@ class AuthRepository(
                 Result.failure(e)
             }
             if (userDocResult.isFailure) {
+                auth.signOut()
                 return Result.failure(
                     IllegalStateException(
                         AppLanguageManager.tr(
                             "Could not load your profile. Please check your internet connection and try again.",
-                            "???? ????????? ??? ???? ?? ???? ????? ???? ??????? ??????? ?????? ?? ???? ?????? ?????"
+                            "आपकी प्रोफ़ाइल लोड नहीं हो सकी। कृपया अपना इंटरनेट कनेक्शन जांचें और पुनः प्रयास करें।"
                         )
                     )
                 )
@@ -434,11 +435,12 @@ class AuthRepository(
                 try {
                     existingDoc?.toObject(UserProfile::class.java)
                 } catch (_: Exception) {
+                    auth.signOut()
                     return Result.failure(
                         IllegalStateException(
                             AppLanguageManager.tr(
                                 "Could not read your saved profile right now. Please try again.",
-                                "???? ????? ?? ????????? ??? ???? ???? ?? ???? ????? ???? ?????? ?????"
+                                "अभी आपकी सहेजी गई प्रोफ़ाइल पढ़ी नहीं जा सकी। कृपया पुनः प्रयास करें।"
                             )
                         )
                     )
@@ -470,30 +472,37 @@ class AuthRepository(
                 }
             }
 
-            val profile = existingProfile ?: if (docExists) {
-                return Result.failure(
+            if (existingProfile != null) {
+                markEmailRegisteredInIndex(cleanEmail)
+                Result.success(existingProfile)
+            } else if (docExists) {
+                auth.signOut()
+                Result.failure(
                     IllegalStateException(
                         AppLanguageManager.tr(
                             "Could not read your saved profile right now. Please try again.",
-                            "???? ????? ?? ????????? ??? ???? ???? ?? ???? ????? ???? ?????? ?????"
+                            "अभी आपकी सहेजी गई प्रोफ़ाइल पढ़ी नहीं जा सकी। कृपया पुनः प्रयास करें।"
                         )
                     )
                 )
             } else {
-                val fallback = UserProfile(
-                    uid = user.uid,
-                    fullName = user.displayName?.takeIf { it.isNotBlank() } ?: cleanEmail.substringBefore("@"),
-                    email = user.email ?: cleanEmail,
-                    createdAt = System.currentTimeMillis(),
-                    updatedAt = System.currentTimeMillis()
-                )
-                try {
-                    userDocRef.set(fallback).await()
-                } catch (ignored: Exception) {}
-                fallback
+                val hasVerifiedEmailIndex = indexedUid.isNotBlank()
+                val hasExistingUserData = try {
+                    val hasMeds = !userDocRef.collection("medicines").limit(1).get().await().isEmpty
+                    val hasHist = !userDocRef.collection("history").limit(1).get().await().isEmpty
+                    hasMeds || hasHist
+                } catch (_: Exception) {
+                    true
+                }
+                if (!hasVerifiedEmailIndex && !hasExistingUserData && pendingCredentialToLink == null) {
+                    try {
+                        user.delete().await()
+                    } catch (_: Exception) {
+                    }
+                }
+                auth.signOut()
+                Result.failure(IllegalStateException("USER_PROFILE_MISSING:$cleanEmail"))
             }
-            markEmailRegisteredInIndex(cleanEmail)
-            Result.success(profile)
         } catch (e: FirebaseAuthInvalidUserException) {
             Result.failure(IllegalStateException("USER_NOT_FOUND:$cleanEmail"))
         } catch (e: FirebaseAuthInvalidCredentialsException) {
@@ -870,6 +879,7 @@ class AuthRepository(
                         hasMedicines = hasMedicines
                     )
                 }
+                markEmailRegisteredInIndex(resolvedEmail)
                 Result.success(existing)
             } else {
                 // 2. Check if a profile exists for this email under a previous registration (e.g. password signup)
