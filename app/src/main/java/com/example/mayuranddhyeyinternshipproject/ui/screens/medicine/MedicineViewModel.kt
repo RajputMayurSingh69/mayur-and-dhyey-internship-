@@ -248,9 +248,38 @@ class MedicineViewModel(
         }
     }
 
+    private val pendingDeleteIds = MutableStateFlow<Set<String>>(emptySet())
+    private val pendingDeleteJobs = mutableMapOf<String, kotlinx.coroutines.Job>()
+
+    fun scheduleDeleteWithUndo(
+        context: Context,
+        medicineId: String,
+        delayMs: Long = 4200L
+    ) {
+        val uid = currentUserId
+        if (uid.isEmpty() || medicineId.isBlank()) return
+        if (pendingDeleteJobs.containsKey(medicineId)) return
+        val appContext = context.applicationContext
+        val job = viewModelScope.launch {
+            kotlinx.coroutines.delay(delayMs)
+            pendingDeleteJobs.remove(medicineId)
+            val scheduler = ReminderScheduler(appContext)
+            scheduler.cancelMedicineReminders(medicineId)
+            com.example.mayuranddhyeyinternshipproject.data.repository.MedicineStockStatePrefs
+                .removeMedicine(appContext, medicineId)
+            medicineRepository.deleteMedicine(uid, medicineId)
+        }
+        pendingDeleteJobs[medicineId] = job
+    }
+
+    fun cancelScheduledDelete(medicineId: String) {
+        pendingDeleteJobs.remove(medicineId)?.cancel()
+    }
+
     fun deleteMedicine(context: Context, medicineId: String) {
         val uid = currentUserId
         if (uid.isEmpty() || medicineId.isBlank()) return
+        pendingDeleteJobs.remove(medicineId)?.cancel()
 
         viewModelScope.launch {
             val scheduler = ReminderScheduler(context)

@@ -124,6 +124,38 @@ object PasswordResetQuotaPolicy {
         )
     }
 
+    /**
+     * Merges two password reset usage records (e.g., Firestore server record and local cache)
+     * keeping the stricter limits for the current month and latest reset timestamp so stale
+     * local state or reinstalls can never lower server-recorded usage.
+     */
+    fun merge(
+        primary: PasswordResetUsageRecord,
+        secondary: PasswordResetUsageRecord,
+        nowMillis: Long = System.currentTimeMillis(),
+        timeZone: TimeZone = TimeZone.getTimeZone("UTC")
+    ): PasswordResetUsageRecord {
+        val currentMonthKey = monthKeyFor(nowMillis, timeZone)
+        val pCount = if (primary.monthKey == currentMonthKey) primary.monthlyCount.coerceIn(0, MAX_RESETS_PER_MONTH) else 0
+        val sCount = if (secondary.monthKey == currentMonthKey) secondary.monthlyCount.coerceIn(0, MAX_RESETS_PER_MONTH) else 0
+        val mergedCount = maxOf(pCount, sCount)
+
+        val latest = if (secondary.lastResetMillis > primary.lastResetMillis) secondary else primary
+        val mergedLastMillis = maxOf(primary.lastResetMillis, secondary.lastResetMillis)
+        val mergedLastDayKey = if (mergedLastMillis > 0L) {
+            latest.lastResetDayKey.ifBlank { dayKeyFor(mergedLastMillis, timeZone) }
+        } else {
+            ""
+        }
+        val mergedMonthKey = if (mergedCount > 0) currentMonthKey else latest.monthKey
+        return PasswordResetUsageRecord(
+            monthKey = mergedMonthKey,
+            monthlyCount = mergedCount,
+            lastResetMillis = mergedLastMillis,
+            lastResetDayKey = mergedLastDayKey
+        )
+    }
+
     fun formatRemainingWait(waitMillis: Long): String {
         val clamped = waitMillis.coerceAtLeast(0L)
         val totalMinutes = (clamped + 59_999L) / 60_000L
@@ -137,14 +169,14 @@ object PasswordResetQuotaPolicy {
         }
     }
 
-    private fun monthKeyFor(epochMillis: Long, timeZone: TimeZone): String {
+    fun monthKeyFor(epochMillis: Long, timeZone: TimeZone): String {
         val cal = Calendar.getInstance(timeZone).apply { timeInMillis = epochMillis }
         val year = cal.get(Calendar.YEAR)
         val month = cal.get(Calendar.MONTH) + 1
         return "%04d-%02d".format(Locale.US, year, month)
     }
 
-    private fun dayKeyFor(epochMillis: Long, timeZone: TimeZone): String {
+    fun dayKeyFor(epochMillis: Long, timeZone: TimeZone): String {
         val cal = Calendar.getInstance(timeZone).apply { timeInMillis = epochMillis }
         val year = cal.get(Calendar.YEAR)
         val month = cal.get(Calendar.MONTH) + 1

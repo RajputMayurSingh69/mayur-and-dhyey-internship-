@@ -67,6 +67,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -83,6 +84,7 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBac
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedMedMateDialog
+import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateToastController
 import com.example.mayuranddhyeyinternshipproject.ui.motion.SmoothAccordionCard
 import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
 import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldGlassCard
@@ -131,7 +133,7 @@ fun MedicineInfoDetailScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp)
+                    .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
@@ -161,7 +163,6 @@ fun MedicineInfoDetailScreen(
 
     EmeraldScreenBackground {
         Scaffold(
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 MedMateTopAppBar(
                     title = uiState.detail?.brandName
@@ -375,7 +376,8 @@ fun MedicineInfoDetailScreen(
                                         fontFamily = PlusJakartaSansFamily,
                                         fontWeight = FontWeight.Bold
                                     ),
-                                    color = palette.textPrimary
+                                    color = palette.textPrimary,
+                                    textAlign = TextAlign.Center
                                 )
 
                                 Spacer(modifier = Modifier.height(6.dp))
@@ -389,7 +391,8 @@ fun MedicineInfoDetailScreen(
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Medium
                                     ),
-                                    color = palette.textSecondary
+                                    color = palette.textSecondary,
+                                    textAlign = TextAlign.Center
                                 )
 
                                 Spacer(modifier = Modifier.height(10.dp))
@@ -454,9 +457,7 @@ fun MedicineInfoDetailScreen(
                                     onVideoClick = { video ->
                                         val opened = openYouTubeVideo(context, video.youtubeId)
                                         if (!opened) {
-                                            coroutineScope.launch {
-                                                snackbarHostState.showSnackbar(videoOpenErrorText)
-                                            }
+                                            MedMateToastController.show(videoOpenErrorText)
                                         }
                                     }
                                 )
@@ -516,9 +517,7 @@ fun MedicineInfoDetailScreen(
                                     onVideoClick = { video ->
                                         val opened = openYouTubeVideo(context, video.youtubeId)
                                         if (!opened) {
-                                            coroutineScope.launch {
-                                                snackbarHostState.showSnackbar(videoOpenErrorText)
-                                            }
+                                            MedMateToastController.show(videoOpenErrorText)
                                         }
                                     }
                                 )

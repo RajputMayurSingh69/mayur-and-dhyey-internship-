@@ -8,6 +8,7 @@ import com.example.mayuranddhyeyinternshipproject.data.model.UserProfile
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.PasswordResetQuotaPolicy
+import com.example.mayuranddhyeyinternshipproject.data.repository.PasswordResetQuotaRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.PasswordResetQuotaStatus
 import com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences
 import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
@@ -39,6 +40,9 @@ data class AuthUiState(
     val forgotPasswordMessage: String? = null,
     val forgotPasswordError: String? = null,
     val isForgotPasswordLoading: Boolean = false,
+    val forgotPasswordQuotaStatus: PasswordResetQuotaStatus? = null,
+    val forgotPasswordQuotaEmail: String = "",
+    val isCheckingForgotPasswordQuota: Boolean = false,
     val userProfile: UserProfile? = null,
     val switchToTab: AuthTab? = null,
     val prefillEmail: String? = null,
@@ -117,8 +121,8 @@ class AuthViewModel(
                                 it.copy(
                                     isLoading = false,
                                     errorMessage = AppLanguageManager.tr(
-                                        "No profile found for this account. Please complete registration below.",
-                                        "इस खाते के लिए कोई प्रोफ़ाइल नहीं मिली। कृपया नीचे पंजीकरण पूरा करें।"
+                                        "No MedMate account exists for this email. Please create an account first.",
+                                        "इस ईमेल के लिए कोई MedMate खाता मौजूद नहीं है। कृपया पहले खाता बनाएं।"
                                     ),
                                     switchToTab = AuthTab.CREATE_ACCOUNT,
                                     prefillEmail = missingEmail
@@ -286,7 +290,10 @@ class AuthViewModel(
                                                 isEmailVerificationPending = true,
                                                 userProfile = profile,
                                                 errorMessage = null,
-                                                infoMessage = "Account created! A verification link has been sent to your email."
+                                                infoMessage = AppLanguageManager.tr(
+                                                    "Account created! A verification link has been sent to your email.",
+                                                    "खाता बन गया है! आपके ईमेल पर एक सत्यापन लिंक भेज दिया गया है।"
+                                                )
                                             )
                                         }
                                     },
@@ -295,7 +302,10 @@ class AuthViewModel(
                                         _uiState.update {
                                             it.copy(
                                                 isLoading = false,
-                                                errorMessage = err.localizedMessage ?: ex.localizedMessage ?: "Phone verification failed. Please try again."
+                                                errorMessage = err.localizedMessage ?: ex.localizedMessage ?: AppLanguageManager.tr(
+                                                    "Phone verification failed. Please try again.",
+                                                    "फ़ोन सत्यापन विफल रहा। कृपया पुनः प्रयास करें।"
+                                                )
                                             )
                                         }
                                     }
@@ -305,12 +315,15 @@ class AuthViewModel(
                     )
                 },
                 onFailure = { error ->
-                    val msg = error.localizedMessage ?: "Sign up failed"
+                    val msg = error.localizedMessage ?: AppLanguageManager.tr("Sign up failed", "साइन अप विफल रहा")
                     if (msg.contains("already exists", ignoreCase = true)) {
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
-                                errorMessage = "An account already exists with this email. Please enter your password to sign in.",
+                                errorMessage = AppLanguageManager.tr(
+                                    "An account already exists with this email. Please enter your password to sign in.",
+                                    "इस ईमेल से पहले से खाता मौजूद है। कृपया साइन इन करने के लिए अपना पासवर्ड दर्ज करें।"
+                                ),
                                 switchToTab = AuthTab.SIGN_IN,
                                 prefillEmail = email
                             )
@@ -498,11 +511,12 @@ class AuthViewModel(
     }
 
     /**
-     * Phase 2C: Sends password reset email, enforcing the 5/month & 1/day (24h cooldown) quota.
-     * Always shows uniform message on lookup to avoid revealing which emails exist.
+     * Phase 2C: Sends password reset email, enforcing the server-persisted 5/month &
+     * 1/day (24h cooldown) quota backed by Firestore `password_reset_quota/{sha256}`.
      */
     fun sendPasswordResetEmail(email: String, context: Context? = null) {
         val prefs = securityPreferences ?: context?.applicationContext?.let { SecurityPreferences(it) }
+        val normalizedEmail = email.trim().lowercase(java.util.Locale.ROOT)
         _uiState.update {
             it.copy(
                 isForgotPasswordLoading = true,
@@ -513,13 +527,16 @@ class AuthViewModel(
         }
         viewModelScope.launch {
             val result = authRepository.sendPasswordResetEmail(email, prefs)
+            val refreshedQuota = authRepository.getAuthoritativePasswordResetQuota(email, prefs).getOrNull()
             result.fold(
                 onSuccess = { message ->
                     _uiState.update {
                         it.copy(
                             isForgotPasswordLoading = false,
                             forgotPasswordMessage = message,
-                            forgotPasswordError = null
+                            forgotPasswordError = null,
+                            forgotPasswordQuotaStatus = refreshedQuota ?: it.forgotPasswordQuotaStatus,
+                            forgotPasswordQuotaEmail = normalizedEmail
                         )
                     }
                 },
@@ -528,7 +545,9 @@ class AuthViewModel(
                         it.copy(
                             isForgotPasswordLoading = false,
                             forgotPasswordMessage = null,
-                            forgotPasswordError = error.localizedMessage ?: "Failed to send reset link."
+                            forgotPasswordError = error.localizedMessage ?: "Failed to send reset link.",
+                            forgotPasswordQuotaStatus = refreshedQuota ?: it.forgotPasswordQuotaStatus,
+                            forgotPasswordQuotaEmail = normalizedEmail
                         )
                     }
                 }
@@ -536,15 +555,76 @@ class AuthViewModel(
         }
     }
 
+    /**
+     * Loads the authoritative server-persisted password reset quota for the given email
+     * so uninstalling/reinstalling immediately shows the real remaining count and cooldown.
+     */
+    fun syncPasswordResetQuota(email: String, context: Context? = null) {
+        val cleanEmail = email.trim()
+        val normalizedEmail = cleanEmail.lowercase(java.util.Locale.ROOT)
+        if (cleanEmail.isBlank() || ValidationUtils.validateEmail(cleanEmail) != null) {
+            _uiState.update {
+                it.copy(
+                    forgotPasswordQuotaStatus = null,
+                    forgotPasswordQuotaEmail = "",
+                    isCheckingForgotPasswordQuota = false
+                )
+            }
+            return
+        }
+        val prefs = securityPreferences ?: context?.applicationContext?.let { SecurityPreferences(it) }
+        _uiState.update {
+            it.copy(
+                isCheckingForgotPasswordQuota = true,
+                forgotPasswordQuotaEmail = normalizedEmail
+            )
+        }
+        viewModelScope.launch {
+            val result = authRepository.getAuthoritativePasswordResetQuota(cleanEmail, prefs)
+            _uiState.update { state ->
+                if (state.forgotPasswordQuotaEmail != normalizedEmail) {
+                    state
+                } else {
+                    val fallbackLocal = prefs?.getPasswordResetUsage(normalizedEmail)?.let {
+                        PasswordResetQuotaPolicy.evaluate(
+                            record = it,
+                            timeZone = PasswordResetQuotaRepository.UTC
+                        )
+                    }
+                    state.copy(
+                        forgotPasswordQuotaStatus = result.getOrElse { fallbackLocal },
+                        isCheckingForgotPasswordQuota = false
+                    )
+                }
+            }
+        }
+    }
+
     fun getPasswordResetQuotaStatus(email: String, context: Context? = null): PasswordResetQuotaStatus? {
         val cleanEmail = email.trim()
         if (cleanEmail.isBlank()) return null
+        val normalizedEmail = cleanEmail.lowercase(java.util.Locale.ROOT)
+        val state = _uiState.value
+        if (state.forgotPasswordQuotaEmail == normalizedEmail && state.forgotPasswordQuotaStatus != null) {
+            return state.forgotPasswordQuotaStatus
+        }
         val prefs = securityPreferences ?: context?.applicationContext?.let { SecurityPreferences(it) } ?: return null
-        return PasswordResetQuotaPolicy.evaluate(prefs.getPasswordResetUsage(cleanEmail))
+        return PasswordResetQuotaPolicy.evaluate(
+            record = prefs.getPasswordResetUsage(normalizedEmail),
+            timeZone = PasswordResetQuotaRepository.UTC
+        )
     }
 
     fun clearForgotPasswordMessage() {
-        _uiState.update { it.copy(forgotPasswordMessage = null, forgotPasswordError = null) }
+        _uiState.update {
+            it.copy(
+                forgotPasswordMessage = null,
+                forgotPasswordError = null,
+                forgotPasswordQuotaStatus = null,
+                forgotPasswordQuotaEmail = "",
+                isCheckingForgotPasswordQuota = false
+            )
+        }
     }
 
     /**
@@ -587,7 +667,10 @@ class AuthViewModel(
                             _uiState.update {
                                 it.copy(
                                     isLoading = false,
-                                    errorMessage = "No account found with this email. Please fill in all details below to create an account.",
+                                    errorMessage = AppLanguageManager.tr(
+                                        "No account found with this email. Please fill in all details below to create an account.",
+                                        "इस ईमेल से कोई खाता नहीं मिला। कृपया खाता बनाने के लिए नीचे सभी विवरण भरें।"
+                                    ),
                                     switchToTab = AuthTab.CREATE_ACCOUNT,
                                     prefillEmail = targetEmail,
                                     prefillName = targetName
@@ -600,7 +683,10 @@ class AuthViewModel(
                                 it.copy(
                                     isLoading = false,
                                     pendingGoogleCredential = credential,
-                                    errorMessage = "This account was registered with a password. Please enter your password to sign in and link Google.",
+                                    errorMessage = AppLanguageManager.tr(
+                                        "This account was registered with a password. Please enter your password to sign in and link Google.",
+                                        "यह खाता पासवर्ड से पंजीकृत है। साइन इन करने और Google जोड़ने के लिए कृपया अपना पासवर्ड दर्ज करें।"
+                                    ),
                                     switchToTab = AuthTab.SIGN_IN,
                                     prefillEmail = targetEmail
                                 )
@@ -781,6 +867,10 @@ class AuthViewModel(
 
     fun showAgeRestrictionPopup(message: String = ValidationUtils.ageRestrictionMessage()) {
         _uiState.update { it.copy(ageRestrictionPopupMessage = message, isLoading = false) }
+    }
+
+    fun clearEmailVerificationPending() {
+        _uiState.update { it.copy(isEmailVerificationPending = false) }
     }
 
     fun clearTabSwitch() {

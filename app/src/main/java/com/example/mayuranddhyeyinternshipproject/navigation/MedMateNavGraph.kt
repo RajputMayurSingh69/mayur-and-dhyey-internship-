@@ -92,6 +92,14 @@ fun MedMateNavGraph(
         }
         coroutineScope.launch {
             val serverResult = userRepository.fetchUserProfileFromServer(uid)
+            val missingServerProfile = serverResult.isSuccess && serverResult.getOrNull() == null
+            if (missingServerProfile) {
+                authRepository.signOut(context)
+                navController.navigate(Screen.Login.route) {
+                    popUpTo(popRoute) { inclusive = true }
+                }
+                return@launch
+            }
             val done = serverResult.fold(
                 onSuccess = { profile ->
                     val dbDone = profile?.onboardingCompleted == true

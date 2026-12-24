@@ -4,6 +4,7 @@ import com.example.mayuranddhyeyinternshipproject.data.model.DoseStatus
 import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionKeys
 import com.example.mayuranddhyeyinternshipproject.data.model.HealthQuestionnaireCatalog
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
+import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.PasswordResetQuotaPolicy
 import com.example.mayuranddhyeyinternshipproject.data.repository.PasswordResetUsageRecord
 import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtils
@@ -307,5 +308,56 @@ class ValidationAndLogicUnitTest {
         // Jan 1 at 23:00 -> 24h elapsed and new month -> allowed
         val jan1At23 = utcMillis(2027, 1, 1, 23, 0)
         assertTrue(PasswordResetQuotaPolicy.evaluate(record, jan1At23, tz).canRequestReset)
+    }
+
+    @Test
+    fun testHashEmailForIndexNormalizesAndFormatsLowercaseSha256() {
+        // Known SHA-256 of "test@gmail.com"
+        val expected = "87924606b4131a8aceeeae8868531fbb9712aaa07a5d3a756b26ce0f5d6ca674"
+        assertEquals(expected, AuthRepository.hashEmailForIndex("test@gmail.com"))
+        assertEquals(expected, AuthRepository.hashEmailForIndex("  Test@Gmail.COM  "))
+        assertEquals(64, AuthRepository.hashEmailForIndex("user@gmail.com").length)
+        assertTrue(AuthRepository.hashEmailForIndex("user@gmail.com").matches(Regex("^[0-9a-f]{64}$")))
+    }
+
+    @Test
+    fun testPasswordResetQuotaMergeKeepsStricterServerRecordAfterReinstall() {
+        val tz = TimeZone.getTimeZone("UTC")
+        val resetTime = utcMillis(2026, 12, 24, 10, 0)
+        val oneHourLater = utcMillis(2026, 12, 24, 11, 0)
+
+        val serverRecord = PasswordResetUsageRecord(
+            monthKey = "2026-12",
+            monthlyCount = 1,
+            lastResetMillis = resetTime,
+            lastResetDayKey = "2026-12-24"
+        )
+        val emptyLocalAfterReinstall = PasswordResetUsageRecord()
+
+        val merged = PasswordResetQuotaPolicy.merge(
+            primary = serverRecord,
+            secondary = emptyLocalAfterReinstall,
+            nowMillis = oneHourLater,
+            timeZone = tz
+        )
+        assertEquals("2026-12", merged.monthKey)
+        assertEquals(1, merged.monthlyCount)
+        assertEquals(resetTime, merged.lastResetMillis)
+
+        val status = PasswordResetQuotaPolicy.evaluate(merged, oneHourLater, tz)
+        assertFalse(status.canRequestReset)
+        assertEquals(4, status.remainingThisMonth)
+
+        // New month rollover resets monthlyCount to 0 even when server had 5/5 in prior month
+        val prevMonthFull = PasswordResetUsageRecord(
+            monthKey = "2026-12",
+            monthlyCount = 5,
+            lastResetMillis = utcMillis(2026, 12, 28, 10, 0),
+            lastResetDayKey = "2026-12-28"
+        )
+        val janCheck = utcMillis(2027, 1, 2, 10, 0)
+        val rolled = PasswordResetQuotaPolicy.merge(prevMonthFull, emptyLocalAfterReinstall, janCheck, tz)
+        assertEquals(0, rolled.monthlyCount)
+        assertTrue(PasswordResetQuotaPolicy.evaluate(rolled, janCheck, tz).canRequestReset)
     }
 }

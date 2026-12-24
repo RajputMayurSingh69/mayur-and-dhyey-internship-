@@ -1,5 +1,6 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.onboarding
 
+import androidx.activity.compose.BackHandler
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
@@ -65,6 +66,9 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryBu
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
+import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
+import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateToastController
+import androidx.compose.ui.text.style.TextOverflow
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
@@ -89,6 +93,20 @@ fun OnboardingQuizScreen(
     LaunchedEffect(uiState.isCompleted) {
         if (uiState.isCompleted) {
             onCompleted()
+        }
+    }
+
+    // Prevent accidental back exit during mandatory initial onboarding
+    BackHandler(enabled = !isRetake) {
+        if (uiState.currentIndex > 0) {
+            viewModel.previousQuestion()
+        } else {
+            MedMateToastController.show(
+                com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager.tr(
+                    "Please complete the quick health setup to continue.",
+                    "जारी रखने के लिए कृपया स्वास्थ्य सेटअप पूरा करें।"
+                )
+            )
         }
     }
 
@@ -126,22 +144,40 @@ fun OnboardingQuizScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (uiState.currentIndex > 0) {
-                            OutlinedButton(
-                                onClick = { viewModel.previousQuestion() },
+                            Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(52.dp),
-                                shape = RoundedCornerShape(16.dp),
+                                    .height(52.dp)
+                                    .bouncyPress(
+                                        pressedScale = 0.96f,
+                                        enabled = !uiState.isSaving,
+                                        onClick = { viewModel.previousQuestion() }
+                                    ),
+                                shape = RoundedCornerShape(18.dp),
+                                color = palette.inputBackground,
                                 border = BorderStroke(1.dp, palette.cardBorder),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = palette.inputBackground,
-                                    contentColor = palette.textPrimary
-                                ),
-                                enabled = !uiState.isSaving
+                                tonalElevation = 0.dp
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(tr("Previous", "पिछला"), fontWeight = FontWeight.SemiBold)
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = null,
+                                        tint = palette.textPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        tr("Previous", "पिछला"),
+                                        color = palette.textPrimary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
 
@@ -190,8 +226,8 @@ fun OnboardingQuizScreen(
                         ) {
                             if (isRetake && onNavigateBack != null) {
                                 EmeraldIconBox(
-                                    size = 40.dp,
-                                    cornerRadius = 12.dp,
+                                    size = 46.dp,
+                                    cornerRadius = 14.dp,
                                     containerColor = palette.card,
                                     borderColor = palette.cardBorder,
                                     onClick = onNavigateBack
@@ -338,17 +374,20 @@ fun OnboardingQuizScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(16.dp))
-                                        .clickable {
-                                            if (option.requiresCustomTime) {
-                                                openTimePicker(currentQuestion.key, selectedTime24)
-                                            } else {
-                                                viewModel.selectOption(
-                                                    questionKey = currentQuestion.key,
-                                                    optionId = option.id,
-                                                    fixedTime24 = option.timeValue24
-                                                )
+                                        .bouncyPress(
+                                            pressedScale = 0.98f,
+                                            onClick = {
+                                                if (option.requiresCustomTime) {
+                                                    openTimePicker(currentQuestion.key, selectedTime24)
+                                                } else {
+                                                    viewModel.selectOption(
+                                                        questionKey = currentQuestion.key,
+                                                        optionId = option.id,
+                                                        fixedTime24 = option.timeValue24
+                                                    )
+                                                }
                                             }
-                                        },
+                                        ),
                                     shape = RoundedCornerShape(16.dp),
                                     color = if (isSelected) palette.accentSoft else palette.inputBackground,
                                     border = BorderStroke(

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -83,7 +84,6 @@ import com.example.mayuranddhyeyinternshipproject.ui.motion.LocalConfettiControl
 import com.example.mayuranddhyeyinternshipproject.ui.motion.SmoothAccordionCard
 import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
 import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
-import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldFocusHalo
 import com.example.mayuranddhyeyinternshipproject.ui.motion.rememberEmeraldTapGlow
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.BottomNavTab
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.MedMateBottomNavigation
@@ -112,7 +112,16 @@ fun ProfileScreen(
     var phone by rememberSaveable { mutableStateOf("") }
     var dob by rememberSaveable { mutableStateOf("") }
 
-    val defaultTimes = remember {
+    val defaultTimes = rememberSaveable(
+        saver = androidx.compose.runtime.saveable.mapSaver(
+            save = { it.toMap() },
+            restore = { restored ->
+                mutableStateMapOf<String, String>().apply {
+                    restored.forEach { (k, v) -> put(k, v as? String ?: "") }
+                }
+            }
+        )
+    ) {
         mutableStateMapOf(
             TimeSlot.MORNING.name to "08:00",
             TimeSlot.AFTERNOON.name to "13:00",
@@ -244,11 +253,6 @@ fun ProfileScreen(
                                 .clip(RoundedCornerShape(32.dp))
                                 .background(avatarBrush, RoundedCornerShape(32.dp))
                                 .border(1.dp, palette.cardBorder, RoundedCornerShape(32.dp))
-                                .clickable(
-                                    interactionSource = avatarInteraction,
-                                    indication = rememberEmeraldTapGlow(onPrimary = false),
-                                    onClick = {}
-                                )
                                 .padding(6.dp)
                                 .border(6.dp, Color.White.copy(alpha = if (palette.isDark) 0.14f else 0.40f), RoundedCornerShape(26.dp)),
                             contentAlignment = Alignment.Center
@@ -349,21 +353,31 @@ fun ProfileScreen(
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .emeraldFocusHalo(nameFocused, cornerRadius = 14.dp)
+                            modifier = Modifier.fillMaxWidth()
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
+
+                        val readOnlyFieldColors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = palette.inputBackground.copy(alpha = 0.55f),
+                            unfocusedContainerColor = palette.inputBackground.copy(alpha = 0.55f),
+                            focusedBorderColor = palette.cardBorder,
+                            unfocusedBorderColor = palette.cardBorder.copy(alpha = 0.65f),
+                            focusedTextColor = palette.textSecondary,
+                            unfocusedTextColor = palette.textSecondary,
+                            focusedLabelColor = palette.textMuted,
+                            unfocusedLabelColor = palette.textMuted,
+                            cursorColor = Color.Transparent
+                        )
 
                         OutlinedTextField(
                             value = email,
                             onValueChange = {},
                             readOnly = true,
                             label = { Text(tr("Email (Account ID)", "ईमेल (खाता आईडी)")) },
-                            leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = palette.accent) },
+                            leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = palette.textMuted) },
                             shape = RoundedCornerShape(14.dp),
-                            colors = fieldColors,
+                            colors = readOnlyFieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -398,9 +412,7 @@ fun ProfileScreen(
                             interactionSource = phoneInteraction,
                             shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .emeraldFocusHalo(phoneFocused, cornerRadius = 14.dp)
+                            modifier = Modifier.fillMaxWidth()
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -410,9 +422,9 @@ fun ProfileScreen(
                             onValueChange = {},
                             readOnly = true,
                             label = { Text(tr("Date of Birth", "जन्म तिथि")) },
-                            leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = palette.accent) },
+                            leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = palette.textMuted) },
                             shape = RoundedCornerShape(14.dp),
-                            colors = fieldColors,
+                            colors = readOnlyFieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -440,7 +452,10 @@ fun ProfileScreen(
                                 Text(
                                     text = slot.localizedTitle(),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = palette.textPrimary
+                                    color = palette.textPrimary,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp)
                                 )
 
                                 Row(
@@ -600,6 +615,14 @@ fun ProfileScreen(
                                 colors = fieldColors,
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            uiState.errorMessage?.let { otpErr ->
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = otpErr,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.dangerColor
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                         Row(
@@ -640,6 +663,7 @@ fun ProfileScreen(
         onDismiss = { showSuccessToast = false },
         modifier = Modifier
             .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
             .padding(bottom = 102.dp)
     )
     }

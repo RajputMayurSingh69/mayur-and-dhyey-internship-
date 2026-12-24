@@ -1,5 +1,6 @@
 package com.example.mayuranddhyeyinternshipproject.ui.screens.feedback
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -8,22 +9,28 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -60,7 +67,6 @@ import com.example.mayuranddhyeyinternshipproject.ui.motion.LocalConfettiControl
 import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs
 import com.example.mayuranddhyeyinternshipproject.ui.motion.RadarPulseRings
 import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
-import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldFocusHalo
 import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldGlassCard
 import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
@@ -126,6 +132,8 @@ fun FeedbackScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .navigationBarsPadding()
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -167,9 +175,7 @@ fun FeedbackScreen(
                             interactionSource = fieldInteraction,
                             shape = RoundedCornerShape(18.dp),
                             colors = fieldColors,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .emeraldFocusHalo(fieldFocused, cornerRadius = 18.dp)
+                            modifier = Modifier.fillMaxWidth()
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -211,17 +217,46 @@ fun FeedbackScreen(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        AuroraButton(
-                            text = stringResource(R.string.feedback_send_button),
-                            onClick = { viewModel.sendFeedback(context) },
-                            enabled = uiState.message.isNotEmpty() && !uiState.isSending,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        if (uiState.isSending) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(palette.inputBackground),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CircularProgressIndicator(
+                                    color = palette.accent,
+                                    strokeWidth = 2.5.dp,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = stringResource(R.string.feedback_send_button),
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = palette.textSecondary
+                                )
+                            }
+                        } else {
+                            AuroraButton(
+                                text = stringResource(R.string.feedback_send_button),
+                                onClick = { viewModel.sendFeedback(context) },
+                                enabled = uiState.message.isNotEmpty(),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }
         }
     }
+
+    BackHandler(enabled = uiState.showSuccessDialog) { /* Block back during success overlay */ }
 
     // Full-screen emerald success overlay with bouncing circle, 550ms self-drawing checkmark & 1500ms halo pulse
     AnimatedVisibility(
@@ -232,7 +267,12 @@ fun FeedbackScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xE0062E26)),
+                .background(Color(0xE0062E26))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                ),
             contentAlignment = Alignment.Center
         ) {
             Column(

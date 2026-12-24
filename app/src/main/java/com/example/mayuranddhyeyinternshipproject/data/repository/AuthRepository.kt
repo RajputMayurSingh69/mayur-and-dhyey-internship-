@@ -1,4 +1,4 @@
-package com.example.mayuranddhyeyinternshipproject.data.repository
+﻿package com.example.mayuranddhyeyinternshipproject.data.repository
 
 import android.app.Activity
 import android.content.Context
@@ -21,12 +21,15 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.PhoneAuthCredential
 import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -41,8 +44,54 @@ import java.util.concurrent.TimeUnit
 class AuthRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
-    private val functions: FirebaseFunctions = FirebaseFunctions.getInstance("asia-south1")
+    private val functions: FirebaseFunctions = FirebaseFunctions.getInstance("asia-south1"),
+    private val passwordResetQuotaRepository: PasswordResetQuotaRepository = PasswordResetQuotaRepository(firestore)
 ) {
+
+    companion object {
+        const val REGISTERED_EMAILS_COLLECTION = "registered_emails"
+
+        /**
+         * Returns the lowercase 64-character hex SHA-256 hash of a normalized email address
+         * matching Firestore rules: hashing.sha256(email.lower().toUtf8()).toHexString().lower().
+         */
+        fun hashEmailForIndex(email: String): String {
+            val normalized = email.trim().lowercase(Locale.ROOT)
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest(normalized.toByteArray(Charsets.UTF_8))
+            val hex = StringBuilder(digest.size * 2)
+            for (b in digest) {
+                val value = b.toInt() and 0xFF
+                hex.append(Character.forDigit(value ushr 4, 16))
+                hex.append(Character.forDigit(value and 0x0F, 16))
+            }
+            return hex.toString()
+        }
+    }
+
+    /**
+     * Best-effort write/backfill of the minimal registered_emails/{sha256} lookup marker
+     * used by the Spark-plan forgot-password check. Never blocks sign-in or sign-up.
+     */
+    private suspend fun markEmailRegisteredInIndex(fallbackEmail: String) {
+        val tokenEmail = auth.currentUser?.email?.takeIf { it.isNotBlank() } ?: fallbackEmail
+        val normalizedEmail = tokenEmail.trim().lowercase(Locale.ROOT)
+        if (normalizedEmail.length !in 3..254) return
+        val emailHash = hashEmailForIndex(normalizedEmail)
+        try {
+            firestore.collection(REGISTERED_EMAILS_COLLECTION)
+                .document(emailHash)
+                .set(
+                    mapOf(
+                        "exists" to true,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                .await()
+        } catch (_: Exception) {
+            // Best-effort backfill; retry automatically on the next sign-in if offline or rules pending.
+        }
+    }
 
     val currentUser: FirebaseUser? get() = auth.currentUser
 
@@ -274,6 +323,7 @@ class AuthRepository(
                     )
                 ).await()
             } catch (ignored: Exception) {}
+            markEmailRegisteredInIndex(cleanEmail)
             Result.success(profile)
         } catch (e: Exception) {
             val msg = e.localizedMessage?.lowercase(Locale.ROOT) ?: ""
@@ -294,6 +344,17 @@ class AuthRepository(
                 )
                 try {
                     firestore.collection("users").document(user.uid).set(profile).await()
+                } catch (fsEx: Exception) {
+                    return Result.failure(
+                        IllegalStateException(
+                            AppLanguageManager.tr(
+                                "Unable to save your account profile. Please check your internet connection and try again.",
+                                "à¤†à¤ªà¤•à¥€ à¤–à¤¾à¤¤à¤¾ à¤ªà¥à¤°à¥‹à¤«à¤¼à¤¾à¤‡à¤² à¤¸à¤¹à¥‡à¤œà¥€ à¤¨à¤¹à¥€à¤‚ à¤œà¤¾ à¤¸à¤•à¥€à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤…à¤ªà¤¨à¤¾ à¤‡à¤‚à¤Ÿà¤°à¤¨à¥‡à¤Ÿ à¤•à¤¨à¥‡à¤•à¥à¤¶à¤¨ à¤œà¤¾à¤‚à¤šà¥‡à¤‚ à¤”à¤° à¤ªà¥à¤¨à¤ƒ à¤ªà¥à¤°à¤¯à¤¾à¤¸ à¤•à¤°à¥‡à¤‚à¥¤"
+                            )
+                        )
+                    )
+                }
+                try {
                     firestore.collection("users_by_email").document(cleanEmail).set(
                         mapOf(
                             "uid" to user.uid,
@@ -305,10 +366,9 @@ class AuthRepository(
                             "createdAt" to System.currentTimeMillis()
                         )
                     ).await()
-                    Result.success(profile)
-                } catch (fsEx: Exception) {
-                    Result.success(profile)
-                }
+                } catch (ignored: Exception) {}
+                markEmailRegisteredInIndex(cleanEmail)
+                Result.success(profile)
             }
         }
     }
@@ -362,7 +422,7 @@ class AuthRepository(
                     IllegalStateException(
                         AppLanguageManager.tr(
                             "Could not load your profile. Please check your internet connection and try again.",
-                            "आपकी प्रोफ़ाइल लोड नहीं हो सकी। कृपया अपना इंटरनेट कनेक्शन जांचें और पुनः प्रयास करें।"
+                            "???? ????????? ??? ???? ?? ???? ????? ???? ??????? ??????? ?????? ?? ???? ?????? ?????"
                         )
                     )
                 )
@@ -378,7 +438,7 @@ class AuthRepository(
                         IllegalStateException(
                             AppLanguageManager.tr(
                                 "Could not read your saved profile right now. Please try again.",
-                                "आपकी सहेजी गई प्रोफ़ाइल अभी पढ़ी नहीं जा सकी। कृपया पुनः प्रयास करें।"
+                                "???? ????? ?? ????????? ??? ???? ???? ?? ???? ????? ???? ?????? ?????"
                             )
                         )
                     )
@@ -387,9 +447,6 @@ class AuthRepository(
                 null
             }
 
-            // Guard against split Firebase Auth UIDs for the same email (e.g., main profile with
-            // saved medicines belongs to the Google Sign-In UID). Catches both un-onboarded
-            // duplicates and empty duplicates where onboarding was already clicked through (0 meds).
             val indexedUid = try {
                 val indexDoc = firestore.collection("users_by_email").document(cleanEmail).get().await()
                 if (indexDoc.exists()) indexDoc.getString("uid")?.trim().orEmpty() else ""
@@ -418,7 +475,7 @@ class AuthRepository(
                     IllegalStateException(
                         AppLanguageManager.tr(
                             "Could not read your saved profile right now. Please try again.",
-                            "आपकी सहेजी गई प्रोफ़ाइल अभी पढ़ी नहीं जा सकी। कृपया पुनः प्रयास करें।"
+                            "???? ????? ?? ????????? ??? ???? ???? ?? ???? ????? ???? ?????? ?????"
                         )
                     )
                 )
@@ -435,6 +492,7 @@ class AuthRepository(
                 } catch (ignored: Exception) {}
                 fallback
             }
+            markEmailRegisteredInIndex(cleanEmail)
             Result.success(profile)
         } catch (e: FirebaseAuthInvalidUserException) {
             Result.failure(IllegalStateException("USER_NOT_FOUND:$cleanEmail"))
@@ -483,9 +541,51 @@ class AuthRepository(
     }
 
     /**
-     * Sends password reset email for forgot password flow, enforcing a limit of
-     * 1 request per 24 hours (next day) and up to 5 requests per calendar month.
-     * Always returns uniform message on non-network lookup to avoid revealing which emails exist.
+     * Fetches the authoritative password reset quota from Firestore (`password_reset_quota/{sha256}`),
+     * merges it with the local cache (keeping whichever is stricter), syncs local cache if needed,
+     * and evaluates eligibility using UTC to match server-side rules.
+     */
+    suspend fun getAuthoritativePasswordResetQuota(
+        email: String,
+        securityPreferences: SecurityPreferences? = null
+    ): Result<PasswordResetQuotaStatus> {
+        val cleanEmail = email.trim()
+        validateEmail(cleanEmail)?.let { return Result.failure(IllegalArgumentException(it)) }
+        val normalizedEmail = cleanEmail.lowercase(Locale.ROOT)
+        val localUsage = securityPreferences?.getPasswordResetUsage(normalizedEmail)
+            ?: PasswordResetUsageRecord()
+
+        val serverResult = passwordResetQuotaRepository.fetchServerUsage(normalizedEmail)
+        val serverUsage = serverResult.getOrNull()
+        if (serverResult.isFailure) {
+            return Result.failure(serverResult.exceptionOrNull() ?: IllegalStateException("Unable to check reset quota."))
+        }
+
+        val nowMillis = System.currentTimeMillis()
+        val merged = PasswordResetQuotaPolicy.merge(
+            primary = serverUsage ?: PasswordResetUsageRecord(),
+            secondary = localUsage,
+            nowMillis = nowMillis,
+            timeZone = PasswordResetQuotaRepository.UTC
+        )
+        if (securityPreferences != null && serverUsage != null) {
+            securityPreferences.savePasswordResetUsage(normalizedEmail, merged)
+        }
+        return Result.success(
+            PasswordResetQuotaPolicy.evaluate(
+                record = merged,
+                nowMillis = nowMillis,
+                timeZone = PasswordResetQuotaRepository.UTC
+            )
+        )
+    }
+
+    /**
+     * Sends password reset email for forgot password flow:
+     * 1. Verifies against Firestore `registered_emails/{sha256}` (blocks unregistered emails).
+     * 2. Reads authoritative quota from Firestore `password_reset_quota/{sha256}` (`Source.SERVER`)
+     *    and merges with local cache so uninstall/reinstall or clock changes cannot reset the quota.
+     * 3. Sends the reset link, then atomically commits the incremented count with server timestamp.
      */
     suspend fun sendPasswordResetEmail(
         email: String,
@@ -494,48 +594,115 @@ class AuthRepository(
         val cleanEmail = email.trim()
         validateEmail(cleanEmail)?.let { return Result.failure(IllegalArgumentException(it)) }
 
-        val currentUsage = securityPreferences?.getPasswordResetUsage(cleanEmail)
-            ?: PasswordResetUsageRecord()
-        if (securityPreferences != null) {
-            val quotaStatus = PasswordResetQuotaPolicy.evaluate(currentUsage)
-            if (!quotaStatus.canRequestReset) {
-                return Result.failure(
-                    IllegalStateException(
-                        quotaStatus.blockedReason ?: AppLanguageManager.tr(
-                            "Password reset limit reached.",
-                            "पासवर्ड रीसेट सीमा पूरी हो गई है।"
-                        )
+        val normalizedEmail = cleanEmail.lowercase(Locale.ROOT)
+        val emailHash = hashEmailForIndex(normalizedEmail)
+        val markerDoc = try {
+            firestore.collection(REGISTERED_EMAILS_COLLECTION)
+                .document(emailHash)
+                .get(Source.SERVER)
+                .await()
+        } catch (_: Exception) {
+            return Result.failure(
+                IllegalStateException(
+                    AppLanguageManager.tr(
+                        "Unable to verify your email right now. Please check your internet connection and try again.",
+                        "à¤…à¤­à¥€ à¤†à¤ªà¤•à¤¾ à¤ˆà¤®à¥‡à¤² à¤¸à¤¤à¥à¤¯à¤¾à¤ªà¤¿à¤¤ à¤¨à¤¹à¥€à¤‚ à¤¹à¥‹ à¤¸à¤•à¤¾à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤…à¤ªà¤¨à¤¾ à¤‡à¤‚à¤Ÿà¤°à¤¨à¥‡à¤Ÿ à¤•à¤¨à¥‡à¤•à¥à¤¶à¤¨ à¤œà¤¾à¤‚à¤šà¥‡à¤‚ à¤”à¤° à¤ªà¥à¤¨à¤ƒ à¤ªà¥à¤°à¤¯à¤¾à¤¸ à¤•à¤°à¥‡à¤‚à¥¤"
                     )
                 )
-            }
+            )
         }
 
-        val recordAndBuildSuccessMessage: () -> String = {
-            if (securityPreferences != null) {
-                val updated = PasswordResetQuotaPolicy.recordResetSent(currentUsage)
-                securityPreferences.savePasswordResetUsage(cleanEmail, updated)
-                val remaining = (PasswordResetQuotaPolicy.MAX_RESETS_PER_MONTH - updated.monthlyCount).coerceAtLeast(0)
-                AppLanguageManager.tr(
-                    "If an account exists for this email, a reset link has been sent. ($remaining/${PasswordResetQuotaPolicy.MAX_RESETS_PER_MONTH} left this month • Next use available after 24 hours tomorrow)",
-                    "यदि इस ईमेल का खाता मौजूद है, तो रीसेट लिंक भेज दिया गया है। (इस महीने $remaining/${PasswordResetQuotaPolicy.MAX_RESETS_PER_MONTH} शेष • अगला उपयोग 24 घंटे बाद कल किया जा सकेगा)"
+        if (!markerDoc.exists() || markerDoc.getBoolean("exists") != true) {
+            return Result.failure(
+                IllegalStateException(
+                    AppLanguageManager.tr(
+                        "No MedMate account found with this email. Please create an account first.",
+                        "à¤‡à¤¸ à¤ˆà¤®à¥‡à¤² à¤¸à¥‡ à¤•à¥‹à¤ˆ MedMate à¤–à¤¾à¤¤à¤¾ à¤¨à¤¹à¥€à¤‚ à¤®à¤¿à¤²à¤¾à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤ªà¤¹à¤²à¥‡ à¤–à¤¾à¤¤à¤¾ à¤¬à¤¨à¤¾à¤à¤‚à¥¤"
+                    )
                 )
-            } else {
-                AppLanguageManager.tr(
-                    "If an account exists for this email, a reset link has been sent.",
-                    "यदि इस ईमेल का खाता मौजूद है, तो रीसेट लिंक भेज दिया गया है।"
+            )
+        }
+
+        // Fail closed if server quota cannot be verified so reinstalls cannot bypass limits.
+        val serverUsageResult = passwordResetQuotaRepository.fetchServerUsage(normalizedEmail)
+        if (serverUsageResult.isFailure) {
+            return Result.failure(
+                IllegalStateException(
+                    AppLanguageManager.tr(
+                        "Unable to verify your reset limit right now. Please check your internet connection and try again.",
+                        "à¤…à¤­à¥€ à¤†à¤ªà¤•à¥€ à¤°à¥€à¤¸à¥‡à¤Ÿ à¤¸à¥€à¤®à¤¾ à¤¸à¤¤à¥à¤¯à¤¾à¤ªà¤¿à¤¤ à¤¨à¤¹à¥€à¤‚ à¤¹à¥‹ à¤¸à¤•à¥€à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤…à¤ªà¤¨à¤¾ à¤‡à¤‚à¤Ÿà¤°à¤¨à¥‡à¤Ÿ à¤•à¤¨à¥‡à¤•à¥à¤¶à¤¨ à¤œà¤¾à¤‚à¤šà¥‡à¤‚ à¤”à¤° à¤ªà¥à¤¨à¤ƒ à¤ªà¥à¤°à¤¯à¤¾à¤¸ à¤•à¤°à¥‡à¤‚à¥¤"
+                    )
                 )
-            }
+            )
+        }
+
+        val localUsage = securityPreferences?.getPasswordResetUsage(normalizedEmail)
+            ?: PasswordResetUsageRecord()
+        val nowMillis = System.currentTimeMillis()
+        val currentUsage = PasswordResetQuotaPolicy.merge(
+            primary = serverUsageResult.getOrNull() ?: PasswordResetUsageRecord(),
+            secondary = localUsage,
+            nowMillis = nowMillis,
+            timeZone = PasswordResetQuotaRepository.UTC
+        )
+        if (securityPreferences != null && serverUsageResult.getOrNull() != null) {
+            securityPreferences.savePasswordResetUsage(normalizedEmail, currentUsage)
+        }
+
+        val quotaStatus = PasswordResetQuotaPolicy.evaluate(
+            record = currentUsage,
+            nowMillis = nowMillis,
+            timeZone = PasswordResetQuotaRepository.UTC
+        )
+        if (!quotaStatus.canRequestReset) {
+            return Result.failure(
+                IllegalStateException(
+                    quotaStatus.blockedReason ?: AppLanguageManager.tr(
+                        "Password reset limit reached.",
+                        "à¤ªà¤¾à¤¸à¤µà¤°à¥à¤¡ à¤°à¥€à¤¸à¥‡à¤Ÿ à¤¸à¥€à¤®à¤¾ à¤ªà¥‚à¤°à¥€ à¤¹à¥‹ à¤—à¤ˆ à¤¹à¥ˆà¥¤"
+                    )
+                )
+            )
         }
 
         return try {
-            auth.sendPasswordResetEmail(cleanEmail).await()
-            Result.success(recordAndBuildSuccessMessage())
+            auth.sendPasswordResetEmail(normalizedEmail).await()
+            val commitResult = passwordResetQuotaRepository.commitResetSent(
+                email = normalizedEmail,
+                localFallback = currentUsage
+            )
+            val persisted = commitResult.getOrElse { err ->
+                (err as? PasswordResetQuotaCommitException)?.localUpdatedRecord
+                    ?: PasswordResetQuotaPolicy.recordResetSent(
+                        record = currentUsage,
+                        nowMillis = System.currentTimeMillis(),
+                        timeZone = PasswordResetQuotaRepository.UTC
+                    )
+            }
+            securityPreferences?.savePasswordResetUsage(normalizedEmail, persisted)
+            val remaining = (PasswordResetQuotaPolicy.MAX_RESETS_PER_MONTH - persisted.monthlyCount)
+                .coerceAtLeast(0)
+            Result.success(
+                AppLanguageManager.tr(
+                    "Password reset link sent to your email. ($remaining/${PasswordResetQuotaPolicy.MAX_RESETS_PER_MONTH} left this month â€¢ Next use available after 24 hours tomorrow)",
+                    "à¤†à¤ªà¤•à¥‡ à¤ˆà¤®à¥‡à¤² à¤ªà¤° à¤ªà¤¾à¤¸à¤µà¤°à¥à¤¡ à¤°à¥€à¤¸à¥‡à¤Ÿ à¤²à¤¿à¤‚à¤• à¤­à¥‡à¤œ à¤¦à¤¿à¤¯à¤¾ à¤—à¤¯à¤¾ à¤¹à¥ˆà¥¤ (à¤‡à¤¸ à¤®à¤¹à¥€à¤¨à¥‡ $remaining/${PasswordResetQuotaPolicy.MAX_RESETS_PER_MONTH} à¤¶à¥‡à¤· â€¢ à¤…à¤—à¤²à¤¾ à¤‰à¤ªà¤¯à¥‹à¤— 24 à¤˜à¤‚à¤Ÿà¥‡ à¤¬à¤¾à¤¦ à¤•à¤² à¤•à¤¿à¤¯à¤¾ à¤œà¤¾ à¤¸à¤•à¥‡à¤—à¤¾)"
+                )
+            )
+        } catch (e: FirebaseAuthInvalidUserException) {
+            Result.failure(
+                IllegalStateException(
+                    AppLanguageManager.tr(
+                        "No MedMate account found with this email. Please create an account first.",
+                        "à¤‡à¤¸ à¤ˆà¤®à¥‡à¤² à¤¸à¥‡ à¤•à¥‹à¤ˆ MedMate à¤–à¤¾à¤¤à¤¾ à¤¨à¤¹à¥€à¤‚ à¤®à¤¿à¤²à¤¾à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤ªà¤¹à¤²à¥‡ à¤–à¤¾à¤¤à¤¾ à¤¬à¤¨à¤¾à¤à¤‚à¥¤"
+                    )
+                )
+            )
         } catch (e: FirebaseNetworkException) {
             Result.failure(
                 IllegalStateException(
                     AppLanguageManager.tr(
                         "Network connection error. Please check your internet connection.",
-                        "नेटवर्क कनेक्शन त्रुटि। कृपया अपना इंटरनेट कनेक्शन जांचें।"
+                        "à¤¨à¥‡à¤Ÿà¤µà¤°à¥à¤• à¤•à¤¨à¥‡à¤•à¥à¤¶à¤¨ à¤¤à¥à¤°à¥à¤Ÿà¤¿à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤…à¤ªà¤¨à¤¾ à¤‡à¤‚à¤Ÿà¤°à¤¨à¥‡à¤Ÿ à¤•à¤¨à¥‡à¤•à¥à¤¶à¤¨ à¤œà¤¾à¤‚à¤šà¥‡à¤‚à¥¤"
                     )
                 )
             )
@@ -544,13 +711,12 @@ class AuthRepository(
                 IllegalStateException(
                     AppLanguageManager.tr(
                         "Too many reset requests right now. Please wait 24 hours and try again tomorrow.",
-                        "अभी बहुत अधिक रीसेट अनुरोध हो गए हैं। कृपया 24 घंटे प्रतीक्षा करें और कल पुनः प्रयास करें।"
+                        "à¤…à¤­à¥€ à¤¬à¤¹à¥à¤¤ à¤…à¤§à¤¿à¤• à¤°à¥€à¤¸à¥‡à¤Ÿ à¤…à¤¨à¥à¤°à¥‹à¤§ à¤¹à¥‹ à¤—à¤ à¤¹à¥ˆà¤‚à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ 24 à¤˜à¤‚à¤Ÿà¥‡ à¤ªà¥à¤°à¤¤à¥€à¤•à¥à¤·à¤¾ à¤•à¤°à¥‡à¤‚ à¤”à¤° à¤•à¤² à¤ªà¥à¤¨à¤ƒ à¤ªà¥à¤°à¤¯à¤¾à¤¸ à¤•à¤°à¥‡à¤‚à¥¤"
                     )
                 )
             )
         } catch (e: Exception) {
-            // Return success message even on user-not-found to prevent user enumeration
-            Result.success(recordAndBuildSuccessMessage())
+            Result.failure(IllegalStateException(mapAuthError(e)))
         }
     }
 
@@ -745,34 +911,15 @@ class AuthRepository(
                     } catch (ignored: Exception) {}
                 }
 
-                // 2C: Check if Firebase Auth has existing password method for this email
-                var hasExistingAuthMethods = false
-                if (existingProfileByEmail == null && resolvedEmail.isNotBlank()) {
-                    try {
-                        val methods = auth.fetchSignInMethodsForEmail(resolvedEmail).await().signInMethods
-                        if (!methods.isNullOrEmpty() && methods.contains("password")) {
-                            hasExistingAuthMethods = true
-                        }
-                    } catch (ignored: Exception) {}
-                }
-
-                val isExistingUser = existingProfileByEmail != null || hasExistingAuthMethods
+                // Only treat the account as existing if a real MedMate Firestore profile exists.
+                // Never allow orphan Firebase Auth records (without a Firestore profile) to bypass Create Account.
+                val isExistingUser = existingProfileByEmail != null
 
                 if (isExistingUser) {
-                    val linked = if (existingProfileByEmail != null) {
-                        existingProfileByEmail.copy(
-                            uid = user.uid,
-                            updatedAt = System.currentTimeMillis()
-                        )
-                    } else {
-                        UserProfile(
-                            uid = user.uid,
-                            fullName = resolvedName,
-                            email = resolvedEmail,
-                            createdAt = System.currentTimeMillis(),
-                            updatedAt = System.currentTimeMillis()
-                        )
-                    }
+                    val linked = existingProfileByEmail.copy(
+                        uid = user.uid,
+                        updatedAt = System.currentTimeMillis()
+                    )
 
                     // If previous registration was under a different UID (e.g. password auth), migrate medicines and history
                     val oldUid = existingProfileByEmail?.uid ?: ""
@@ -815,13 +962,15 @@ class AuthRepository(
                         ).await()
                     } catch (ignored: Exception) {}
 
+                    markEmailRegisteredInIndex(resolvedEmail)
                     Result.success(linked)
                 } else {
-                    // Brand new Gmail that has NEVER created an account in MedMate.
-                    // Reject login and redirect to Create Account tab with details prefilled.
+                    // Brand new Gmail (or orphan Auth record) that has NEVER completed MedMate registration.
+                    // Reject login, remove the temporary Auth user, always sign out, and redirect to Create Account.
                     try {
                         user.delete().await()
-                    } catch (e: Exception) {
+                    } catch (_: Exception) {
+                    } finally {
                         auth.signOut()
                     }
                     Result.failure(IllegalStateException("GOOGLE_USER_NOT_REGISTERED:$resolvedEmail:$resolvedName"))
@@ -841,7 +990,7 @@ class AuthRepository(
     suspend fun linkEmailPasswordToCurrentUser(newPassword: String): Result<Unit> {
         val user = auth.currentUser ?: return Result.failure(
             IllegalStateException(
-                AppLanguageManager.tr("No active user session.", "कोई सक्रिय सत्र नहीं है।")
+                AppLanguageManager.tr("No active user session.", "à¤•à¥‹à¤ˆ à¤¸à¤•à¥à¤°à¤¿à¤¯ à¤¸à¤¤à¥à¤° à¤¨à¤¹à¥€à¤‚ à¤¹à¥ˆà¥¤")
             )
         )
         val email = user.email?.trim()?.lowercase(Locale.ROOT).orEmpty()
@@ -850,7 +999,7 @@ class AuthRepository(
                 IllegalStateException(
                     AppLanguageManager.tr(
                         "No email address is attached to this account.",
-                        "इस खाते से कोई ईमेल पता जुड़ा नहीं है।"
+                        "à¤‡à¤¸ à¤–à¤¾à¤¤à¥‡ à¤¸à¥‡ à¤•à¥‹à¤ˆ à¤ˆà¤®à¥‡à¤² à¤ªà¤¤à¤¾ à¤œà¥à¤¡à¤¼à¤¾ à¤¨à¤¹à¥€à¤‚ à¤¹à¥ˆà¥¤"
                     )
                 )
             )
@@ -868,8 +1017,8 @@ class AuthRepository(
             Result.failure(
                 IllegalStateException(
                     AppLanguageManager.tr(
-                        "A separate duplicate password account already exists for this email. Remove the empty duplicate user in Firebase Console (Authentication → Users) and enable 'Link accounts that use the same email', then try again.",
-                        "इस ईमेल के लिए एक अलग डुप्लिकेट पासवर्ड खाता पहले से मौजूद है। Firebase Console (Authentication → Users) से खाली डुप्लिकेट उपयोगकर्ता हटाएं और 'Link accounts that use the same email' चालू करें, फिर पुनः प्रयास करें।"
+                        "A separate duplicate password account already exists for this email. Remove the empty duplicate user in Firebase Console (Authentication â†’ Users) and enable 'Link accounts that use the same email', then try again.",
+                        "à¤‡à¤¸ à¤ˆà¤®à¥‡à¤² à¤•à¥‡ à¤²à¤¿à¤ à¤à¤• à¤…à¤²à¤— à¤¡à¥à¤ªà¥à¤²à¤¿à¤•à¥‡à¤Ÿ à¤ªà¤¾à¤¸à¤µà¤°à¥à¤¡ à¤–à¤¾à¤¤à¤¾ à¤ªà¤¹à¤²à¥‡ à¤¸à¥‡ à¤®à¥Œà¤œà¥‚à¤¦ à¤¹à¥ˆà¥¤ Firebase Console (Authentication â†’ Users) à¤¸à¥‡ à¤–à¤¾à¤²à¥€ à¤¡à¥à¤ªà¥à¤²à¤¿à¤•à¥‡à¤Ÿ à¤‰à¤ªà¤¯à¥‹à¤—à¤•à¤°à¥à¤¤à¤¾ à¤¹à¤Ÿà¤¾à¤à¤‚ à¤”à¤° 'Link accounts that use the same email' à¤šà¤¾à¤²à¥‚ à¤•à¤°à¥‡à¤‚, à¤«à¤¿à¤° à¤ªà¥à¤¨à¤ƒ à¤ªà¥à¤°à¤¯à¤¾à¤¸ à¤•à¤°à¥‡à¤‚à¥¤"
                     )
                 )
             )
@@ -878,7 +1027,7 @@ class AuthRepository(
                 IllegalStateException(
                     AppLanguageManager.tr(
                         "For security, please sign out, sign in with Google again, and then set your password.",
-                        "सुरक्षा के लिए कृपया साइन आउट करें, Google से फिर से साइन इन करें, और फिर पासवर्ड सेट करें।"
+                        "à¤¸à¥à¤°à¤•à¥à¤·à¤¾ à¤•à¥‡ à¤²à¤¿à¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤¸à¤¾à¤‡à¤¨ à¤†à¤‰à¤Ÿ à¤•à¤°à¥‡à¤‚, Google à¤¸à¥‡ à¤«à¤¿à¤° à¤¸à¥‡ à¤¸à¤¾à¤‡à¤¨ à¤‡à¤¨ à¤•à¤°à¥‡à¤‚, à¤”à¤° à¤«à¤¿à¤° à¤ªà¤¾à¤¸à¤µà¤°à¥à¤¡ à¤¸à¥‡à¤Ÿ à¤•à¤°à¥‡à¤‚à¥¤"
                     )
                 )
             )
@@ -887,7 +1036,7 @@ class AuthRepository(
                 IllegalStateException(
                     AppLanguageManager.tr(
                         "Network connection error. Please check your internet connection.",
-                        "नेटवर्क कनेक्शन त्रुटि। कृपया अपना इंटरनेट कनेक्शन जांचें।"
+                        "à¤¨à¥‡à¤Ÿà¤µà¤°à¥à¤• à¤•à¤¨à¥‡à¤•à¥à¤¶à¤¨ à¤¤à¥à¤°à¥à¤Ÿà¤¿à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤…à¤ªà¤¨à¤¾ à¤‡à¤‚à¤Ÿà¤°à¤¨à¥‡à¤Ÿ à¤•à¤¨à¥‡à¤•à¥à¤¶à¤¨ à¤œà¤¾à¤‚à¤šà¥‡à¤‚à¥¤"
                     )
                 )
             )
@@ -943,23 +1092,23 @@ class AuthRepository(
         return when (e) {
             is FirebaseAuthUserCollisionException -> AppLanguageManager.tr(
                 "Account already exists with this email, please sign in",
-                "इस ईमेल से पहले से खाता मौजूद है, कृपया साइन इन करें"
+                "à¤‡à¤¸ à¤ˆà¤®à¥‡à¤² à¤¸à¥‡ à¤ªà¤¹à¤²à¥‡ à¤¸à¥‡ à¤–à¤¾à¤¤à¤¾ à¤®à¥Œà¤œà¥‚à¤¦ à¤¹à¥ˆ, à¤•à¥ƒà¤ªà¤¯à¤¾ à¤¸à¤¾à¤‡à¤¨ à¤‡à¤¨ à¤•à¤°à¥‡à¤‚"
             )
             is FirebaseAuthWeakPasswordException -> AppLanguageManager.tr(
                 "Password is too weak. Please choose a stronger password.",
-                "पासवर्ड बहुत कमज़ोर है। कृपया अधिक मज़बूत पासवर्ड चुनें।"
+                "à¤ªà¤¾à¤¸à¤µà¤°à¥à¤¡ à¤¬à¤¹à¥à¤¤ à¤•à¤®à¤œà¤¼à¥‹à¤° à¤¹à¥ˆà¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤…à¤§à¤¿à¤• à¤®à¤œà¤¼à¤¬à¥‚à¤¤ à¤ªà¤¾à¤¸à¤µà¤°à¥à¤¡ à¤šà¥à¤¨à¥‡à¤‚à¥¤"
             )
             is FirebaseAuthInvalidUserException -> AppLanguageManager.tr(
                 "No account found with this email. Please create an account first.",
-                "इस ईमेल से कोई खाता नहीं मिला। कृपया पहले खाता बनाएं।"
+                "à¤‡à¤¸ à¤ˆà¤®à¥‡à¤² à¤¸à¥‡ à¤•à¥‹à¤ˆ à¤–à¤¾à¤¤à¤¾ à¤¨à¤¹à¥€à¤‚ à¤®à¤¿à¤²à¤¾à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤ªà¤¹à¤²à¥‡ à¤–à¤¾à¤¤à¤¾ à¤¬à¤¨à¤¾à¤à¤‚à¥¤"
             )
             is FirebaseAuthInvalidCredentialsException -> AppLanguageManager.tr(
                 "Incorrect email or password. Please check and try again.",
-                "गलत ईमेल या पासवर्ड। कृपया जांचें और पुनः प्रयास करें।"
+                "à¤—à¤²à¤¤ à¤ˆà¤®à¥‡à¤² à¤¯à¤¾ à¤ªà¤¾à¤¸à¤µà¤°à¥à¤¡à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤œà¤¾à¤‚à¤šà¥‡à¤‚ à¤”à¤° à¤ªà¥à¤¨à¤ƒ à¤ªà¥à¤°à¤¯à¤¾à¤¸ à¤•à¤°à¥‡à¤‚à¥¤"
             )
             is FirebaseNetworkException -> AppLanguageManager.tr(
                 "Network connection error. Please check your internet connection.",
-                "नेटवर्क कनेक्शन त्रुटि। कृपया अपना इंटरनेट कनेक्शन जांचें।"
+                "à¤¨à¥‡à¤Ÿà¤µà¤°à¥à¤• à¤•à¤¨à¥‡à¤•à¥à¤¶à¤¨ à¤¤à¥à¤°à¥à¤Ÿà¤¿à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤…à¤ªà¤¨à¤¾ à¤‡à¤‚à¤Ÿà¤°à¤¨à¥‡à¤Ÿ à¤•à¤¨à¥‡à¤•à¥à¤¶à¤¨ à¤œà¤¾à¤‚à¤šà¥‡à¤‚à¥¤"
             )
             else -> {
                 val msg = e.localizedMessage?.lowercase(Locale.ROOT) ?: ""
@@ -967,30 +1116,30 @@ class AuthRepository(
                     msg.contains("no user record") ||
                     msg.contains("user-not-found") -> AppLanguageManager.tr(
                         "No account found with this email. Please create an account first.",
-                        "इस ईमेल से कोई खाता नहीं मिला। कृपया पहले खाता बनाएं।"
+                        "à¤‡à¤¸ à¤ˆà¤®à¥‡à¤² à¤¸à¥‡ à¤•à¥‹à¤ˆ à¤–à¤¾à¤¤à¤¾ à¤¨à¤¹à¥€à¤‚ à¤®à¤¿à¤²à¤¾à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤ªà¤¹à¤²à¥‡ à¤–à¤¾à¤¤à¤¾ à¤¬à¤¨à¤¾à¤à¤‚à¥¤"
                     )
                     msg.contains("invalid-credential") ||
                     msg.contains("invalid credential") ||
                     msg.contains("wrong password") ||
                     msg.contains("password is invalid") -> AppLanguageManager.tr(
                         "Incorrect password. Please try again or reset your password.",
-                        "गलत पासवर्ड। कृपया पुनः प्रयास करें या पासवर्ड रीसेट करें।"
+                        "à¤—à¤²à¤¤ à¤ªà¤¾à¤¸à¤µà¤°à¥à¤¡à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤ªà¥à¤¨à¤ƒ à¤ªà¥à¤°à¤¯à¤¾à¤¸ à¤•à¤°à¥‡à¤‚ à¤¯à¤¾ à¤ªà¤¾à¤¸à¤µà¤°à¥à¤¡ à¤°à¥€à¤¸à¥‡à¤Ÿ à¤•à¤°à¥‡à¤‚à¥¤"
                     )
                     msg.contains("already in use") || msg.contains("email-already-in-use") -> AppLanguageManager.tr(
                         "Account already exists with this email, please sign in",
-                        "इस ईमेल से पहले से खाता मौजूद है, कृपया साइन इन करें"
+                        "à¤‡à¤¸ à¤ˆà¤®à¥‡à¤² à¤¸à¥‡ à¤ªà¤¹à¤²à¥‡ à¤¸à¥‡ à¤–à¤¾à¤¤à¤¾ à¤®à¥Œà¤œà¥‚à¤¦ à¤¹à¥ˆ, à¤•à¥ƒà¤ªà¤¯à¤¾ à¤¸à¤¾à¤‡à¤¨ à¤‡à¤¨ à¤•à¤°à¥‡à¤‚"
                     )
                     msg.contains("network") -> AppLanguageManager.tr(
                         "Network connection error. Please check your internet connection.",
-                        "नेटवर्क कनेक्शन त्रुटि। कृपया अपना इंटरनेट कनेक्शन जांचें।"
+                        "à¤¨à¥‡à¤Ÿà¤µà¤°à¥à¤• à¤•à¤¨à¥‡à¤•à¥à¤¶à¤¨ à¤¤à¥à¤°à¥à¤Ÿà¤¿à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤…à¤ªà¤¨à¤¾ à¤‡à¤‚à¤Ÿà¤°à¤¨à¥‡à¤Ÿ à¤•à¤¨à¥‡à¤•à¥à¤¶à¤¨ à¤œà¤¾à¤‚à¤šà¥‡à¤‚à¥¤"
                     )
                     msg.contains("too many requests") || msg.contains("too-many-requests") -> AppLanguageManager.tr(
                         "Too many attempts. Please try again later.",
-                        "बहुत अधिक प्रयास। कृपया कुछ समय बाद पुनः प्रयास करें।"
+                        "à¤¬à¤¹à¥à¤¤ à¤…à¤§à¤¿à¤• à¤ªà¥à¤°à¤¯à¤¾à¤¸à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤•à¥à¤› à¤¸à¤®à¤¯ à¤¬à¤¾à¤¦ à¤ªà¥à¤¨à¤ƒ à¤ªà¥à¤°à¤¯à¤¾à¤¸ à¤•à¤°à¥‡à¤‚à¥¤"
                     )
                     else -> AppLanguageManager.tr(
                         "An error occurred. Please try again.",
-                        "एक त्रुटि हुई। कृपया पुनः प्रयास करें।"
+                        "à¤à¤• à¤¤à¥à¤°à¥à¤Ÿà¤¿ à¤¹à¥à¤ˆà¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤ªà¥à¤¨à¤ƒ à¤ªà¥à¤°à¤¯à¤¾à¤¸ à¤•à¤°à¥‡à¤‚à¥¤"
                     )
                 }
             }
@@ -1022,3 +1171,4 @@ internal object AuthProfileResolutionPolicy {
         return existingIndexedUid != activeUid && activeHasMedicines
     }
 }
+

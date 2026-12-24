@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.ui.unit.dp
@@ -177,6 +178,7 @@ class MainActivity : ComponentActivity() {
                             com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateFloatingToastHost(
                                 modifier = Modifier
                                     .align(androidx.compose.ui.Alignment.BottomCenter)
+                                    .navigationBarsPadding()
                                     .padding(bottom = 96.dp)
                             )
 

@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -67,6 +67,7 @@ import com.example.mayuranddhyeyinternshipproject.data.model.MedicineForm
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
+import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldFloatingAddButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
@@ -149,23 +150,21 @@ fun MedicineListScreen(
                         medicineToDelete = null
                         if (id != null && !deletingIds.contains(id)) {
                             deletingIds.add(id)
-                            val job = coroutineScope.launch {
-                                delay(4200L)
-                                pendingDeleteJobs.remove(id)
-                                medicineViewModel.deleteMedicine(context, id)
-                            }
-                            pendingDeleteJobs[id] = job
+                            medicineViewModel.scheduleDeleteWithUndo(context, id, 4200L)
                             MedMateToastController.show(
                                 msg = AppLanguageManager.tr("$medName deleted", "$medName हटाई गई"),
                                 actionLabel = AppLanguageManager.tr("Undo", "वापस लें"),
                                 onAction = {
-                                    pendingDeleteJobs.remove(id)?.cancel()
+                                    medicineViewModel.cancelScheduledDelete(id)
                                     deletingIds.remove(id)
                                 }
                             )
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFDC2626),
+                        contentColor = Color.White
+                    ),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text(tr("Delete", "हटाएं"), color = Color.White)
@@ -180,7 +179,7 @@ fun MedicineListScreen(
                 MedMateTopAppBar(
                     title = tr("Your Medicines", "आपकी दवाइयां"),
                     subtitle = tr("Manage dosage, forms & reminder slots", "खुराक, प्रकार और रिमाइंडर स्लॉट प्रबंधित करें"),
-                    canNavigateBack = true,
+                    canNavigateBack = false,
                     onNavigateBack = onNavigateBack,
                     useLargeTitle = true,
                     showNotificationIcon = true,
@@ -206,7 +205,19 @@ fun MedicineListScreen(
             },
             containerColor = Color.Transparent
         ) { innerPadding ->
-            if (uiState.medicines.isEmpty() && !uiState.isLoading) {
+            if (uiState.isLoading && uiState.medicines.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    com.example.mayuranddhyeyinternshipproject.ui.components.Skeleton(height = 68.dp, cornerRadius = 24.dp)
+                    com.example.mayuranddhyeyinternshipproject.ui.components.Skeleton(height = 124.dp, cornerRadius = 22.dp)
+                    com.example.mayuranddhyeyinternshipproject.ui.components.Skeleton(height = 124.dp, cornerRadius = 22.dp)
+                }
+            } else if (uiState.medicines.isEmpty()) {
                 EmptyStateView(
                     icon = Icons.Default.Medication,
                     title = tr("No Medicines Added", "कोई दवा नहीं जोड़ी गई"),
@@ -231,7 +242,8 @@ fun MedicineListScreen(
                 ) {
                     item(key = "meds_header") {
                         StaggeredReveal(index = 0) {
-                            val totalDailySlots = uiState.medicines.sumOf { med ->
+                            val visibleMeds = uiState.medicines.filterNot { deletingIds.contains(it.id) }
+                            val totalDailySlots = visibleMeds.sumOf { med ->
                                 med.reminderTimes.count { it.value.isNotBlank() }
                             }
                             Box(
@@ -246,7 +258,7 @@ fun MedicineListScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = tr("Active Prescriptions (${uiState.medicines.size})", "सक्रिय दवाइयां (${uiState.medicines.size})"),
+                                        text = tr("Active Prescriptions (${visibleMeds.size})", "सक्रिय दवाइयां (${visibleMeds.size})"),
                                         style = MaterialTheme.typography.titleMedium.copy(
                                             fontFamily = PlusJakartaSansFamily,
                                             fontWeight = FontWeight.Bold
@@ -267,7 +279,11 @@ fun MedicineListScreen(
                         }
                     }
 
-                    items(uiState.medicines, key = { it.id }, contentType = { "medicine_card" }) { medicine ->
+                    itemsIndexed(
+                        items = uiState.medicines,
+                        key = { _, med -> med.id },
+                        contentType = { _, _ -> "medicine_card" }
+                    ) { index, medicine ->
                         val isDeleting = deletingIds.contains(medicine.id)
                         AnimatedVisibility(
                             visible = !isDeleting,
@@ -276,7 +292,7 @@ fun MedicineListScreen(
                                 shrinkVertically(tween(380, easing = MedMateMotionSpecs.SmoothDecel)),
                             modifier = Modifier.animateItem()
                         ) {
-                            StaggeredReveal(index = 1) {
+                            StaggeredReveal(index = (index + 1).coerceAtMost(10)) {
                                 MedicineCard(
                                     medicine = medicine,
                                     onEdit = { onEditMedicine(medicine.id) },
@@ -355,11 +371,23 @@ fun MedicineCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(6.dp))
+                    val stockIsZero = medicine.stockCount <= 0
+                    val stockIsLow = medicine.stockCount <= medicine.refillAt
+                    val stockColor = when {
+                        stockIsZero -> palette.dangerColor
+                        stockIsLow -> palette.refillWarningText
+                        else -> palette.accent
+                    }
+                    val stockBg = when {
+                        stockIsZero -> palette.dangerBg
+                        stockIsLow -> palette.refillWarningBg
+                        else -> palette.accentSoft
+                    }
                     EmeraldStatusBadge(
                         text = tr("Stock: ${medicine.stockCount}", "स्टॉक: ${medicine.stockCount}"),
-                        containerColor = palette.accentSoft,
-                        contentColor = palette.accent,
-                        borderColor = palette.cardBorder
+                        containerColor = stockBg,
+                        contentColor = stockColor,
+                        borderColor = if (stockIsZero || stockIsLow) stockColor.copy(alpha = 0.35f) else palette.cardBorder
                     )
                 }
             }
@@ -410,20 +438,25 @@ fun MedicineCard(
                         it.name.equals(slot, ignoreCase = true) ||
                             it.title.equals(slot, ignoreCase = true)
                     }?.localizedTitle() ?: slot
+                    val displayTime = if (time.contains(":")) {
+                        ReminderScheduler.formatDisplayTime(LocalContext.current, time)
+                    } else {
+                        time
+                    }
                     Surface(
                         shape = CircleShape,
                         color = palette.inputBackground,
                         border = BorderStroke(1.dp, palette.cardBorder)
                     ) {
                         Text(
-                            text = "$slotLabel: $time",
+                            text = "$slotLabel: $displayTime",
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
                             ),
                             color = palette.textSecondary,
                             maxLines = 1,
-                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
@@ -444,7 +477,7 @@ fun MedicineCard(
                     fontWeight = FontWeight.Medium
                 ),
                 color = palette.accent,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -436,7 +437,7 @@ fun LiquidWaveNav(
         )
 
         // 2. 44dp floating emerald->teal orb with breathing halo glow (2600ms) & bouncing active icon
-        val orbTopDp = 8.dp
+        val orbTopDp = 12.dp
         val orbBrush = remember {
             Brush.linearGradient(colors = listOf(MedMatePrimary, MedMateTeal))
         }
@@ -452,7 +453,7 @@ fun LiquidWaveNav(
                 .size(orbSizeDp)
                 .drawBehind {
                     val phase = orbGlowPhaseState?.value ?: 0.3f
-                    val haloRadius = (size.minDimension / 2f) + (5.dp.toPx() + 5.dp.toPx() * phase)
+                    val haloRadius = (size.minDimension / 2f) + (4.dp.toPx() + 5.dp.toPx() * phase)
                     drawCircle(
                         color = MedMateTeal.copy(alpha = 0.14f + 0.14f * phase),
                         radius = haloRadius
@@ -525,23 +526,31 @@ fun LiquidWaveNav(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .semantics { contentDescription = item.label }
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            role = Role.Tab,
-                            onClick = {
-                                if (!isSelected) {
-                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                    onSelect(index)
-                                }
+                        .then(
+                            if (visible) {
+                                Modifier
+                                    .semantics { contentDescription = item.label }
+                                    .selectable(
+                                        selected = isSelected,
+                                        interactionSource = interactionSource,
+                                        indication = null,
+                                        role = Role.Tab,
+                                        onClick = {
+                                            if (!isSelected) {
+                                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                onSelect(index)
+                                            }
+                                        }
+                                    )
+                            } else {
+                                Modifier
                             }
                         )
                         .graphicsLayer {
                             scaleX = pressScale
                             scaleY = pressScale
                         }
-                        .padding(top = 10.dp, bottom = 12.dp, start = 2.dp, end = 2.dp),
+                        .padding(top = 10.dp, bottom = 10.dp, start = 2.dp, end = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Bottom
                 ) {
@@ -557,23 +566,25 @@ fun LiquidWaveNav(
                         Spacer(modifier = Modifier.height(25.dp))
                     }
 
+                    val cappedFontScale = density.fontScale.coerceAtMost(1.15f)
+                    val safeLabelSp = (labelFontSize / density.fontScale) * cappedFontScale
                     Text(
                         text = item.label,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = PlusJakartaSansFamily,
-                            fontSize = labelFontSize.sp,
+                            fontSize = safeLabelSp.sp,
                             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            lineHeight = (labelFontSize + 2f).sp,
-                            letterSpacing = (-0.15).sp
+                            lineHeight = (safeLabelSp + 1.5f).sp,
+                            letterSpacing = (-0.2).sp
                         ),
                         color = labelColor,
                         maxLines = 1,
                         softWrap = false,
-                        overflow = TextOverflow.Clip,
+                        overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
                         onTextLayout = { result ->
-                            if (result.didOverflowWidth && labelFontSize > 8f) {
-                                labelFontSize = (labelFontSize - 0.5f).coerceAtLeast(8f)
+                            if (result.didOverflowWidth && labelFontSize > 7.5f) {
+                                labelFontSize = (labelFontSize - 0.5f).coerceAtLeast(7.5f)
                             }
                         }
                     )
@@ -668,7 +679,7 @@ fun AddMedFab(
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = text,
+                    contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(20.dp)
                 )

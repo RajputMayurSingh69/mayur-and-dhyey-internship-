@@ -102,8 +102,11 @@ fun SignUpScreen(
     var popupTitle by rememberSaveable { mutableStateOf<String?>(null) }
     var popupMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(uiState.isSuccess) {
-        if (uiState.isSuccess) {
+    LaunchedEffect(uiState.isSuccess, uiState.isEmailVerificationPending) {
+        if (uiState.isEmailVerificationPending) {
+            authViewModel.clearEmailVerificationPending()
+            onNavigateToLogin()
+        } else if (uiState.isSuccess) {
             authViewModel.resetState()
             onNavigateToHome()
         }

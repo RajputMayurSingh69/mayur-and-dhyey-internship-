@@ -61,7 +61,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -116,12 +115,12 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
+import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedMedMateDialog
 import com.example.mayuranddhyeyinternshipproject.ui.motion.LocalConfettiController
 import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs
 import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateToastController
 import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
 import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
-import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldFocusHalo
 import com.example.mayuranddhyeyinternshipproject.ui.motion.horizontalShake
 import com.example.mayuranddhyeyinternshipproject.ui.motion.shimmerSheen
 import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive
@@ -234,6 +233,7 @@ fun LoginScreen(
     LaunchedEffect(uiState.isSuccess, uiState.isEmailVerificationPending) {
         if (uiState.isEmailVerificationPending) {
             confettiController?.burst()
+            authViewModel.clearEmailVerificationPending()
             onNavigateToVerifyEmail()
         } else if (uiState.isSuccess) {
             confettiController?.burst()
@@ -264,7 +264,12 @@ fun LoginScreen(
                     signUpFullName = name
                     nameError = null
                 }
-                authViewModel.setErrorMessage("Please fill in all details first to create an account.")
+                authViewModel.setErrorMessage(
+                    AppLanguageManager.tr(
+                        "Please fill in all details first to create an account.",
+                        "खाता बनाने के लिए कृपया पहले सभी विवरण भरें।"
+                    )
+                )
             } else {
                 // On Sign In tab, sign in with Google credential
                 if (idToken != null) {
@@ -277,21 +282,45 @@ fun LoginScreen(
                     )
                 } else {
                     account?.email?.let { unverifiedEmail ->
-                        authViewModel.setErrorMessage("Google account ($unverifiedEmail) selected. Please ensure Google Provider & Web Client ID are enabled in Firebase Console.")
+                        authViewModel.setErrorMessage(
+                            AppLanguageManager.tr(
+                                "Google account ($unverifiedEmail) selected. Please ensure Google Provider & Web Client ID are enabled in Firebase Console.",
+                                "Google खाता ($unverifiedEmail) चुना गया है। कृपया जांचें कि Firebase Console में Google Provider और Web Client ID चालू हैं।"
+                            )
+                        )
                     } ?: run {
-                        authViewModel.setErrorMessage("Google Sign-In requires SHA-1 fingerprint configured in Firebase Console.")
+                        authViewModel.setErrorMessage(
+                            AppLanguageManager.tr(
+                                "Google Sign-In requires SHA-1 fingerprint configured in Firebase Console.",
+                                "Google साइन-इन के लिए Firebase Console में SHA-1 फ़िंगरप्रिंट सेट होना आवश्यक है।"
+                            )
+                        )
                     }
                 }
             }
         } catch (e: ApiException) {
             val msg = when (e.statusCode) {
-                10 -> "Google Sign-In error (code 10: Developer Error). Please ensure the device SHA-1 fingerprint is added in Firebase Console."
-                12500 -> "Google Sign-In error (code 12500). Please check Google Play Services on this device."
-                else -> e.localizedMessage ?: "Google sign in failed (code ${e.statusCode})."
+                10 -> AppLanguageManager.tr(
+                    "Google Sign-In error (code 10: Developer Error). Please ensure the device SHA-1 fingerprint is added in Firebase Console.",
+                    "Google साइन-इन त्रुटि (कोड 10: डेवलपर त्रुटि)। कृपया Firebase Console में डिवाइस का SHA-1 फ़िंगरप्रिंट जोड़ें।"
+                )
+                12500 -> AppLanguageManager.tr(
+                    "Google Sign-In error (code 12500). Please check Google Play Services on this device.",
+                    "Google साइन-इन त्रुटि (कोड 12500)। कृपया इस डिवाइस पर Google Play Services जांचें।"
+                )
+                else -> e.localizedMessage ?: AppLanguageManager.tr(
+                    "Google sign in failed (code ${e.statusCode}).",
+                    "Google साइन-इन विफल रहा (कोड ${e.statusCode})।"
+                )
             }
             authViewModel.setErrorMessage(msg)
         } catch (e: Exception) {
-            authViewModel.setErrorMessage(e.localizedMessage ?: "Google sign in was cancelled or failed.")
+            authViewModel.setErrorMessage(
+                e.localizedMessage ?: AppLanguageManager.tr(
+                    "Google sign in was cancelled or failed.",
+                    "Google साइन-इन रद्द कर दिया गया या विफल रहा।"
+                )
+            )
         }
     }
 
@@ -313,7 +342,12 @@ fun LoginScreen(
                 googleSignInLauncher.launch(client.signInIntent)
             }
         } catch (e: Exception) {
-            authViewModel.setErrorMessage("Google Sign-In is unavailable on this device.")
+            authViewModel.setErrorMessage(
+                AppLanguageManager.tr(
+                    "Google Sign-In is unavailable on this device.",
+                    "इस डिवाइस पर Google साइन-इन उपलब्ध नहीं है।"
+                )
+            )
         }
     }
 
@@ -388,28 +422,32 @@ fun LoginScreen(
         popupTitle ?: tr("Notice", "सूचना")
     }
     if (activePopupMessage != null) {
-        AlertDialog(
+        AnimatedMedMateDialog(
             onDismissRequest = {
                 popupTitle = null
                 popupMessage = null
                 authViewModel.dismissAgeRestrictionPopup()
-            },
-            title = {
-                Text(
-                    text = activePopupTitle,
+            }
+        ) {
+            Text(
+                text = activePopupTitle,
+                style = MaterialTheme.typography.titleLarge.copy(
                     fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary
-                )
-            },
-            text = {
-                Text(
-                    text = activePopupMessage,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textSecondary
-                )
-            },
-            confirmButton = {
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = activePopupMessage,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
                 EmeraldPrimaryButton(
                     text = tr("OK", "ठीक है"),
                     onClick = {
@@ -420,39 +458,38 @@ fun LoginScreen(
                     height = 42.dp,
                     cornerRadius = 12.dp
                 )
-            },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = palette.elevatedCard,
-            tonalElevation = 0.dp
-        )
+            }
+        }
     }
 
     // Age Verification Dialog when a Google/legacy account has no DOB saved yet
     if (uiState.pendingAgeVerificationProfile != null) {
-        AlertDialog(
+        AnimatedMedMateDialog(
             onDismissRequest = {
                 pendingVerifyDob = ""
                 authViewModel.cancelPendingAgeVerification(context)
-            },
-            title = {
-                Text(
-                    text = tr("Verify Your Age (13+)", "अपनी आयु सत्यापित करें (13+)"),
+            }
+        ) {
+            Text(
+                text = tr("Verify Your Age (13+)", "अपनी आयु सत्यापित करें (13+)"),
+                style = MaterialTheme.typography.titleLarge.copy(
                     fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = tr(
+                        "You must be at least 13 years old to use MedMate. Please select your Date of Birth:",
+                        "MedMate ऐप उपयोग करने के लिए आपकी उम्र कम से कम 13 वर्ष होनी चाहिए। कृपया अपनी जन्म तिथि चुनें:"
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary
                 )
-            },
-            text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = tr(
-                            "You must be at least 13 years old to use MedMate. Please select your Date of Birth:",
-                            "MedMate ऐप उपयोग करने के लिए आपकी उम्र कम से कम 13 वर्ष होनी चाहिए। कृपया अपनी जन्म तिथि चुनें:"
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textSecondary
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+                Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
                         value = pendingVerifyDob,
                         onValueChange = {},
@@ -461,19 +498,32 @@ fun LoginScreen(
                         placeholder = { Text("YYYY-MM-DD") },
                         leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = palette.accent) },
                         trailingIcon = {
-                            IconButton(onClick = { activeDatePickerTarget = "PENDING_AGE" }) {
-                                Icon(Icons.Default.CalendarMonth, contentDescription = tr("Pick Date", "तारीख चुनें"), tint = palette.accent)
-                            }
+                            Icon(Icons.Default.CalendarMonth, contentDescription = tr("Pick Date", "तारीख चुनें"), tint = palette.accent)
                         },
                         shape = RoundedCornerShape(14.dp),
                         colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .matchParentSize()
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable { activeDatePickerTarget = "PENDING_AGE" }
                     )
                 }
-            },
-            confirmButton = {
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = {
+                    pendingVerifyDob = ""
+                    authViewModel.cancelPendingAgeVerification(context)
+                }) {
+                    Text(tr("Cancel", "रद्द करें"), color = palette.textSecondary)
+                }
                 EmeraldPrimaryButton(
                     text = tr("Continue", "आगे बढ़ें"),
                     onClick = {
@@ -490,115 +540,141 @@ fun LoginScreen(
                     height = 44.dp,
                     cornerRadius = 12.dp
                 )
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    pendingVerifyDob = ""
-                    authViewModel.cancelPendingAgeVerification(context)
-                }) {
-                    Text(tr("Cancel", "रद्द करें"), color = palette.textSecondary)
-                }
-            },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = palette.elevatedCard,
-            tonalElevation = 0.dp
-        )
+            }
+        }
     }
 
     // 2C: Forgot Password Dialog
     if (showForgotPasswordDialog) {
-        val quotaStatus = remember(forgotEmail, uiState.forgotPasswordMessage, uiState.forgotPasswordError) {
-            if (ValidationUtils.validateEmail(forgotEmail.trim()) == null) {
-                authViewModel.getPasswordResetQuotaStatus(forgotEmail, context)
+        val normalizedForgotEmail = forgotEmail.trim().lowercase(java.util.Locale.ROOT)
+        val isForgotEmailValid = ValidationUtils.validateEmail(forgotEmail.trim()) == null
+        LaunchedEffect(showForgotPasswordDialog, normalizedForgotEmail) {
+            if (isForgotEmailValid) {
+                kotlinx.coroutines.delay(350L)
+                authViewModel.syncPasswordResetQuota(forgotEmail, context)
             } else {
-                null
+                authViewModel.syncPasswordResetQuota("", context)
             }
         }
-        AlertDialog(
+        val quotaStatus = if (
+            isForgotEmailValid &&
+            uiState.forgotPasswordQuotaEmail == normalizedForgotEmail
+        ) {
+            uiState.forgotPasswordQuotaStatus
+        } else {
+            null
+        }
+        AnimatedMedMateDialog(
             onDismissRequest = {
                 showForgotPasswordDialog = false
                 authViewModel.clearForgotPasswordMessage()
-            },
-            title = {
-                Text(
-                    text = tr("Reset Password", "पासवर्ड रीसेट करें"),
+            }
+        ) {
+            Text(
+                text = tr("Reset Password", "पासवर्ड रीसेट करें"),
+                style = MaterialTheme.typography.titleLarge.copy(
                     fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Column {
+                Text(
+                    text = tr(
+                        "Enter your registered email address to receive a password reset link (1 use per 24 hours, max 5 per month).",
+                        "पासवर्ड रीसेट लिंक पाने के लिए अपना पंजीकृत ईमेल पता दर्ज करें (24 घंटे में 1 बार, महीने में अधिकतम 5 बार)।"
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary
                 )
-            },
-            text = {
-                Column {
+                Spacer(modifier = Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = forgotEmail,
+                    onValueChange = {
+                        forgotEmail = it
+                        if (uiState.forgotPasswordMessage != null || uiState.forgotPasswordError != null) {
+                            authViewModel.clearForgotPasswordMessage()
+                        }
+                    },
+                    label = { Text(tr("Email Address", "ईमेल पता")) },
+                    placeholder = { Text("example@gmail.com") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (isForgotEmailValid && (uiState.isCheckingForgotPasswordQuota || quotaStatus == null)) {
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = tr(
-                            "Enter your registered email address to receive a password reset link (1 use per 24 hours, max 5 per month).",
-                            "पासवर्ड रीसेट लिंक पाने के लिए अपना पंजीकृत ईमेल पता दर्ज करें (24 घंटे में 1 बार, महीने में अधिकतम 5 बार)।"
+                            "Checking reset limit...",
+                            "रीसेट सीमा जांची जा रही है..."
                         ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textSecondary
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 12.sp,
+                            color = palette.textSecondary,
+                            fontWeight = FontWeight.Medium
+                        )
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    OutlinedTextField(
-                        value = forgotEmail,
-                        onValueChange = {
-                            forgotEmail = it
-                            if (uiState.forgotPasswordMessage != null || uiState.forgotPasswordError != null) {
-                                authViewModel.clearForgotPasswordMessage()
-                            }
-                        },
-                        label = { Text(tr("Email Address", "ईमेल पता")) },
-                        placeholder = { Text("example@gmail.com") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = fieldColors,
-                        modifier = Modifier.fillMaxWidth()
+                } else if (quotaStatus != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = tr(
+                            "Monthly resets left: ${quotaStatus.remainingThisMonth}/5 (resets to 0 on ${quotaStatus.nextResetMonthLabel})",
+                            "इस महीने शेष रीसेट: ${quotaStatus.remainingThisMonth}/5 (${quotaStatus.nextResetMonthLabel} को 0 पर रीसेट होगा)"
+                        ),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 12.sp,
+                            color = if (quotaStatus.remainingThisMonth > 0) palette.textSecondary else errorText,
+                            fontWeight = FontWeight.Medium
+                        )
                     )
-
-                    if (quotaStatus != null) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = tr(
-                                "Monthly resets left: ${quotaStatus.remainingThisMonth}/5 (resets to 0 on ${quotaStatus.nextResetMonthLabel})",
-                                "इस महीने शेष रीसेट: ${quotaStatus.remainingThisMonth}/5 (${quotaStatus.nextResetMonthLabel} को 0 पर रीसेट होगा)"
-                            ),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontSize = 12.sp,
-                                color = if (quotaStatus.remainingThisMonth > 0) palette.textSecondary else StatusError,
-                                fontWeight = FontWeight.Medium
-                            )
-                        )
-                    }
-
-                    val activeError = uiState.forgotPasswordError
-                        ?: quotaStatus?.takeIf { !it.canRequestReset && uiState.forgotPasswordMessage == null }?.blockedReason
-
-                    uiState.forgotPasswordMessage?.let { msg ->
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = msg,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontSize = 13.sp,
-                                color = palette.accent,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        )
-                    }
-
-                    activeError?.let { err ->
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = err,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontSize = 13.sp,
-                                color = StatusError,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        )
-                    }
                 }
-            },
-            confirmButton = {
+
+                val activeError = uiState.forgotPasswordError
+                    ?: quotaStatus?.takeIf { !it.canRequestReset && uiState.forgotPasswordMessage == null }?.blockedReason
+
+                uiState.forgotPasswordMessage?.let { msg ->
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 13.sp,
+                            color = palette.accent,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                }
+
+                activeError?.let { err ->
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 13.sp,
+                            color = errorText,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = {
+                        showForgotPasswordDialog = false
+                        authViewModel.clearForgotPasswordMessage()
+                    }
+                ) {
+                    Text(tr("Close", "बंद करें"), color = palette.textSecondary)
+                }
                 EmeraldPrimaryButton(
                     text = tr("Send Reset Link", "रीसेट लिंक भेजें"),
                     onClick = {
@@ -608,96 +684,95 @@ fun LoginScreen(
                     },
                     enabled = forgotEmail.isNotBlank() &&
                         !uiState.isForgotPasswordLoading &&
+                        !uiState.isCheckingForgotPasswordQuota &&
                         (quotaStatus?.canRequestReset != false),
                     height = 44.dp,
                     cornerRadius = 12.dp
                 )
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showForgotPasswordDialog = false
-                        authViewModel.clearForgotPasswordMessage()
-                    }
-                ) {
-                    Text(tr("Close", "बंद करें"), color = palette.textSecondary)
-                }
-            },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = palette.elevatedCard,
-            tonalElevation = 0.dp
-        )
+            }
+        }
     }
 
     // 2A: Phone OTP Verification Dialog
     if (uiState.isOtpPending) {
-        AlertDialog(
+        AnimatedMedMateDialog(
             onDismissRequest = {
                 authViewModel.cancelPhoneOtp()
                 enteredOtpCode = ""
-            },
-            title = {
-                Text(
-                    text = tr("Verify Phone Number", "फ़ोन नंबर सत्यापित करें"),
+            }
+        ) {
+            Text(
+                text = tr("Verify Phone Number", "फ़ोन नंबर सत्यापित करें"),
+                style = MaterialTheme.typography.titleLarge.copy(
                     fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = tr(
+                        "Enter the 6-digit verification code sent to your phone number.",
+                        "अपने फ़ोन नंबर पर भेजा गया 6 अंकों का सत्यापन कोड दर्ज करें।"
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary
                 )
-            },
-            text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(modifier = Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = enteredOtpCode,
+                    onValueChange = {
+                        if (it.length <= 6 && it.all { char -> char.isDigit() }) {
+                            enteredOtpCode = it
+                        }
+                    },
+                    label = { Text(tr("6-Digit Code", "6 अंकों का कोड")) },
+                    placeholder = { Text("123456") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = tr(
-                            "Enter the 6-digit verification code sent to your phone number.",
-                            "अपने फ़ोन नंबर पर भेजा गया 6 अंकों का सत्यापन कोड दर्ज करें।"
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = if (otpResendCooldown > 0) {
+                            tr("Resend code in ${otpResendCooldown}s", "${otpResendCooldown} सेकंड में कोड पुनः भेजें")
+                        } else {
+                            tr("Didn't receive code?", "कोड नहीं मिला?")
+                        },
+                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                         color = palette.textSecondary
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    OutlinedTextField(
-                        value = enteredOtpCode,
-                        onValueChange = {
-                            if (it.length <= 6 && it.all { char -> char.isDigit() }) {
-                                enteredOtpCode = it
-                            }
-                        },
-                        label = { Text(tr("6-Digit Code", "6 अंकों का कोड")) },
-                        placeholder = { Text("123456") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = fieldColors,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (otpResendCooldown > 0) {
-                                tr("Resend code in ${otpResendCooldown}s", "${otpResendCooldown} सेकंड में कोड पुनः भेजें")
-                            } else {
-                                tr("Didn't receive code?", "कोड नहीं मिला?")
-                            },
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                            color = palette.textSecondary
-                        )
-                        if (otpResendCooldown == 0 && activity != null) {
-                            TextButton(onClick = {
-                                otpResendCooldown = 60
-                                authViewModel.resendPhoneOtp(activity)
-                            }) {
-                                Text(tr("Resend", "पुनः भेजें"), fontWeight = FontWeight.Bold, color = palette.accent)
-                            }
+                    if (otpResendCooldown == 0 && activity != null) {
+                        TextButton(onClick = {
+                            otpResendCooldown = 60
+                            authViewModel.resendPhoneOtp(activity)
+                        }) {
+                            Text(tr("Resend", "पुनः भेजें"), fontWeight = FontWeight.Bold, color = palette.accent)
                         }
                     }
                 }
-            },
-            confirmButton = {
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = {
+                    authViewModel.cancelPhoneOtp()
+                    enteredOtpCode = ""
+                }) {
+                    Text(tr("Cancel", "रद्द करें"), color = palette.textSecondary)
+                }
                 EmeraldPrimaryButton(
                     text = tr("Verify & Complete", "सत्यापित करें और पूरा करें"),
                     onClick = {
@@ -707,19 +782,8 @@ fun LoginScreen(
                     height = 44.dp,
                     cornerRadius = 12.dp
                 )
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    authViewModel.cancelPhoneOtp()
-                    enteredOtpCode = ""
-                }) {
-                    Text(tr("Cancel", "रद्द करें"), color = palette.textSecondary)
-                }
-            },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = palette.elevatedCard,
-            tonalElevation = 0.dp
-        )
+            }
+        }
     }
 
     EmeraldScreenBackground {
@@ -949,7 +1013,6 @@ fun LoginScreen(
             LaunchedEffect(uiState.errorMessage) {
                 if (uiState.errorMessage != null) {
                     if (selectedTab == AuthTab.SIGN_IN) signInShakeTrigger += 1 else signUpShakeTrigger += 1
-                    MedMateToastController.show(uiState.errorMessage.orEmpty())
                 }
             }
 
@@ -1007,9 +1070,7 @@ fun LoginScreen(
                         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                         shape = RoundedCornerShape(18.dp),
                         colors = fieldColors,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .emeraldFocusHalo(emailFocused, 18.dp)
+                        modifier = Modifier.fillMaxWidth()
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -1069,9 +1130,7 @@ fun LoginScreen(
                         ),
                         shape = RoundedCornerShape(18.dp),
                         colors = fieldColors,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .emeraldFocusHalo(passFocused, 18.dp)
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
 
@@ -1171,34 +1230,36 @@ fun LoginScreen(
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     shape = RoundedCornerShape(18.dp),
                     colors = fieldColors,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .emeraldFocusHalo(nameFocused, 18.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Date of Birth
-                OutlinedTextField(
-                    value = signUpDob,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(stringResource(R.string.dob_hint)) },
-                    placeholder = { Text("YYYY-MM-DD") },
-                    leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = palette.accent) },
-                    trailingIcon = {
-                        IconButton(onClick = { activeDatePickerTarget = "SIGN_UP" }) {
+                // Date of Birth (Box overlay ensures tapping anywhere on the field opens DatePicker)
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = signUpDob,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.dob_hint)) },
+                        placeholder = { Text("YYYY-MM-DD") },
+                        leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = palette.accent) },
+                        trailingIcon = {
                             Icon(Icons.Default.CalendarMonth, contentDescription = tr("Pick Date", "तारीख चुनें"), tint = palette.accent)
-                        }
-                    },
-                    isError = dobError != null,
-                    supportingText = dobError?.let { { Text(it, color = errorText) } },
-                    shape = RoundedCornerShape(18.dp),
-                    colors = fieldColors,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { activeDatePickerTarget = "SIGN_UP" }
-                )
+                        },
+                        isError = dobError != null,
+                        supportingText = dobError?.let { { Text(it, color = errorText) } },
+                        shape = RoundedCornerShape(18.dp),
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { activeDatePickerTarget = "SIGN_UP" }
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -1248,9 +1309,7 @@ fun LoginScreen(
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     shape = RoundedCornerShape(18.dp),
                     colors = fieldColors,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .emeraldFocusHalo(phoneFocused, 18.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1286,9 +1345,7 @@ fun LoginScreen(
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     shape = RoundedCornerShape(18.dp),
                     colors = fieldColors,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .emeraldFocusHalo(signUpEmailFocused, 18.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1345,9 +1402,7 @@ fun LoginScreen(
                     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     shape = RoundedCornerShape(18.dp),
                     colors = fieldColors,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .emeraldFocusHalo(signUpPassFocused, 18.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))

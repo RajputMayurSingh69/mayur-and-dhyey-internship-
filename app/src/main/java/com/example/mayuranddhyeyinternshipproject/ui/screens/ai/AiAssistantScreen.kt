@@ -116,7 +116,6 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGl
 import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedMedMateDialog
 import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs
 import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
-import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldFocusHalo
 import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldGlassCard
 import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive
 import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
@@ -387,8 +386,7 @@ fun AiAssistantScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-                    .navigationBarsPadding()
+                    .padding(top = innerPadding.calculateTopPadding())
                     .imePadding()
             ) {
                 // Compact Medical Disclaimer
@@ -497,7 +495,7 @@ fun AiAssistantScreen(
                                 )
                                 IconButton(
                                     onClick = { viewModel.clearError() },
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.size(40.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
@@ -617,14 +615,14 @@ fun AiAssistantScreen(
                                     border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.4f))
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Crop,
-                                            contentDescription = tr("Edit photo", "फोटो संपादित करें"),
+                                            contentDescription = null,
                                             tint = palette.accent,
-                                            modifier = Modifier.size(15.dp)
+                                            modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
@@ -652,6 +650,7 @@ fun AiAssistantScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(palette.bottomNavBg)
+                        .navigationBarsPadding()
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -702,9 +701,7 @@ fun AiAssistantScreen(
                             unfocusedPlaceholderColor = palette.textMuted,
                             cursorColor = palette.accent
                         ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .emeraldFocusHalo(composerFocused, cornerRadius = 16.dp)
+                        modifier = Modifier.weight(1f)
                     )
 
                     Spacer(modifier = Modifier.width(8.dp))
@@ -1123,8 +1120,8 @@ private fun AiChatBubble(
                 }
             }
         } else {
-            val borderColor = if (message.isError) StatusError.copy(alpha = 0.4f) else palette.cardBorder
-            val bgColor = if (message.isError) StatusError.copy(alpha = if (palette.isDark) 0.16f else 0.08f) else palette.card
+            val borderColor = if (message.isError) palette.dangerColor.copy(alpha = 0.45f) else palette.cardBorder
+            val bgColor = if (message.isError) palette.dangerBg else palette.card
 
             Column(
                 modifier = Modifier
@@ -1145,7 +1142,7 @@ private fun AiChatBubble(
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
                         contentDescription = null,
-                        tint = if (message.isError) StatusError else palette.accent,
+                        tint = if (message.isError) palette.dangerColor else palette.accent,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -1155,7 +1152,7 @@ private fun AiChatBubble(
                             fontFamily = PlusJakartaSansFamily,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = if (message.isError) StatusError else palette.accent
+                        color = if (message.isError) palette.dangerColor else palette.accent
                     )
                 }
 

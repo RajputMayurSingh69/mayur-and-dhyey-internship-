@@ -67,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mayuranddhyeyinternshipproject.BuildConfig
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguage
 import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager
 import com.example.mayuranddhyeyinternshipproject.data.repository.AuthRepository
@@ -80,6 +81,7 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.IconTile
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedMedMateDialog
 import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs
+import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateToastController
 import com.example.mayuranddhyeyinternshipproject.ui.motion.RadarPulseRings
 import com.example.mayuranddhyeyinternshipproject.ui.motion.SmoothAccordionCard
 import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
@@ -121,7 +123,7 @@ fun SettingsScreen(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val palette = MedMateColors.current
-    val displayName = remember {
+    val displayName = remember(context, currentLanguage) {
         SecurityPreferences(context).cachedUserName?.takeIf { it.isNotBlank() }
             ?: AppLanguageManager.tr("MedMate User", "MedMate उपयोगकर्ता")
     }
@@ -326,7 +328,10 @@ fun SettingsScreen(
                         showLogoutDialog = false
                         onLogout()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFDC2626),
+                        contentColor = Color.White
+                    ),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text(tr("Sign Out", "साइन आउट"), color = Color.White)
@@ -454,15 +459,13 @@ fun SettingsScreen(
                                 checked = isEyeComfortEnabled,
                                 onCheckedChange = { enabled ->
                                     onToggleEyeComfort(enabled)
-                                    Toast.makeText(
-                                        context,
+                                    MedMateToastController.show(
                                         if (enabled) {
                                             AppLanguageManager.tr("Eye-Comfort Warm Filter ON", "आंख-आराम वार्म फ़िल्टर चालू")
                                         } else {
                                             AppLanguageManager.tr("Eye-Comfort Warm Filter OFF", "आंख-आराम वार्म फ़िल्टर बंद")
-                                        },
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                        }
+                                    )
                                 }
                             )
                         }
@@ -577,7 +580,9 @@ fun SettingsScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Box(
-                                        modifier = Modifier.size(144.dp),
+                                        modifier = Modifier
+                                            .size(168.dp)
+                                            .padding(12.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         RadarPulseRings(
@@ -585,7 +590,7 @@ fun SettingsScreen(
                                             color = MedMateTeal,
                                             durationMs = 1400,
                                             offsetMs = 700,
-                                            modifier = Modifier.fillMaxSize()
+                                            modifier = Modifier.size(110.dp)
                                         )
                                         Box(
                                             modifier = Modifier
@@ -719,7 +724,10 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = tr("MedMate Version 1.0.0 • Build 2026", "MedMate संस्करण 1.0.0 • बिल्ड 2026"),
+                            text = tr(
+                                "MedMate Version ${BuildConfig.VERSION_NAME} • Build ${BuildConfig.VERSION_CODE}",
+                                "MedMate संस्करण ${BuildConfig.VERSION_NAME} • बिल्ड ${BuildConfig.VERSION_CODE}"
+                            ),
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                             color = palette.textMuted
                         )

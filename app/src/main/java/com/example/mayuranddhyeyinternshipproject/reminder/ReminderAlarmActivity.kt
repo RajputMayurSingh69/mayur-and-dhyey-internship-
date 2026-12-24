@@ -27,11 +27,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.CheckCircle
@@ -49,11 +53,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.model.TimeSlot
@@ -65,14 +71,15 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
 import com.example.mayuranddhyeyinternshipproject.ui.components.EyeComfortWarmFilterOverlay
-import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
+import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateTheme
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 
 /**
  * Full-screen Medicine Reminder Alarm pop-up displayed over the lock screen or any app.
- * Plays Medusa phonk continuously via ReminderAlarmService until the user confirms
+ * Plays the configured alarm tone continuously via ReminderAlarmService until the user confirms
  * "I Have Taken My Medicine" or taps "Snooze (15 min)".
  */
 class ReminderAlarmActivity : ComponentActivity() {
@@ -172,9 +179,12 @@ class ReminderAlarmActivity : ComponentActivity() {
             notificationId = intent.getIntExtra(NotificationHelper.EXTRA_NOTIFICATION_ID, 7701),
             userId = intent.getStringExtra(NotificationHelper.EXTRA_USER_ID) ?: "",
             medicineId = medicineId,
-            medicineName = intent.getStringExtra(NotificationHelper.EXTRA_MEDICINE_NAME) ?: "Medicine",
-            dosage = intent.getStringExtra(NotificationHelper.EXTRA_DOSAGE) ?: "1 dose",
-            slotName = intent.getStringExtra(NotificationHelper.EXTRA_SLOT_NAME) ?: "Daily",
+            medicineName = intent.getStringExtra(NotificationHelper.EXTRA_MEDICINE_NAME)
+                ?: AppLanguageManager.tr("Medicine", "दवाई"),
+            dosage = intent.getStringExtra(NotificationHelper.EXTRA_DOSAGE)
+                ?: AppLanguageManager.tr("1 dose", "1 खुराक"),
+            slotName = intent.getStringExtra(NotificationHelper.EXTRA_SLOT_NAME)
+                ?: AppLanguageManager.tr("Daily", "दैनिक"),
             scheduledTime = intent.getStringExtra(NotificationHelper.EXTRA_SCHEDULED_TIME) ?: "",
             isOneShot = intent.getBooleanExtra(NotificationHelper.EXTRA_IS_ONE_SHOT, false),
             isWellnessReminder = intent.getBooleanExtra(NotificationHelper.EXTRA_IS_WELLNESS_REMINDER, false)
@@ -201,26 +211,35 @@ fun MedicineAlarmPopupContent(
             it.title.equals(alarm.slotName, ignoreCase = true)
     }?.localizedTitle() ?: alarm.slotName
 
-    val infiniteTransition = rememberInfiniteTransition(label = "alarm_pulse")
-    val pulseScaleState = infiniteTransition.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(700, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse"
-    )
+    val reducedMotion = LocalReducedMotion.current
+    val pulseScaleState = if (!reducedMotion) {
+        val infiniteTransition = rememberInfiniteTransition(label = "alarm_pulse")
+        infiniteTransition.animateFloat(
+            initialValue = 0.92f,
+            targetValue = 1.12f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(700, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "pulse"
+        )
+    } else {
+        null
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.72f))
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(20.dp),
         contentAlignment = Alignment.Center
     ) {
         EmeraldCard(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
             elevated = true,
             cornerRadius = 26.dp,
             contentPadding = PaddingValues(24.dp)
@@ -249,7 +268,7 @@ fun MedicineAlarmPopupContent(
                     modifier = Modifier
                         .size(98.dp)
                         .graphicsLayer {
-                            val s = pulseScaleState.value
+                            val s = pulseScaleState?.value ?: 1f
                             scaleX = s
                             scaleY = s
                         }
@@ -359,30 +378,39 @@ fun MedicineAlarmPopupContent(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Secondary Snooze Button
-                OutlinedButton(
-                    onClick = onSnooze,
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp),
+                        .clip(RoundedCornerShape(16.dp))
+                        .bouncyPress(pressedScale = 0.96f, onClick = onSnooze),
                     shape = RoundedCornerShape(16.dp),
+                    color = palette.inputBackground,
                     border = BorderStroke(1.dp, palette.cardBorder),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = palette.inputBackground,
-                        contentColor = palette.textPrimary
-                    )
+                    tonalElevation = 0.dp
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Snooze,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = palette.textSecondary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = tr("Snooze (15 min)", "15 मिनट के लिए स्नूज़ करें"),
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.textPrimary
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Snooze,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = palette.textSecondary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = tr("Snooze (15 min)", "15 मिनट के लिए स्नूज़ करें"),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.textPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }

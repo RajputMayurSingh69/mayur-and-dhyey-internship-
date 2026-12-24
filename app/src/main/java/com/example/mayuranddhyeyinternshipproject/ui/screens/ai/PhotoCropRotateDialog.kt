@@ -53,8 +53,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedMedMateDialog
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPillButton
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
@@ -94,61 +95,56 @@ fun PhotoCropRotateDialog(
         cropBottom = 1f
     }
 
-    Dialog(
+    AnimatedMedMateDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Surface(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = palette.elevatedCard,
-            border = BorderStroke(1.dp, palette.cardBorder),
-            tonalElevation = 0.dp
+                .verticalScroll(rememberScrollState())
         ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Crop,
-                        contentDescription = null,
-                        tint = palette.accent,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = tr("Edit Scan Photo", "स्कैन फोटो संपादित करें"),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = PlusJakartaSansFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = palette.textPrimary
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = tr(
-                        "Drag corners to crop around the medicine name, or rotate sideways photos.",
-                        "दवाई के नाम के पास क्रॉप करने के लिए कोने खींचें, या तिरछी फोटो घुमाएं।"
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.textSecondary
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Crop,
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(20.dp)
                 )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = tr("Edit Scan Photo", "स्कैन फोटो संपादित करें"),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = palette.textPrimary
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = tr(
+                    "Drag corners to crop around the medicine name, or rotate sideways photos.",
+                    "दवाई के नाम के पास क्रॉप करने के लिए कोने खींचें, या तिरछी फोटो घुमाएं।"
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.textSecondary
+            )
 
-                Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-                // Interactive Crop Canvas
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(310.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFF0A1411)),
-                    contentAlignment = Alignment.Center
-                ) {
+            // Interactive Crop Canvas (clamped height so Cancel/Apply stay reachable on compact phones)
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(270.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (palette.isDark) Color(0xFF0A1411) else Color(0xFF102A24)),
+                contentAlignment = Alignment.Center
+            ) {
                     val density = LocalDensity.current
                     val containerW = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
                     val containerH = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
@@ -324,14 +320,19 @@ fun PhotoCropRotateDialog(
                         Text(tr("Right", "दाएं"), color = palette.textPrimary, fontSize = 12.sp)
                     }
 
+                    val fullSelected = abs(cropLeft) < 0.01f && abs(cropTop) < 0.01f && abs(cropRight - 1f) < 0.01f && abs(cropBottom - 1f) < 0.01f
                     FilterChip(
-                        selected = abs(cropLeft) < 0.01f && abs(cropTop) < 0.01f && abs(cropRight - 1f) < 0.01f && abs(cropBottom - 1f) < 0.01f,
+                        selected = fullSelected,
                         onClick = { resetCrop() },
                         label = { Text(tr("Full", "पूरा"), fontSize = 12.sp) },
+                        border = BorderStroke(1.dp, if (fullSelected) palette.accent else palette.cardBorder),
                         colors = FilterChipDefaults.filterChipColors(
+                            containerColor = palette.inputBackground,
+                            labelColor = palette.textPrimary,
                             selectedContainerColor = palette.accentSoft,
                             selectedLabelColor = palette.accent
-                        )
+                        ),
+                        modifier = Modifier.height(40.dp)
                     )
                 }
 
@@ -365,7 +366,6 @@ fun PhotoCropRotateDialog(
                         modifier = Modifier.weight(1.3f)
                     )
                 }
-            }
         }
     }
 }

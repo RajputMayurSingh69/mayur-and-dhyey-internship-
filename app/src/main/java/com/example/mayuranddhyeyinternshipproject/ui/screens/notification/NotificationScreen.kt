@@ -128,7 +128,10 @@ fun NotificationScreen(
                         }
                         showClearConfirmDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFDC2626),
+                        contentColor = Color.White
+                    ),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text(tr("Clear All", "सभी हटाएं"), color = Color.White)
@@ -172,13 +175,16 @@ fun NotificationScreen(
                         Text(
                             text = tr(
                                 "${notifications.size} Notification${if (notifications.size > 1) "s" else ""}",
-                                "${notifications.size} सूचनाएं"
+                                "${notifications.size} ${if (notifications.size == 1) "सूचना" else "सूचनाएं"}"
                             ),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = PlusJakartaSansFamily,
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = palette.textPrimary
+                            color = palette.textPrimary,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
                         )
 
                         OutlinedButton(
@@ -297,7 +303,7 @@ fun NotificationItemCard(
 
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .bouncyPress(pressedScale = 0.88f, onClick = onDelete),
                         contentAlignment = Alignment.Center
@@ -306,7 +312,7 @@ fun NotificationItemCard(
                             imageVector = Icons.Default.DeleteOutline,
                             contentDescription = tr("Delete", "हटाएं"),
                             tint = palette.textMuted,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }

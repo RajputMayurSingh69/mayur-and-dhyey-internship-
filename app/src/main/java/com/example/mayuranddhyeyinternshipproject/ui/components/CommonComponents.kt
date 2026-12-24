@@ -115,7 +115,9 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageMan
 import com.example.mayuranddhyeyinternshipproject.data.repository.LegacyDataLocalizer
 import com.example.mayuranddhyeyinternshipproject.data.repository.NotificationRepository
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
+import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedMedMateDialog
 import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs
+import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
 import com.example.mayuranddhyeyinternshipproject.ui.motion.rememberEmeraldTapGlow
 import com.example.mayuranddhyeyinternshipproject.ui.motion.shimmerSheen
 import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalAnimationsActive
@@ -340,7 +342,7 @@ fun EmeraldPillButton(
                 ),
                 color = if (enabled) palette.primaryButtonText else palette.textMuted,
                 maxLines = 1,
-                softWrap = false
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -411,7 +413,7 @@ fun EmeraldStatusBadge(
                 ),
                 color = contentColor,
                 maxLines = 1,
-                softWrap = false
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -496,18 +498,24 @@ fun MedMateTopAppBar(
     leadingContent: (@Composable () -> Unit)? = null
 ) {
     val palette = MedMateColors.current
+    val actionCount = (if (showShareIcon) 1 else 0) +
+        (if (showNotificationIcon) 1 else 0) +
+        (if (showSettings) 1 else 0)
+    val isCrowded = actionCount >= 2
+    val actionBtnSize = if (isCrowded) 42.dp else 46.dp
+    val sidePad = if (isCrowded) 16.dp else 20.dp
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = sidePad, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (canNavigateBack) {
             EmeraldIconBox(
-                size = 46.dp,
-                cornerRadius = 16.dp,
+                size = actionBtnSize,
+                cornerRadius = 14.dp,
                 containerColor = palette.card,
                 borderColor = palette.cardBorder,
                 onClick = onNavigateBack
@@ -523,8 +531,8 @@ fun MedMateTopAppBar(
             leadingContent()
         } else {
             EmeraldIconBox(
-                size = 46.dp,
-                cornerRadius = 16.dp,
+                size = if (isCrowded) 40.dp else 46.dp,
+                cornerRadius = 14.dp,
                 containerColor = palette.inputBackground,
                 borderColor = palette.cardBorder
             ) {
@@ -532,7 +540,7 @@ fun MedMateTopAppBar(
             }
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(if (isCrowded) 10.dp else 12.dp))
 
         val reducedMotion = LocalReducedMotion.current
         var titleShown by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -562,8 +570,8 @@ fun MedMateTopAppBar(
                     MaterialTheme.typography.headlineLarge.copy(
                         fontFamily = PlusJakartaSansFamily,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 24.sp,
-                        lineHeight = 29.sp
+                        fontSize = if (isCrowded) 21.sp else 24.sp,
+                        lineHeight = if (isCrowded) 25.sp else 29.sp
                     )
                 } else {
                     MaterialTheme.typography.headlineSmall.copy(
@@ -572,28 +580,28 @@ fun MedMateTopAppBar(
                     )
                 },
                 color = palette.textPrimary,
-                maxLines = 1,
+                maxLines = if (isCrowded) 2 else 1,
                 overflow = TextOverflow.Ellipsis
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp),
                     color = palette.textSecondary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
         if (showShareIcon || showNotificationIcon || showSettings) {
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
         }
 
         if (showShareIcon) {
             EmeraldIconBox(
-                size = 48.dp,
-                cornerRadius = 16.dp,
+                size = actionBtnSize,
+                cornerRadius = 14.dp,
                 containerColor = palette.card,
                 borderColor = palette.cardBorder,
                 onClick = onShareClick
@@ -602,13 +610,13 @@ fun MedMateTopAppBar(
                     imageVector = Icons.Default.Share,
                     contentDescription = tr("Share summary", "सारांश साझा करें"),
                     tint = palette.textPrimary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }
 
         if (showShareIcon && (showNotificationIcon || showSettings)) {
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
         }
 
         if (showNotificationIcon) {
@@ -815,28 +823,23 @@ fun DoseFeedbackDialog(
             stringResource(R.string.taken_very_late_title),
             stringResource(R.string.taken_very_late_msg),
             Icons.Default.Warning,
-            StatusError
+            palette.dangerColor
         )
         else -> Quadruple(
             tr("Medicine Recorded", "दवाई दर्ज हो गई"),
             tr("Your dose intake has been recorded in your history.", "आपकी खुराक आपके इतिहास में दर्ज हो गई है।"),
             Icons.Default.CheckCircle,
-            StatusSuccess
+            palette.accent
         )
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            EmeraldPrimaryButton(
-                text = tr("Got It", "समझ गया"),
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
-                height = 46.dp,
-                cornerRadius = 14.dp
-            )
-        },
-        icon = {
+    AnimatedMedMateDialog(
+        onDismissRequest = onDismiss
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             EmeraldIconBox(
                 size = 56.dp,
                 cornerRadius = 18.dp,
@@ -850,17 +853,18 @@ fun DoseFeedbackDialog(
                     modifier = Modifier.size(32.dp)
                 )
             }
-        },
-        title = {
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold
+                ),
                 color = palette.textPrimary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
-        },
-        text = {
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyMedium,
@@ -868,11 +872,16 @@ fun DoseFeedbackDialog(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
-        },
-        shape = RoundedCornerShape(22.dp),
-        containerColor = palette.elevatedCard,
-        tonalElevation = 0.dp
-    )
+            Spacer(modifier = Modifier.height(18.dp))
+            EmeraldPrimaryButton(
+                text = tr("Got It", "समझ गया"),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+                height = 46.dp,
+                cornerRadius = 14.dp
+            )
+        }
+    }
 }
 
 /**
@@ -884,44 +893,55 @@ fun ExitConfirmationDialog(
     onDismiss: () -> Unit
 ) {
     val palette = MedMateColors.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.exit_dialog_title),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = palette.textPrimary
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.exit_dialog_msg),
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.textSecondary
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text(stringResource(R.string.yes), color = Color.White)
-            }
-        },
-        dismissButton = {
-            OutlinedButton(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, palette.cardBorder)
-            ) {
-                Text(stringResource(R.string.no), color = palette.textPrimary)
-            }
-        },
-        shape = RoundedCornerShape(22.dp),
-        containerColor = palette.elevatedCard,
-        tonalElevation = 0.dp
-    )
+    AnimatedMedMateDialog(
+        onDismissRequest = onDismiss
+    ) {
+        Text(
+            text = stringResource(R.string.exit_dialog_title),
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontFamily = PlusJakartaSansFamily,
+                fontWeight = FontWeight.Bold
+            ),
+            color = palette.textPrimary
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = stringResource(R.string.exit_dialog_msg),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.textSecondary
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+        ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = palette.card,
+                    border = BorderStroke(1.dp, palette.cardBorder),
+                    modifier = Modifier.bouncyPress(pressedScale = 0.96f, onClick = onDismiss)
+                ) {
+                    Text(
+                        stringResource(R.string.no),
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFDC2626),
+                    modifier = Modifier.bouncyPress(pressedScale = 0.96f, onPrimary = true, onClick = onConfirm)
+                ) {
+                    Text(
+                        stringResource(R.string.yes),
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
+                }
+        }
+    }
 }
 
 /**
@@ -1040,7 +1060,7 @@ fun EmeraldFloatingNotificationPill(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(top = 14.dp, start = 48.dp, end = 48.dp),
+            .padding(top = 14.dp, start = 20.dp, end = 20.dp),
         contentAlignment = Alignment.TopCenter
     ) {
         val reducedMotion = LocalReducedMotion.current
@@ -1092,7 +1112,7 @@ fun EmeraldFloatingNotificationPill(
                             fontSize = 13.sp
                         ),
                         color = palette.textPrimary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,12 +66,12 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldStatusBadge
+import com.example.mayuranddhyeyinternshipproject.ui.components.EmptyStateView
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
 import com.example.mayuranddhyeyinternshipproject.ui.components.medMateFieldColors
 import com.example.mayuranddhyeyinternshipproject.ui.components.medMateSharedBounds
 import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
 import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
-import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldFocusHalo
 import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldGlassCard
 import com.example.mayuranddhyeyinternshipproject.ui.motion.rememberFocusedIconScaleState
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.BottomNavTab
@@ -109,9 +111,10 @@ fun DawaiJaankariScreen(
                 MedMateTopAppBar(
                     title = stringResource(R.string.medi_info_section_name),
                     subtitle = stringResource(R.string.dawai_jaankari_entry_subtitle),
-                    canNavigateBack = true,
+                    canNavigateBack = false,
                     onNavigateBack = onNavigateBack,
-                    useLargeTitle = true
+                    useLargeTitle = true,
+                    showNotificationIcon = false
                 )
             },
             bottomBar = {
@@ -131,6 +134,7 @@ fun DawaiJaankariScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .imePadding()
                     .padding(horizontal = 20.dp)
             ) {
                 // Permanent Bilingual Disclaimer at Top of Screen
@@ -138,8 +142,8 @@ fun DawaiJaankariScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .emeraldGlassCard(isDark = palette.isDark, cornerRadius = 18.dp)
-                            .background(palette.refillWarningBg.copy(alpha = 0.72f))
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(palette.refillWarningBg, RoundedCornerShape(18.dp))
                             .border(
                                 1.dp,
                                 palette.refillWarningText.copy(alpha = 0.35f),
@@ -217,9 +221,7 @@ fun DawaiJaankariScreen(
                         singleLine = true,
                         shape = RoundedCornerShape(20.dp),
                         colors = fieldColors,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .emeraldFocusHalo(searchFocused, cornerRadius = 20.dp)
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
 
@@ -427,7 +429,7 @@ fun DawaiJaankariScreen(
                                                     if (isVerifiedGuide) {
                                                         Icon(
                                                             imageVector = Icons.Default.Verified,
-                                                            contentDescription = null,
+                                                            contentDescription = stringResource(R.string.dawai_jaankari_verified_badge),
                                                             tint = palette.accent,
                                                             modifier = Modifier.size(14.dp)
                                                         )
@@ -460,7 +462,8 @@ fun DawaiJaankariScreen(
                                                 text = drug.dosageForm,
                                                 containerColor = palette.accentSoft,
                                                 contentColor = palette.accent,
-                                                borderColor = palette.cardBorder
+                                                borderColor = palette.cardBorder,
+                                                modifier = Modifier.widthIn(max = 128.dp)
                                             )
                                         }
                                     }

@@ -25,6 +25,23 @@ service cloud.firestore {
     //   - createdAt: timestamp/number (optional, immutable when preserved)
     //   - updatedAt: timestamp/number (optional)
     //
+    // Collection: registered_emails
+    // Document ID: 64-character lowercase hex SHA-256 hash of lowercase email address
+    // Fields:
+    //   - exists: bool (required, must be true)
+    //   - updatedAt: timestamp (required, must equal request.time server timestamp)
+    // Access: Public single-doc get by valid 64-char lowercase hex SHA-256 ID only (Spark-plan forgot-password lookup);
+    //         list and delete denied for all clients; create/update restricted to authenticated owner of matching email hash.
+    //
+    // Collection: password_reset_quota
+    // Document ID: 64-character lowercase hex SHA-256 hash of normalized lowercase email address
+    // Fields:
+    //   - monthlyCount: int (required, 1..5)
+    //   - updatedAt: timestamp (required, must equal request.time server timestamp)
+    // Access: Public single-doc get by valid 64-char lowercase hex SHA-256 ID only (Spark-plan password reset quota);
+    //         list and delete denied for all clients; create/update require existing registered_emails marker,
+    //         strict schema, server timestamp, 24-hour cooldown, and monotonic UTC monthly counter (max 5/month).
+    //
     // Collection: users
     // Document ID: {userId} (Firebase Auth UID)
     // Fields:
@@ -491,6 +508,43 @@ service cloud.firestore {
         : (request.time.date() > resource.data.updatedAt.date());
     }
 
+    // Validate registered_emails lookup marker schema and server timestamp
+    function isValidRegisteredEmail(data) {
+      let allowedFields = ['exists', 'updatedAt'];
+      return data.keys().hasAll(allowedFields) &&
+             data.keys().hasOnly(allowedFields) &&
+             data.exists is bool &&
+             data.exists == true &&
+             data.updatedAt is timestamp &&
+             data.updatedAt == request.time;
+    }
+
+    // Validate password_reset_quota schema and server timestamp
+    function isValidPasswordResetQuota(data) {
+      let allowedFields = ['monthlyCount', 'updatedAt'];
+      return data.keys().hasAll(allowedFields) &&
+             data.keys().hasOnly(allowedFields) &&
+             data.monthlyCount is int &&
+             data.monthlyCount >= 1 &&
+             data.monthlyCount <= 5 &&
+             data.updatedAt is timestamp &&
+             data.updatedAt == request.time;
+    }
+
+    // Enforce 24-hour cooldown and monotonic UTC monthly counter (max 5/month) using server time
+    function isPasswordResetQuotaUpdateValid() {
+      return request.time >= resource.data.updatedAt + duration.value(24, 'h') &&
+             ((request.time.year() == resource.data.updatedAt.year() &&
+               request.time.month() == resource.data.updatedAt.month())
+               ? (resource.data.monthlyCount < 5 &&
+                  request.resource.data.monthlyCount == resource.data.monthlyCount + 1)
+               : ((request.time.year() > resource.data.updatedAt.year() ||
+                   (request.time.year() == resource.data.updatedAt.year() &&
+                    request.time.month() > resource.data.updatedAt.month()))
+                  ? request.resource.data.monthlyCount == 1
+                  : false));
+    }
+
     // ===============================================================
     // Rules Definition (Deny by Default)
     // ===============================================================
@@ -512,6 +566,38 @@ service cloud.firestore {
       allow read: if isEmailOwner(email);
       allow create: if isEmailOwner(email) && isValidEmailIndex(request.resource.data, email);
       allow update: if isEmailOwner(email) && isEmailIndexUpdateValid(email);
+      allow delete: if false;
+    }
+
+    // Public single-document lookup marker for Spark-plan forgot-password verification.
+    // Listing and deletion are denied; authenticated users may only create/update their own email's SHA-256 hash.
+    match /registered_emails/{emailHash} {
+      allow get: if emailHash.matches('^[0-9a-f]{64}$');
+      allow list: if false;
+      allow create, update: if isAuthenticated() &&
+                               'email' in request.auth.token &&
+                               request.auth.token.email is string &&
+                               request.auth.token.email.size() >= 3 &&
+                               request.auth.token.email.size() <= 254 &&
+                               emailHash.matches('^[0-9a-f]{64}$') &&
+                               emailHash == hashing.sha256(request.auth.token.email.lower().toUtf8()).toHexString().lower() &&
+                               isValidRegisteredEmail(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Spark-plan per-email password reset link quota (zero PII; SHA-256 hash doc ID).
+    // Requires an existing registered_emails marker, server timestamp, 24h cooldown, and max 5 resets/UTC month.
+    match /password_reset_quota/{emailHash} {
+      allow get: if emailHash.matches('^[0-9a-f]{64}$');
+      allow list: if false;
+      allow create: if emailHash.matches('^[0-9a-f]{64}$') &&
+                       exists(/databases/$(database)/documents/registered_emails/$(emailHash)) &&
+                       isValidPasswordResetQuota(request.resource.data) &&
+                       request.resource.data.monthlyCount == 1;
+      allow update: if emailHash.matches('^[0-9a-f]{64}$') &&
+                       exists(/databases/$(database)/documents/registered_emails/$(emailHash)) &&
+                       isValidPasswordResetQuota(request.resource.data) &&
+                       isPasswordResetQuotaUpdateValid();
       allow delete: if false;
     }
 

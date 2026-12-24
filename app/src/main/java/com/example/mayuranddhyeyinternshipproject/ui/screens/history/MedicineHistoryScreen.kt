@@ -100,6 +100,9 @@ import com.example.mayuranddhyeyinternshipproject.ui.screens.home.BottomNavTab
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.DoseStatusChip
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.MedMateBottomNavigation
 import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedCounterText
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.example.mayuranddhyeyinternshipproject.reminder.ReminderScheduler
 import com.example.mayuranddhyeyinternshipproject.ui.motion.AnimatedMedMateDialog
 import com.example.mayuranddhyeyinternshipproject.ui.motion.LocalConfettiController
 import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateMotionSpecs
@@ -340,7 +343,7 @@ fun MedicineHistoryScreen(
                 MedMateTopAppBar(
                     title = tr("Medicine History", "दवा इतिहास"),
                     subtitle = tr("Past doses and intake compliance", "पिछली खुराकें और समयपालन रिकॉर्ड"),
-                    canNavigateBack = true,
+                    canNavigateBack = false,
                     onNavigateBack = onNavigateBack,
                     useLargeTitle = true,
                     showNotificationIcon = true,
@@ -389,7 +392,8 @@ fun MedicineHistoryScreen(
                                     letterSpacing = 0.7.sp
                                 ),
                                 color = palette.textMuted,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Row(
@@ -441,7 +445,8 @@ fun MedicineHistoryScreen(
                                     letterSpacing = 0.7.sp
                                 ),
                                 color = palette.textMuted,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             AnimatedCounterText(
@@ -568,12 +573,17 @@ fun MedicineHistoryScreen(
                 item(key = "history_pdf") {
                     StaggeredReveal(index = 2) {
                     val savedReport = uiState.lastGeneratedReport
+                    LaunchedEffect(savedReport?.fileName, uiState.isGeneratingReport) {
+                        if (savedReport != null || uiState.isGeneratingReport) {
+                            expandedToolKey = "pdf"
+                        }
+                    }
                     SmoothAccordionCard(
                         icon = Icons.Default.PictureAsPdf,
                         title = tr("Doctor report (PDF)", "डॉक्टर रिपोर्ट (PDF)"),
                         subtitle = savedReport?.let { tr("Saved: ${it.fileName}", "सहेजी गई: ${it.fileName}") }
                             ?: tr("Export 7 or 30 day adherence summary", "7 या 30 दिनों का दवा पालन सारांश एक्सपोर्ट करें"),
-                        expanded = expandedToolKey == "pdf" || savedReport != null || uiState.isGeneratingReport,
+                        expanded = expandedToolKey == "pdf",
                         onToggle = { toggleTool("pdf") }
                     ) {
                         Column(
@@ -640,7 +650,15 @@ fun MedicineHistoryScreen(
                                 ) {
                                     OutlinedButton(
                                         onClick = {
-                                            DoctorPdfReportGenerator.openPdfUri(context, savedReport.openUri)
+                                            val opened = DoctorPdfReportGenerator.openPdfUri(context, savedReport.openUri)
+                                            if (!opened) {
+                                                MedMateToastController.show(
+                                                    AppLanguageManager.tr(
+                                                        "No PDF viewer app found on this device.",
+                                                        "इस डिवाइस पर कोई PDF व्यूअर ऐप नहीं मिला।"
+                                                    )
+                                                )
+                                            }
                                         },
                                         shape = RoundedCornerShape(14.dp),
                                         border = BorderStroke(1.dp, palette.cardBorder),
@@ -849,7 +867,7 @@ fun MedicineHistoryScreen(
                         ) {
                             RadioButton(
                                 selected = selectedRangeDays == days,
-                                onClick = { selectedRangeDays = days },
+                                onClick = null,
                                 colors = RadioButtonDefaults.colors(
                                     selectedColor = palette.accent,
                                     unselectedColor = palette.textMuted
@@ -947,10 +965,16 @@ fun HistoryCard(record: DoseRecord) {
                         it.name.equals(record.slot, ignoreCase = true) ||
                             it.title.equals(record.slot, ignoreCase = true)
                     }?.localizedTitle() ?: record.slot
+                    val ctx = LocalContext.current
+                    val takenDisplay = if (record.takenTime.contains(":")) {
+                        ReminderScheduler.formatDisplayTime(ctx, record.takenTime)
+                    } else {
+                        record.takenTime
+                    }
                     Text(
                         text = tr(
-                            "${record.date} • Taken at ${record.takenTime} ($slotLabel)",
-                            "${record.date} • ${record.takenTime} पर ली गई ($slotLabel)"
+                            "${record.date} • Taken at $takenDisplay ($slotLabel)",
+                            "${record.date} • $takenDisplay पर ली गई ($slotLabel)"
                         ),
                         style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                         color = palette.textSecondary,
@@ -959,8 +983,13 @@ fun HistoryCard(record: DoseRecord) {
                     )
                     if (record.scheduledTime.isNotBlank()) {
                         Spacer(modifier = Modifier.height(2.dp))
+                        val schedDisplay = if (record.scheduledTime.contains(":")) {
+                            ReminderScheduler.formatDisplayTime(ctx, record.scheduledTime)
+                        } else {
+                            record.scheduledTime
+                        }
                         Text(
-                            text = tr("Scheduled: ${record.scheduledTime}", "निर्धारित समय: ${record.scheduledTime}"),
+                            text = tr("Scheduled: $schedDisplay", "निर्धारित समय: $schedDisplay"),
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                             color = palette.textMuted,
                             maxLines = 1,
@@ -1011,15 +1040,29 @@ private fun HistoryAdherenceBarChart(
                 }
             }
 
+            val hasAnyHighlight = entries.any { it.isHighlighted }
+            val barDesc = "${entry.label}: ${entry.percentage}%"
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .semantics { contentDescription = barDesc }
                     .clip(RoundedCornerShape(10.dp))
                     .bouncyPress(pressedScale = 0.94f, onClick = { onSelectEntry(entry) }),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Bottom
             ) {
+                Text(
+                    text = "${entry.percentage}%",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.5.sp,
+                        fontWeight = if (entry.isHighlighted) FontWeight.ExtraBold else FontWeight.Medium
+                    ),
+                    color = if (entry.isHighlighted) palette.accent else palette.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip
+                )
+                Spacer(modifier = Modifier.height(3.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.78f)
@@ -1028,7 +1071,7 @@ private fun HistoryAdherenceBarChart(
                         .background(palette.inputBackground),
                     contentAlignment = Alignment.BottomCenter
                 ) {
-                    val active = entry.isToday || entry.isHighlighted
+                    val active = if (hasAnyHighlight) entry.isHighlighted else entry.isToday
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1041,12 +1084,12 @@ private fun HistoryAdherenceBarChart(
                 Text(
                     text = entry.label,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 12.sp,
-                        fontWeight = if (entry.isHighlighted || entry.isToday) FontWeight.ExtraBold else FontWeight.SemiBold
+                        fontSize = 11.5.sp,
+                        fontWeight = if (entry.isHighlighted || (!hasAnyHighlight && entry.isToday)) FontWeight.ExtraBold else FontWeight.SemiBold
                     ),
-                    color = if (entry.isHighlighted || entry.isToday) palette.accent else palette.textSecondary,
+                    color = if (entry.isHighlighted || (!hasAnyHighlight && entry.isToday)) palette.accent else palette.textSecondary,
                     maxLines = 1,
-                    softWrap = false
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

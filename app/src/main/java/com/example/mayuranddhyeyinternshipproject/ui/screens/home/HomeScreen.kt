@@ -600,19 +600,46 @@ fun HomeScreen(
                                 )
                             }
                             Spacer(modifier = Modifier.height(8.dp))
+                            val missingNames = listOfNotNull(
+                                if (needsNotificationPerm) tr("Notifications", "सूचनाएं") else null,
+                                if (needsExactAlarmPerm) tr("Exact Alarms", "सटीक अलार्म") else null,
+                                if (needsFullScreenPerm) tr("Full-Screen Alerts", "फुल-स्क्रीन अलर्ट") else null
+                            )
                             Text(
                                 text = tr(
-                                    "Allow exact alarms and full-screen alerts so your medicine reminder rings on time with a pop-up.",
-                                    "सटीक अलार्म और फुल-स्क्रीन अलर्ट की अनुमति दें ताकि आपकी दवा का रिमाइंडर पॉप-अप के साथ समय पर बजे।"
+                                    "Missing: ${missingNames.joinToString(", ")}. Allow them so reminders ring on time.",
+                                    "अनुपलब्ध: ${missingNames.joinToString(", ")}। रिमाइंडर समय पर बजने के लिए अनुमति दें।"
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = palette.textSecondary
                             )
                             Spacer(modifier = Modifier.height(12.dp))
+                            val permActivity = context as? android.app.Activity
+                            val notifPermanentlyDenied = needsNotificationPerm &&
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                permActivity != null &&
+                                !androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(
+                                    permActivity,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) &&
+                                com.example.mayuranddhyeyinternshipproject.data.repository.SecurityPreferences(context).let {
+                                    context.getSharedPreferences("perm_prompt_prefs", android.content.Context.MODE_PRIVATE)
+                                        .getBoolean("asked_post_notif", false)
+                                }
                             Button(
                                 onClick = {
                                     when {
+                                        notifPermanentlyDenied -> {
+                                            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                data = Uri.parse("package:${context.packageName}")
+                                            }
+                                            context.startActivity(intent)
+                                        }
                                         needsNotificationPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+                                            context.getSharedPreferences("perm_prompt_prefs", android.content.Context.MODE_PRIVATE)
+                                                .edit()
+                                                .putBoolean("asked_post_notif", true)
+                                                .apply()
                                             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                         }
                                         needsExactAlarmPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
@@ -634,7 +661,11 @@ fun HomeScreen(
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                    text = tr("Grant Permission", "अनुमति दें"),
+                                    text = if (notifPermanentlyDenied) {
+                                        tr("Open Settings", "सेटिंग्स खोलें")
+                                    } else {
+                                        tr("Grant Permission", "अनुमति दें")
+                                    },
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = Color.White
                                 )
@@ -1250,12 +1281,12 @@ private fun WeekDaySelectorRow(
                 Text(
                     text = day.shortLabel,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     ),
                     color = if (isSelected) Color(0xFFD7F5EE) else palette.textSecondary,
                     maxLines = 1,
-                    softWrap = false
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 val dayNumScale = remember(day.key) { Animatable(1f) }
@@ -1492,7 +1523,7 @@ fun SlotMedicineRow(
                         EmeraldStatusBadge(
                             text = tr("Stock: ${item.medicine.stockCount}", "स्टॉक: ${item.medicine.stockCount}"),
                             containerColor = palette.inputBackground,
-                            contentColor = if (item.medicine.stockCount <= 0) StatusError else palette.accent,
+                            contentColor = if (item.medicine.stockCount <= 0) palette.dangerColor else palette.accent,
                             borderColor = palette.cardBorder
                         )
                     }
@@ -1635,7 +1666,7 @@ private fun HomeLiveNextDosePill(
         tonalElevation = 0.dp
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -2019,8 +2050,13 @@ fun RecentActivityItem(record: com.example.mayuranddhyeyinternshipproject.data.m
                         it.name.equals(record.slot, ignoreCase = true) ||
                             it.title.equals(record.slot, ignoreCase = true)
                     }?.localizedTitle() ?: record.slot
+                    val formattedTaken = if (record.takenTime.contains(":")) {
+                        ReminderScheduler.formatDisplayTime(LocalContext.current, record.takenTime)
+                    } else {
+                        record.takenTime
+                    }
                     Text(
-                        text = tr("Taken at ${record.takenTime} ($slotLabel)", "${record.takenTime} पर ली गई ($slotLabel)"),
+                        text = tr("Taken at $formattedTaken ($slotLabel)", "$formattedTaken पर ली गई ($slotLabel)"),
                         style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                         color = palette.textSecondary,
                         maxLines = 1,

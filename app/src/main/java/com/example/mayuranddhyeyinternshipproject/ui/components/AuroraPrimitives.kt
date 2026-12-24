@@ -12,6 +12,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -134,15 +136,18 @@ fun GlassCard(
         Column(
             modifier = Modifier
                 .drawWithCache {
+                    val insetPx = 16.dp.toPx()
+                    val strokePx = 1.dp.toPx()
                     val lineBrush = Brush.horizontalGradient(
                         listOf(Color.Transparent, Color.White.copy(alpha = highlightAlpha), Color.Transparent)
                     )
                     onDrawBehind {
+                        val endX = (size.width - insetPx).coerceAtLeast(insetPx + 1f)
                         drawLine(
                             brush = lineBrush,
-                            start = Offset(20f, 1f),
-                            end = Offset((size.width - 20f).coerceAtLeast(21f), 1f),
-                            strokeWidth = 1.dp.toPx()
+                            start = Offset(insetPx, strokePx),
+                            end = Offset(endX, strokePx),
+                            strokeWidth = strokePx
                         )
                     }
                 }
@@ -202,6 +207,7 @@ fun AuroraButton(
 
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -237,11 +243,12 @@ fun AuroraButton(
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = PlusJakartaSansFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
+                    fontSize = 15.sp,
+                    lineHeight = 18.sp
                 ),
                 color = contentColor,
-                maxLines = 1,
-                softWrap = false,
+                maxLines = 2,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -275,6 +282,7 @@ fun Chip(
 
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .graphicsLayer {
                 scaleX = popScale.value
                 scaleY = popScale.value
@@ -289,7 +297,8 @@ fun Chip(
                         .border(1.dp, palette.cardBorder, CircleShape)
                 }
             )
-            .clickable(
+            .selectable(
+                selected = selected,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = rememberEmeraldTapGlow(onPrimary = selected),
                 role = Role.Tab,
@@ -318,8 +327,7 @@ fun Chip(
                     fontSize = 13.5.sp
                 ),
                 color = if (selected) palette.primaryButtonText else palette.textPrimary,
-                maxLines = 1,
-                softWrap = false,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -355,6 +363,7 @@ fun AppSwitch(
 
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .size(width = 54.dp, height = 32.dp)
             .clip(CircleShape)
             .background(palette.inputBackground, CircleShape)
@@ -432,6 +441,7 @@ fun AppCheckbox(
 
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .graphicsLayer {
                 scaleX = boxScale.value
                 scaleY = boxScale.value
@@ -502,6 +512,7 @@ fun IconTile(
 
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .graphicsLayer { rotationZ = tiltDeg }
             .size(size)
             .clip(shape)
@@ -594,7 +605,8 @@ fun SegmentedControl(
                         .weight(1f)
                         .height(44.dp)
                         .clip(CircleShape)
-                        .clickable(
+                        .selectable(
+                            selected = isSelected,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             role = Role.Tab,
@@ -758,7 +770,7 @@ private fun GoogleMulticolorLogo(modifier: Modifier = Modifier) {
 fun medMateFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = MedMateColors.current.inputBackground,
     unfocusedContainerColor = MedMateColors.current.inputBackground,
-    focusedBorderColor = MedMateTeal,
+    focusedBorderColor = MedMateColors.current.accent,
     unfocusedBorderColor = MedMateColors.current.cardBorder,
     focusedTextColor = MedMateColors.current.textPrimary,
     unfocusedTextColor = MedMateColors.current.textPrimary,
@@ -766,25 +778,15 @@ fun medMateFieldColors() = OutlinedTextFieldDefaults.colors(
     unfocusedLabelColor = MedMateColors.current.textSecondary,
     focusedPlaceholderColor = MedMateColors.current.textMuted,
     unfocusedPlaceholderColor = MedMateColors.current.textMuted,
-    cursorColor = MedMateTeal
+    cursorColor = MedMateColors.current.accent
 )
 
 /**
- * Modifier adding a subtle 4dp teal focus ring matching `.field:focus-within`.
+ * Retained as a no-op for source compatibility: Material 3 OutlinedTextField renders its own
+ * notched focused border using focusedBorderColor so floating labels are never crossed over.
  */
 @Composable
 fun Modifier.auroraFocusRing(
     focused: Boolean,
     cornerRadius: Dp = MedMateSpacing.FieldRadius
-): Modifier {
-    val ringAlpha by animateFloatAsState(
-        targetValue = if (focused) 0.15f else 0f,
-        animationSpec = tween(220),
-        label = "focusRingAlpha"
-    )
-    return if (ringAlpha > 0.01f) {
-        this.border(4.dp, MedMateTeal.copy(alpha = ringAlpha), RoundedCornerShape(cornerRadius + 2.dp))
-    } else {
-        this
-    }
-}
+): Modifier = this

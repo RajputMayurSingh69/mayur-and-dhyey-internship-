@@ -160,6 +160,9 @@ fun MedicineDetailsScreen(
     var invalidPhonePopupMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
     var showPharmacyPicker by remember { mutableStateOf(false) }
+    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
+    var nameError by rememberSaveable { mutableStateOf<String?>(null) }
+    var dosageError by rememberSaveable { mutableStateOf<String?>(null) }
     var expandedMedSection by rememberSaveable { mutableStateOf<String?>(null) }
     var hasAppliedAiPrefill by rememberSaveable { mutableStateOf(false) }
 
@@ -268,7 +271,7 @@ fun MedicineDetailsScreen(
         TimePickerDialog(
             context,
             { _, hour, minute ->
-                slotTimes[slot.name] = String.format("%02d:%02d", hour, minute)
+                slotTimes[slot.name] = String.format(java.util.Locale.US, "%02d:%02d", hour, minute)
             },
             initHour,
             initMin,
@@ -300,10 +303,9 @@ fun MedicineDetailsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .navigationBarsPadding()
+                        .imePadding()
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp)
-                        .imePadding()
                 ) {
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -356,6 +358,7 @@ fun MedicineDetailsScreen(
                             value = name,
                             onValueChange = {
                                 name = it
+                                nameError = null
                                 medicineViewModel.clearError()
                             },
                             label = { Text(tr("Medicine Name *", "दवा का नाम *")) },
@@ -372,13 +375,14 @@ fun MedicineDetailsScreen(
                                     }
                                 )
                             },
+                            isError = nameError != null,
+                            supportingText = nameError?.let { { Text(it, color = palette.dangerColor) } },
                             interactionSource = nameInteraction,
                             singleLine = true,
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .emeraldFocusHalo(nameFocused, cornerRadius = 20.dp)
                                 .horizontalShake(nameShakeTrigger)
                         )
 
@@ -388,17 +392,19 @@ fun MedicineDetailsScreen(
                             value = dosage,
                             onValueChange = {
                                 dosage = it
+                                dosageError = null
                                 medicineViewModel.clearError()
                             },
                             label = { Text(tr("Dosage *", "खुराक *")) },
                             placeholder = { Text(tr("e.g. 500 mg, 1 tablet, 5 ml", "उदा. 500 mg, 1 गोली, 5 ml")) },
+                            isError = dosageError != null,
+                            supportingText = dosageError?.let { { Text(it, color = palette.dangerColor) } },
                             interactionSource = doseInteraction,
                             singleLine = true,
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .emeraldFocusHalo(doseFocused, cornerRadius = 20.dp)
                                 .horizontalShake(doseShakeTrigger)
                         )
 
@@ -473,9 +479,7 @@ fun MedicineDetailsScreen(
                             interactionSource = stockInteraction,
                             shape = RoundedCornerShape(14.dp),
                             colors = fieldColors,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .emeraldFocusHalo(stockFocused, cornerRadius = 14.dp)
+                            modifier = Modifier.fillMaxWidth()
                         )
 
                     }
@@ -594,13 +598,18 @@ fun MedicineDetailsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp)
+                                ) {
                                     AppCheckbox(
                                         checked = isEnabled,
                                         onCheckedChange = { checked ->
                                             if (checked) {
                                                 slotTimes[slot.name] = uiState.userDefaultTimes[slot.name]?.takeIf { it.isNotBlank() }
-                                                    ?: String.format("%02d:%02d", slot.defaultHour, slot.defaultMinute)
+                                                    ?: String.format(java.util.Locale.US, "%02d:%02d", slot.defaultHour, slot.defaultMinute)
                                             } else {
                                                 slotTimes[slot.name] = ""
                                             }
@@ -794,7 +803,6 @@ fun MedicineDetailsScreen(
                                 if (digitsOnly.length > 10) {
                                     pharmacyContact = digitsOnly.take(10)
                                     pharmacyPhoneError = ValidationUtils.invalidPhoneMessage()
-                                    invalidPhonePopupMessage = ValidationUtils.invalidPhoneMessage()
                                 } else {
                                     pharmacyContact = digitsOnly
                                     pharmacyPhoneError = if (digitsOnly.length in 1..9) {
@@ -826,18 +834,26 @@ fun MedicineDetailsScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        val effectivePharmacyPhone = uiState.userProfile?.pharmacyContact
-                            ?.takeIf { it.isNotBlank() }
-                            ?: pharmacyContact
+                        val effectivePharmacyPhone = pharmacyContact
+                            .takeIf { it.isNotBlank() }
+                            ?: uiState.userProfile?.pharmacyContact.orEmpty()
                         val normalizedWhatsAppNumber = MedMateShareHelper.normalizePharmacyPhone(effectivePharmacyPhone)
                         OutlinedButton(
                             onClick = {
                                 if (normalizedWhatsAppNumber != null) {
-                                    MedMateShareHelper.openWhatsAppOrder(
+                                    val opened = MedMateShareHelper.openWhatsAppOrder(
                                         context = context,
                                         normalizedPhone = normalizedWhatsAppNumber,
                                         medicineName = name
                                     )
+                                    if (!opened) {
+                                        com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateToastController.show(
+                                            AppLanguageManager.tr(
+                                                "Unable to open WhatsApp on this device.",
+                                                "इस डिवाइस पर WhatsApp नहीं खुल सका।"
+                                            )
+                                        )
+                                    }
                                 }
                             },
                             enabled = normalizedWhatsAppNumber != null,
@@ -894,7 +910,6 @@ fun MedicineDetailsScreen(
                                 if (digitsOnly.length > 10) {
                                     doctorContact = digitsOnly.take(10)
                                     doctorPhoneError = ValidationUtils.invalidPhoneMessage()
-                                    invalidPhonePopupMessage = ValidationUtils.invalidPhoneMessage()
                                 } else {
                                     doctorContact = digitsOnly
                                     doctorPhoneError = if (digitsOnly.length in 1..9) {
@@ -933,10 +948,18 @@ fun MedicineDetailsScreen(
                         text = if (isNew) tr("Save Medicine", "दवा सहेजें") else tr("Update Medicine", "दवा अपडेट करें"),
                         onClick = {
                             if (name.isBlank()) {
+                                nameError = AppLanguageManager.tr("Medicine name is required.", "दवा का नाम आवश्यक है।")
                                 nameShakeTrigger += 1
                             }
                             if (dosage.isBlank()) {
+                                dosageError = AppLanguageManager.tr("Dosage is required.", "खुराक आवश्यक है।")
                                 doseShakeTrigger += 1
+                            }
+                            if (name.isBlank() || dosage.isBlank()) {
+                                com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateToastController.show(
+                                    AppLanguageManager.tr("Please fill in the required fields.", "कृपया आवश्यक विवरण भरें।")
+                                )
+                                return@EmeraldPrimaryButton
                             }
                             stockError = validateStockInput(stockCountText)
                             refillError = validateStockInput(refillAtText)
@@ -976,10 +999,7 @@ fun MedicineDetailsScreen(
                         val deleteColor = if (palette.isDark) Color(0xFFFCA5A5) else StatusError
                         Spacer(modifier = Modifier.height(12.dp))
                         OutlinedButton(
-                            onClick = {
-                                medicineViewModel.deleteMedicine(context, medicineId)
-                                onNavigateBack()
-                            },
+                            onClick = { showDeleteConfirmDialog = true },
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = deleteColor,
                                 containerColor = deleteColor.copy(alpha = 0.08f)
@@ -999,7 +1019,56 @@ fun MedicineDetailsScreen(
                     Spacer(modifier = Modifier.height(32.dp))
                 }
 
-                LoadingOverlay(isLoading = uiState.isSaving)
+                LoadingOverlay(isLoading = uiState.isSaving || uiState.isLoading)
+
+                if (showDeleteConfirmDialog) {
+                    AnimatedMedMateDialog(onDismissRequest = { showDeleteConfirmDialog = false }) {
+                        Text(
+                            text = tr("Delete Medicine", "दवा हटाएं"),
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = tr(
+                                "Are you sure you want to delete ${name.ifBlank { "this medicine" }}? All scheduled alarms will be cancelled.",
+                                "क्या आप वाकई ${name.ifBlank { "इस दवा" }} को हटाना चाहते हैं? इसके सभी अलार्म रद्द कर दिए जाएंगे।"
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textSecondary
+                        )
+                        Spacer(modifier = Modifier.height(18.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+                        ) {
+                            OutlinedButton(
+                                onClick = { showDeleteConfirmDialog = false },
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, palette.cardBorder)
+                            ) {
+                                Text(tr("Cancel", "रद्द करें"), color = palette.textPrimary)
+                            }
+                            androidx.compose.material3.Button(
+                                onClick = {
+                                    showDeleteConfirmDialog = false
+                                    medicineViewModel.deleteMedicine(context, medicineId)
+                                    onNavigateBack()
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFDC2626),
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text(tr("Delete", "हटाएं"), color = Color.White)
+                            }
+                        }
+                    }
+                }
 
                 if (invalidPhonePopupMessage != null) {
                     AnimatedMedMateDialog(

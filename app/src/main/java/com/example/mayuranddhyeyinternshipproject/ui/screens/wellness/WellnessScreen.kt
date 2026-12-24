@@ -17,12 +17,14 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -110,7 +112,6 @@ import com.example.mayuranddhyeyinternshipproject.ui.motion.MedMateToastControll
 import com.example.mayuranddhyeyinternshipproject.ui.motion.SmoothAccordionCard
 import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
 import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
-import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldFocusHalo
 import com.example.mayuranddhyeyinternshipproject.ui.motion.emeraldGlassCard
 import com.example.mayuranddhyeyinternshipproject.ui.motion.horizontalShake
 import com.example.mayuranddhyeyinternshipproject.ui.screens.home.BottomNavTab
@@ -150,16 +151,25 @@ fun WellnessScreen(
 
     LaunchedEffect(uiState.feedbackMessage) {
         uiState.feedbackMessage?.let { msg ->
-            val isInvalid = msg.startsWith("Enter ", ignoreCase = true) ||
-                msg.startsWith("Please ", ignoreCase = true) ||
-                msg.startsWith("मान्य ") ||
-                msg.startsWith("कृपया ")
-            if (!isInvalid) {
+            val lower = msg.lowercase()
+            val isSuccess = (lower.contains("logged") ||
+                lower.contains("saved") ||
+                lower.contains("recorded") ||
+                lower.contains("great") ||
+                lower.contains("दर्ज") ||
+                lower.contains("सहेज") ||
+                lower.contains("बहुत अच्छा") ||
+                lower.contains("पूरा")) &&
+                !lower.contains("fail") &&
+                !lower.contains("error") &&
+                !lower.contains("unable") &&
+                !lower.contains("विफल") &&
+                !lower.contains("त्रुटि") &&
+                !lower.contains("मान्य")
+            if (isSuccess) {
                 confettiController.burst()
-                MedMateToastController.show(msg)
-            } else {
-                MedMateToastController.show(msg)
             }
+            MedMateToastController.show(msg)
             wellnessViewModel.clearFeedback()
         }
     }
@@ -210,7 +220,6 @@ fun WellnessScreen(
     Box(modifier = Modifier.fillMaxSize()) {
     EmeraldScreenBackground {
         Scaffold(
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 MedMateTopAppBar(
                     title = tr("Wellness & Care Plan", "स्वास्थ्य और देखभाल योजना"),
@@ -236,7 +245,8 @@ fun WellnessScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding)
+                    .imePadding(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -495,7 +505,7 @@ fun WellnessScreen(
                                 Text(
                                     text = tr("Log 5-Min Done", "5-मिनट पूरा दर्ज करें"),
                                     maxLines = 1,
-                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             }
@@ -553,9 +563,7 @@ fun WellnessScreen(
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = fieldColors,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .emeraldFocusHalo(sysFocused, 14.dp)
+                                modifier = Modifier.weight(1f)
                             )
                             OutlinedTextField(
                                 value = diastolicInput,
@@ -567,9 +575,7 @@ fun WellnessScreen(
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = fieldColors,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .emeraldFocusHalo(diaFocused, 14.dp)
+                                modifier = Modifier.weight(1f)
                             )
                         }
                         Spacer(modifier = Modifier.height(12.dp))
@@ -720,8 +726,17 @@ fun WellnessScreen(
                                 EmeraldPrimaryButton(
                                     text = tr("Save", "सहेजें"),
                                     onClick = {
-                                        wellnessViewModel.logOncologyNote(oncologyNote)
-                                        oncologyNote = ""
+                                        if (oncologyNote.isBlank()) {
+                                            MedMateToastController.show(
+                                                com.example.mayuranddhyeyinternshipproject.data.repository.AppLanguageManager.tr(
+                                                    "Please enter a symptom or energy note.",
+                                                    "कृपया लक्षण या ऊर्जा नोट दर्ज करें।"
+                                                )
+                                            )
+                                        } else {
+                                            wellnessViewModel.logOncologyNote(oncologyNote)
+                                            oncologyNote = ""
+                                        }
                                     },
                                     height = 52.dp,
                                     cornerRadius = 14.dp
@@ -834,7 +849,11 @@ fun WellnessScreen(
                             color = palette.textSecondary
                         )
                         Spacer(modifier = Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             listOf(
                                 "Rested" to tr("Rested", "ताज़गी भरी"),
                                 "Light" to tr("Light", "हल्की"),
@@ -865,9 +884,7 @@ fun WellnessScreen(
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = fieldColors,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .emeraldFocusHalo(sleepFocused, 14.dp)
+                                modifier = Modifier.weight(1f)
                             )
                             EmeraldPrimaryButton(
                                 text = tr("Log Sleep", "नींद दर्ज करें"),

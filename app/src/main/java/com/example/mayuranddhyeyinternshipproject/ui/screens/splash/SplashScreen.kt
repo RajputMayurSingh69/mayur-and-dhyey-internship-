@@ -61,19 +61,22 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.ValidationUtil
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.bioluminescentGlow
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
+import com.example.mayuranddhyeyinternshipproject.ui.theme.LocalReducedMotion
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 private enum class SplashDestination {
     HOME,
+    ONBOARDING,
     VERIFY_EMAIL,
     LOGIN
 }
 
-private const val SPLASH_TOTAL_MS = 5000
+private const val SPLASH_TOTAL_MS = 1250L
 
 private val EaseDecel = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 private val EaseEcg = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
@@ -97,6 +100,7 @@ fun SplashScreen(
 ) {
     val context = LocalContext.current
     val palette = MedMateColors.current
+    val reducedMotion = LocalReducedMotion.current
     val authRepository = remember { AuthRepository() }
     val userRepository = remember { UserRepository() }
     val securityPreferences = remember { SecurityPreferences(context) }
@@ -117,31 +121,36 @@ fun SplashScreen(
                     } else {
                         val serverResult = userRepository.fetchUserProfileFromServer(uid)
                         var ageBlocked = false
+                        var missingServerProfile = false
                         val onboardingDone = serverResult.fold(
                             onSuccess = { profile ->
-                                val dobInvalid = profile?.dob?.isNotBlank() == true &&
-                                    ValidationUtils.validateDateOfBirth(profile.dob) != null
-                                if (dobInvalid) {
-                                    ageBlocked = true
+                                if (profile == null) {
+                                    missingServerProfile = true
                                     false
                                 } else {
-                                    val done = profile?.onboardingCompleted == true
-                                    securityPreferences.setOnboardingCompleted(uid, done)
-                                    done
+                                    val dobInvalid = profile.dob.isNotBlank() &&
+                                        ValidationUtils.validateDateOfBirth(profile.dob) != null
+                                    if (dobInvalid) {
+                                        ageBlocked = true
+                                        false
+                                    } else {
+                                        val done = profile.onboardingCompleted
+                                        securityPreferences.setOnboardingCompleted(uid, done)
+                                        done
+                                    }
                                 }
                             },
                             onFailure = {
                                 securityPreferences.isOnboardingCompleted(uid)
                             }
                         )
-                        if (ageBlocked) {
-                            authRepository.signOut(context)
-                            SplashDestination.LOGIN
-                        } else if (onboardingDone) {
-                            SplashDestination.HOME
-                        } else {
-                            authRepository.signOut(context)
-                            SplashDestination.LOGIN
+                        when {
+                            ageBlocked || missingServerProfile -> {
+                                authRepository.signOut(context)
+                                SplashDestination.LOGIN
+                            }
+                            onboardingDone -> SplashDestination.HOME
+                            else -> SplashDestination.ONBOARDING
                         }
                     }
                 } else {
@@ -149,16 +158,19 @@ fun SplashScreen(
                 }
             }
 
-            elapsedMs.animateTo(
-                targetValue = SPLASH_TOTAL_MS.toFloat(),
-                animationSpec = tween(durationMillis = SPLASH_TOTAL_MS, easing = LinearEasing)
-            )
+            if (reducedMotion) {
+                delay(150L)
+            } else {
+                // Match MainActivity's CinematicSplashOverlay so launch shows a single cohesive splash
+                delay(SPLASH_TOTAL_MS)
+            }
 
-            withTimeoutOrNull(1500L) { authCheckDeferred.await() } ?: SplashDestination.LOGIN
+            withTimeoutOrNull(4000L) { authCheckDeferred.await() } ?: SplashDestination.LOGIN
         }
 
         when (targetDestination) {
             SplashDestination.HOME -> onNavigateToHome()
+            SplashDestination.ONBOARDING -> onNavigateToOnboardingQuiz()
             SplashDestination.VERIFY_EMAIL -> onNavigateToVerifyEmail()
             SplashDestination.LOGIN -> onNavigateToLogin()
         }
@@ -187,6 +199,29 @@ fun SplashScreen(
 
     val emblemShape = remember { RoundedCornerShape(28.dp) }
 
+    // MainActivity displays CinematicSplashOverlay over SplashScreen; keep SplashScreen visually clean
+    // so launch shows one unified splash with zero duplicate emblem clash or blank fade-out.
+    EmeraldScreenBackground {}
+}
+
+@Suppress("unused")
+private fun legacySplashUnusedPlaceholder() {
+    val _placeholder = Unit
+    Unit
+}
+
+@Composable
+private fun UnusedLegacySplashBody(
+    elapsedMs: Animatable<Float, *>,
+    topOrbColor: Color,
+    bottomOrbColor: Color,
+    glassBg: Color,
+    topSpecular: Color,
+    auraTint: Color,
+    brandWordmark: androidx.compose.ui.text.AnnotatedString,
+    emblemShape: RoundedCornerShape
+) {
+    val palette = MedMateColors.current
     EmeraldScreenBackground {
         Box(
             modifier = Modifier

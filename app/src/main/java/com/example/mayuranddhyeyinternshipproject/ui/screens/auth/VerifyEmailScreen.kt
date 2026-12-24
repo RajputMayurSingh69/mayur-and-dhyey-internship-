@@ -3,12 +3,14 @@ package com.example.mayuranddhyeyinternshipproject.ui.screens.auth
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mayuranddhyeyinternshipproject.data.repository.tr
@@ -44,6 +47,7 @@ import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldIconBox
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldPrimaryButton
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.LoadingOverlay
+import com.example.mayuranddhyeyinternshipproject.ui.motion.bouncyPress
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 import com.example.mayuranddhyeyinternshipproject.ui.theme.StatusError
@@ -69,8 +73,15 @@ fun VerifyEmailScreen(
         }
     }
 
+    LaunchedEffect(uiState.infoMessage) {
+        if (uiState.infoMessage != null && resendCooldown == 0) {
+            resendCooldown = 60
+        }
+    }
+
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess && authViewModel.isEmailVerified()) {
+            authViewModel.resetState()
             onVerified()
         }
     }
@@ -81,8 +92,9 @@ fun VerifyEmailScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -174,11 +186,11 @@ fun VerifyEmailScreen(
                 }
             }
 
-            // "I have verified" button
+            // "I have verified" button (navigation handled once by LaunchedEffect on uiState.isSuccess)
             EmeraldPrimaryButton(
                 text = tr("I have verified", "मैंने सत्यापित कर लिया है"),
                 onClick = {
-                    authViewModel.checkEmailVerification(onSuccess = onVerified)
+                    authViewModel.checkEmailVerification()
                 },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !uiState.isLoading
@@ -186,31 +198,40 @@ fun VerifyEmailScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // "Resend email" button
-            OutlinedButton(
-                onClick = {
-                    resendCooldown = 60
-                    authViewModel.resendVerificationEmail()
-                },
+            // "Resend email" button (cooldown starts only once send succeeds via infoMessage)
+            val resendEnabled = resendCooldown == 0 && !uiState.isLoading
+            androidx.compose.material3.Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(16.dp),
+                    .bouncyPress(
+                        pressedScale = 0.96f,
+                        enabled = resendEnabled,
+                        onClick = { authViewModel.resendVerificationEmail() }
+                    ),
+                shape = RoundedCornerShape(18.dp),
+                color = palette.card,
                 border = BorderStroke(1.dp, palette.cardBorder),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = palette.card,
-                    contentColor = palette.textPrimary
-                ),
-                enabled = resendCooldown == 0 && !uiState.isLoading
+                tonalElevation = 0.dp
             ) {
-                Text(
-                    text = if (resendCooldown > 0) {
-                        tr("Resend email in ${resendCooldown}s", "${resendCooldown} सेकंड में ईमेल पुनः भेजें")
-                    } else {
-                        tr("Resend verification email", "सत्यापन ईमेल पुनः भेजें")
-                    },
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (resendCooldown > 0) {
+                            tr("Resend email in ${resendCooldown}s", "${resendCooldown} सेकंड में ईमेल पुनः भेजें")
+                        } else {
+                            tr("Resend verification email", "सत्यापन ईमेल पुनः भेजें")
+                        },
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (resendEnabled) palette.textPrimary else palette.textMuted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))

@@ -24,6 +24,7 @@ import com.example.mayuranddhyeyinternshipproject.data.repository.tr
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldCard
 import com.example.mayuranddhyeyinternshipproject.ui.components.EmeraldScreenBackground
 import com.example.mayuranddhyeyinternshipproject.ui.components.MedMateTopAppBar
+import com.example.mayuranddhyeyinternshipproject.ui.motion.StaggeredReveal
 import com.example.mayuranddhyeyinternshipproject.ui.theme.MedMateColors
 import com.example.mayuranddhyeyinternshipproject.ui.theme.PlusJakartaSansFamily
 
@@ -38,7 +39,8 @@ fun TermsScreen(onNavigateBack: () -> Unit) {
                     title = tr("Terms & Conditions", "नियम और शर्तें"),
                     subtitle = tr("Usage rules and medical disclaimer", "उपयोग नियम और चिकित्सीय अस्वीकरण"),
                     canNavigateBack = true,
-                    onNavigateBack = onNavigateBack
+                    onNavigateBack = onNavigateBack,
+                    useLargeTitle = true
                 )
             },
             containerColor = Color.Transparent
@@ -52,6 +54,7 @@ fun TermsScreen(onNavigateBack: () -> Unit) {
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                StaggeredReveal(index = 0) {
                 EmeraldCard(
                     modifier = Modifier.fillMaxWidth(),
                     cornerRadius = 22.dp,
@@ -76,7 +79,9 @@ fun TermsScreen(onNavigateBack: () -> Unit) {
                         color = palette.textPrimary
                     )
                 }
+                }
 
+                StaggeredReveal(index = 1) {
                 EmeraldCard(
                     modifier = Modifier.fillMaxWidth(),
                     cornerRadius = 22.dp,
@@ -101,7 +106,9 @@ fun TermsScreen(onNavigateBack: () -> Unit) {
                         color = palette.textPrimary
                     )
                 }
+                }
 
+                StaggeredReveal(index = 2) {
                 EmeraldCard(
                     modifier = Modifier.fillMaxWidth(),
                     cornerRadius = 22.dp,
@@ -125,6 +132,7 @@ fun TermsScreen(onNavigateBack: () -> Unit) {
                         lineHeight = 23.sp,
                         color = palette.textPrimary
                     )
+                }
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))
