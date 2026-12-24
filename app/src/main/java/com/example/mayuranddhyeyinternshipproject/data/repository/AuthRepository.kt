@@ -388,31 +388,28 @@ class AuthRepository(
             }
 
             // Guard against split Firebase Auth UIDs for the same email (e.g., main profile with
-            // saved medicines belongs to the Google Sign-In UID). Never silently create a duplicate
-            // blank profile that sends the user back to the 10 starting questions.
-            if (AuthProfileResolutionPolicy.shouldCheckPrimaryEmailIndex(docExists, existingProfile)) {
-                val indexedUid = try {
-                    val indexDoc = firestore.collection("users_by_email").document(cleanEmail).get().await()
-                    if (indexDoc.exists()) indexDoc.getString("uid")?.trim().orEmpty() else ""
+            // saved medicines belongs to the Google Sign-In UID). Catches both un-onboarded
+            // duplicates and empty duplicates where onboarding was already clicked through (0 meds).
+            val indexedUid = try {
+                val indexDoc = firestore.collection("users_by_email").document(cleanEmail).get().await()
+                if (indexDoc.exists()) indexDoc.getString("uid")?.trim().orEmpty() else ""
+            } catch (_: Exception) {
+                ""
+            }
+            if (AuthProfileResolutionPolicy.pointsToDifferentUid(user.uid, indexedUid)) {
+                val currentHasNoMedicines = try {
+                    userDocRef.collection("medicines").limit(1).get().await().isEmpty
                 } catch (_: Exception) {
-                    ""
+                    false
                 }
-                if (AuthProfileResolutionPolicy.pointsToDifferentUid(user.uid, indexedUid)) {
-                    val currentHasNoMedicines = try {
-                        userDocRef.collection("medicines").limit(1).get().await().isEmpty
-                    } catch (_: Exception) {
-                        false
-                    }
-                    if (AuthProfileResolutionPolicy.shouldRedirectToPrimaryAccount(
-                            currentUid = user.uid,
-                            indexedUid = indexedUid,
-                            existingProfile = existingProfile,
-                            currentHasNoMedicines = currentHasNoMedicines
-                        )
-                    ) {
-                        auth.signOut()
-                        return Result.failure(IllegalStateException("GOOGLE_ACCOUNT_ONLY:$cleanEmail"))
-                    }
+                if (AuthProfileResolutionPolicy.shouldRedirectToPrimaryAccount(
+                        currentUid = user.uid,
+                        indexedUid = indexedUid,
+                        currentHasNoMedicines = currentHasNoMedicines
+                    )
+                ) {
+                    auth.signOut()
+                    return Result.failure(IllegalStateException("GOOGLE_ACCOUNT_ONLY:$cleanEmail"))
                 }
             }
 
@@ -694,11 +691,17 @@ class AuthRepository(
 
             if (existing != null) {
                 if (resolvedEmail.isNotBlank()) {
-                    ensureEmailIndexIfMissing(
+                    val hasMedicines = try {
+                        !docRef.collection("medicines").limit(1).get().await().isEmpty
+                    } catch (_: Exception) {
+                        false
+                    }
+                    syncPrimaryEmailIndex(
                         userId = user.uid,
                         email = resolvedEmail,
                         profile = existing,
-                        fallbackName = resolvedName
+                        fallbackName = resolvedName,
+                        hasMedicines = hasMedicines
                     )
                 }
                 Result.success(existing)
@@ -893,34 +896,46 @@ class AuthRepository(
         }
     }
 
-    private suspend fun ensureEmailIndexIfMissing(
+    private suspend fun syncPrimaryEmailIndex(
         userId: String,
         email: String,
         profile: UserProfile,
-        fallbackName: String
+        fallbackName: String,
+        hasMedicines: Boolean
     ) {
         val cleanEmail = email.trim().lowercase(Locale.ROOT)
         if (cleanEmail.isBlank()) return
         try {
             val indexRef = firestore.collection("users_by_email").document(cleanEmail)
-            if (indexRef.get().await().exists()) return
+            val indexDoc = indexRef.get().await()
+            val existingUid = if (indexDoc.exists()) indexDoc.getString("uid")?.trim().orEmpty() else ""
+            if (!AuthProfileResolutionPolicy.shouldUpdatePrimaryEmailIndex(
+                    indexExists = indexDoc.exists(),
+                    existingIndexedUid = existingUid,
+                    activeUid = userId,
+                    activeHasMedicines = hasMedicines
+                )
+            ) {
+                return
+            }
             val safeName = profile.fullName.trim().ifBlank { fallbackName.trim() }.ifBlank { "User" }.take(100)
             val safePhone = profile.phone.trim().take(20)
             val safeFullPhone = profile.fullPhone.trim().takeIf { it.matches(Regex("^[0-9]{10}$")) }.orEmpty()
             val safeDob = profile.dob.trim().takeIf { it.matches(Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) }.orEmpty()
             val now = System.currentTimeMillis()
-            indexRef.set(
-                mapOf(
-                    "uid" to userId,
-                    "fullName" to safeName,
-                    "email" to cleanEmail,
-                    "phone" to safePhone,
-                    "fullPhone" to safeFullPhone,
-                    "dob" to safeDob,
-                    "createdAt" to (profile.createdAt.takeIf { it > 0L } ?: now),
-                    "updatedAt" to now
-                )
-            ).await()
+            val payload = mutableMapOf<String, Any>(
+                "uid" to userId,
+                "fullName" to safeName,
+                "email" to cleanEmail,
+                "phone" to safePhone,
+                "fullPhone" to safeFullPhone,
+                "dob" to safeDob,
+                "updatedAt" to now
+            )
+            if (!indexDoc.exists()) {
+                payload["createdAt"] = profile.createdAt.takeIf { it > 0L } ?: now
+            }
+            indexRef.set(payload).await()
         } catch (_: Exception) {}
     }
 
@@ -984,10 +999,6 @@ class AuthRepository(
 }
 
 internal object AuthProfileResolutionPolicy {
-    fun shouldCheckPrimaryEmailIndex(docExists: Boolean, existingProfile: UserProfile?): Boolean {
-        return !docExists || existingProfile == null || !existingProfile.onboardingCompleted
-    }
-
     fun pointsToDifferentUid(currentUid: String, indexedUid: String): Boolean {
         return currentUid.isNotBlank() && indexedUid.isNotBlank() && indexedUid != currentUid
     }
@@ -995,11 +1006,19 @@ internal object AuthProfileResolutionPolicy {
     fun shouldRedirectToPrimaryAccount(
         currentUid: String,
         indexedUid: String,
-        existingProfile: UserProfile?,
         currentHasNoMedicines: Boolean
     ): Boolean {
-        if (!pointsToDifferentUid(currentUid, indexedUid)) return false
-        if (existingProfile?.onboardingCompleted == true) return false
-        return currentHasNoMedicines
+        return pointsToDifferentUid(currentUid, indexedUid) && currentHasNoMedicines
+    }
+
+    fun shouldUpdatePrimaryEmailIndex(
+        indexExists: Boolean,
+        existingIndexedUid: String,
+        activeUid: String,
+        activeHasMedicines: Boolean
+    ): Boolean {
+        if (activeUid.isBlank()) return false
+        if (!indexExists) return true
+        return existingIndexedUid != activeUid && activeHasMedicines
     }
 }
